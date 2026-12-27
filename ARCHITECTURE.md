@@ -55,6 +55,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `trace.blood` | Finds the file and line behind a text on a page | `Fs` |
 | `evidence.blood` | Checks that the files a page names still have the text it leans on | `Fs` |
 | `promises.blood` | Checks the rules in `promises.toml` on the finished site | `Fs` |
+| `leftover.blood` | Find code from other generators and blocked HTML that readers would see. `markdown.blood` calls it for each block | none |
 | `hidden.blood` | Finds text that only programs would read, and starts the other checks of the finished site | `Fs` |
 | `history.blood` | Read an earlier version from Git | `Fs` |
 | `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |

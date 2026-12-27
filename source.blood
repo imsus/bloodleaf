@@ -16,7 +16,8 @@ pub struct Site {
     /// Path and address of each draft that isn't published.
     pub left_out: Vec<(str, str)>,
     pub promises: Vec<Promise>,
-    /// Text that only programs would read. It doesn't keep pages from being shown.
+    /// Text that only programs would read, and code that readers would see by mistake. It doesn't keep pages
+    /// from being shown.
     pub hidden: Vec<Problem>,
     pub problems: Vec<Problem>,
 }
@@ -71,6 +72,7 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
                     page.links = found.links.clone()
                     page.definitions = found.definitions.clone()
                     page.comments = found.comments.clone()
+                    for p in found.leftovers { site.hidden.push(p.clone()) }
                     for p in found.cells { site.hidden.push(p.clone()) }
                     // Without copies, nobody gets these.
                     if c.copies { for p in found.notes { site.hidden.push(p.clone()) } }

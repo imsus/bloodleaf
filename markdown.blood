@@ -33,6 +33,10 @@ priv struct Checker {
     /// Comments inside paragraphs.
     comments: Vec<(u64, u64)>,
     comment_from: u64,
+    /// Template code and HTML that readers would see. `in_code` is true between `<code>` and `</code>`.
+    leftovers: Vec<Leftover>,
+    tag_from: u64,
+    in_code: bool,
 }
 
 /// What the check found besides mistakes. `links` and `definitions` have those that stay inside the site.
@@ -43,6 +47,8 @@ priv struct Found {
     /// Problems with table cells that HTML leaves out, and with `[name]: address` lines that nothing uses.
     cells: Vec<Problem>,
     notes: Vec<Problem>,
+    /// Problems with template code and HTML that readers would see.
+    leftovers: Vec<Problem>,
 }
 
 /// Reports what `render_markdown` would drop or show wrongly without saying so.
@@ -53,18 +59,23 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
     let shown: Vec<md.Span> = []
     let comments: Vec<(u64, u64)> = []
     let cells_lost: Vec<Problem> = []
-    let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [], links: [], link_from: 0, uses: [], comments: [], comment_from: 0 }
+    let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [], links: [], link_from: 0, uses: [], comments: [], comment_from: 0, leftovers: [], tag_from: 0, in_code: false }
     md.parse_events(body, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             let at = batch.sources[i]
             let from = at.start
             if batch.events[i] is .Para { .. } | .Heading { .. } | .Raw { .. } | .Code { .. } | .Table { .. } | .Rule { shown.push(at) }
+            if batch.events[i] is .Para { .. } | .Heading { .. } | .Raw { .. } | .Table { .. } {
+                find_leftover_code(body[at.start..at.end], at.start, batch.events[i] is .Heading { .. }, batch.events[i] is .Raw { .. }, mut c.leftovers)
+            }
+            c.in_code = false
             match batch.events[i] {
                 .Para { text, .. } => inlines.parse(text.slice(batch.text), { ev => c.inline(ev, body, at, mut from) })
                 .Heading { text, .. } => inlines.parse(text.slice(batch.text), { ev => c.inline(ev, body, at, mut from) })
                 .Raw { text } => {
                     let html = std.text.from_utf8_slice(text.slice(batch.text)) ?? ""
                     if html.contains("<!--") { c.comment(body, at, mut from) }
+                    find_blocked(body[at.start..at.end], at.start, unsafe_html, mut c.leftovers)
                     for s in comment_spans(body[at.start..at.end]) { comments.push((at.start + s.0, at.start + s.1)) }
                 }
                 .Table { text, layout } => {
@@ -99,7 +110,12 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
     for at in unused_definitions(body, shown, c.uses) {
         notes.push(c.hidden(body, at, "nothing on the page uses this line, so only programs that read the Markdown copy see it", "delete it"))
     }
-    Found { links: c.links, definitions: find_definitions(body, code), comments, cells: cells_lost, notes }
+    let leftovers: Vec<Problem> = []
+    for l in c.leftovers {
+        let (code, message, fix) = leftover_words(l, unsafe_html)
+        leftovers.push(c.problem(code, body, l.at, message, fix))
+    }
+    Found { leftovers, links: c.links, definitions: find_definitions(body, code), comments, cells: cells_lost, notes }
 }
 
 /// The addresses in lines such as `[name]: other.md`. `md` doesn't say where they are.
@@ -132,7 +148,7 @@ priv fn Checker.inline(mut c: Checker, ev: md.Inline, body: str, at: md.Span, mu
     match ev {
         .Link { dest, title, safe } => { c.bracket = true; c.use_of(dest, title); c.target(dest, safe, body, at, mut from) }
         .Image { dest, title, safe } => { c.use_of(dest, title); c.target(dest, safe, body, at, mut from) }
-        .Html { text } => if text.starts_with("<!--") { c.comment(body, at, mut from); c.inner_comment(text, body, at) }
+        .Html { text } => if text.starts_with("<!--") { c.comment(body, at, mut from); c.inner_comment(text, body, at) } else { c.tag(std.text.from_utf8_slice(text) ?? "", body, at) }
         .Text { text } => {
             let s = std.text.from_utf8_slice(text) ?? ""
             let split = opened && s.starts_with("^")
@@ -147,6 +163,8 @@ priv fn Checker.inline(mut c: Checker, ev: md.Inline, body: str, at: md.Span, mu
             for _ in 0..count(s, "[^") { let _ = find_in(body, "[^", at, mut from) }
             c.comment_from = std.num.max(c.comment_from, at.start)
             if s.contains("<!--") { let _ = find_in(body, s, at, mut c.comment_from) }
+            c.tag_from = std.num.max(c.tag_from, at.start)
+            if s.contains("<") { let _ = find_in(body, s, at, mut c.tag_from) }
         }
         _ => {}
     }
@@ -190,6 +208,16 @@ priv fn Checker.comment(mut c: Checker, body: str, at: md.Span, mut from: u64) {
     )
 }
 
+/// A tag in a paragraph.
+priv fn Checker.tag(mut c: Checker, text: str, body: str, at: md.Span) {
+    let name = tag_name(text)
+    c.tag_from = std.num.max(c.tag_from, at.start)
+    let place = find_in(body, text[0..name.len + 1], at, mut c.tag_from) ?? at.start
+    if !c.in_code && is_blocked(text, c.unsafe_html) { add_leftover(mut c.leftovers, "<", place, "<$name>") }
+    if name == "code" { c.in_code = true }
+    if name == "/code" { c.in_code = false }
+}
+
 /// Once per page is enough. `\[^` is how to write the characters themselves.
 priv fn Checker.footnote(mut c: Checker, body: str, at: md.Span, mut from: u64) {
     let i = find_in(body, "[^", at, mut from) ?? return
@@ -215,9 +243,11 @@ priv fn Checker.use_of(mut c: Checker, dest: [u8], title: Option<[u8]>) {
     c.uses.push(((std.text.from_utf8_slice(dest) ?? "").clone(), name.clone()))
 }
 
-priv fn Checker.hidden(c: Checker, body: str, offset: u64, message: str, fix: str) -> Problem {
+priv fn Checker.hidden(c: Checker, body: str, offset: u64, message: str, fix: str) -> Problem { c.problem("hidden-text", body, offset, message, fix) }
+
+priv fn Checker.problem(c: Checker, code: str, body: str, offset: u64, message: str, fix: str) -> Problem {
     let at = position(body, offset)
-    Problem { code: "hidden-text", file: c.file.clone(), message: message.clone(), fix: .Some(fix.clone()), at: .Some(Position { line: c.above + at.line, column: at.column }) }
+    Problem { code: code.clone(), file: c.file.clone(), message: message.clone(), fix: .Some(fix.clone()), at: .Some(Position { line: c.above + at.line, column: at.column }) }
 }
 
 /// Where lines such as `[name]: address "title"` start that no link uses. They are the only text in Markdown
@@ -272,13 +302,7 @@ priv fn without_markers(line: str) -> view str from { line } {
     line[i..line.len]
 }
 
-priv fn Checker.report(mut c: Checker, code: str, body: str, offset: u64, move message: str, fix: str) {
-    let at = position(body, offset)
-    c.problems.push(Problem {
-        code: code.clone(), file: c.file.clone(), message, fix: .Some(fix.clone()),
-        at: .Some(Position { line: c.above + at.line, column: at.column }),
-    })
-}
+priv fn Checker.report(mut c: Checker, code: str, body: str, offset: u64, message: str, fix: str) { c.problems.push(c.problem(code, body, offset, message, fix)) }
 
 /// Finds `needle` in one block's source and moves `from` past it, so a repeat is found next time.
 priv fn find_in(body: str, needle: str, at: md.Span, mut from: u64) -> Option<u64> {

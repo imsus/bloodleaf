@@ -24,6 +24,8 @@ change, so scripts can rely on them.
 | `frontmatter-unclosed` | The second `+++` or `---` line is missing |
 | `hidden-character` | [Since v0.2.0] There is a character here that nobody can see. It can also be in a template or in `site.toml` |
 | `hidden-text` | [Since v0.2.0] Programs read this text, but people don't see it. See [Hidden text](pages.md#hidden-text) |
+| `html-blocked` | [Since v0.5.0] Readers would see this HTML as text. See [HTML in a page](pages.md#html-in-a-page) |
+| `leftover-code` | [Since v0.5.0] This looks like code from another site generator, such as `{% include … %}`. Bloodleaf doesn't run it, so readers would see it. See [Leftover code](pages.md#leftover-code) |
 | `link-missing` | [Since v0.1.1] A link leads to a page or file that isn't there, or to a draft |
 | `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
 | `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |
@@ -120,3 +122,4 @@ These are about the [evidence](evidence.md) at the top of a page.
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.5.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

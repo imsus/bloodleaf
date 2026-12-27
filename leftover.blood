@@ -1,0 +1,169 @@
+/// Finds what readers would see as code by mistake: template code from other site generators, which nothing
+/// here runs, and HTML that isn't let through.
+namespace bloodleaf
+
+/// What is inside these is meant to be read as code, or isn't read at all.
+priv const CODE_TAGS: [str; 6] = ["code", "pre", "kbd", "samp", "script", "style"]
+
+/// The tags of HTML, and those of drawings that people paste. Others, such as `<name>`, are taken for text.
+priv const HTML_TAGS: str = " a abbr address area article aside audio b base bdi bdo big blockquote body br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure font footer form g h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noembed noframes noscript object ol optgroup option output p param path picture plaintext pre progress q rp rt ruby s samp script search section select slot small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul use var video wbr xmp "
+
+/// One kind of thing on a page: where the first is, and how many there are.
+priv struct Leftover { kind: str, at: u64, text: str, count: u64 }
+
+/// Every kind once, so that a page full of them gives a few problems and not hundreds.
+priv fn add_leftover(mut all: Vec<Leftover>, kind: str, at: u64, text: str) {
+    for i in 0..all.len() {
+        if all[i].kind == kind { all[i].count += 1; return }
+    }
+    all.push(Leftover { kind: kind.clone(), at, text: text.clone(), count: 1 })
+}
+
+/// Template code in one block, which starts at `start` of the page.
+priv fn find_leftover_code(block: str, start: u64, heading: bool, html: bool, mut all: Vec<Leftover>) {
+    if !block.contains("{") { return }
+    let text = without_code(block, html)
+    let b: [u8] = text
+    let at = 0u64
+    while at < b.len {
+        if b[at] == '{' && leftover_end(text, at, heading) is .Some(end) {
+            add_leftover(mut all, text[at..at + 2].clone(), start + at, block[at..end].clone())
+            at = end
+        } else { at += 1 }
+    }
+}
+
+/// Where the code that starts at this `{` ends, when it is any.
+priv fn leftover_end(text: str, at: u64, heading: bool) -> Option<u64> {
+    let rest = text[at..text.len]
+    if rest.starts_with("{%") {
+        let end = 2 + place_of(rest[2..rest.len], "%}")?
+        let word = rest[2..end].trim_start()
+        let word = (word.strip_prefix("-") ?? word).trim_start()
+        return if starts_with_letter(word) { .Some(at + end + 2) } else { .None }
+    }
+    if rest.starts_with("{{") {
+        let end = 2 + place_of(rest[2..rest.len], "}}")?
+        return if rest[2..end].trim().is_empty() { .None } else { .Some(at + end + 2) }
+    }
+    let end = place_of(rest[0..line_end(rest, 0).0], "}")?
+    if rest.starts_with("{:") {
+        let mark = rest[2..end].trim()
+        let known = mark.starts_with(".") || mark.starts_with("#") || mark.contains("=") || mark == "toc"
+        return if known { .Some(at + end + 1) } else { .None }
+    }
+    // The name or class of a heading comes last on its line.
+    if heading && (rest.starts_with("{#") || rest.starts_with("{.")) && starts_with_letter(rest[2..end]) {
+        let after = rest[end + 1..line_end(rest, 0).0].clone().replace("#", "")
+        if after.trim().is_empty() { return .Some(at + end + 1) }
+    }
+    .None
+}
+
+priv fn place_of(text: str, wanted: str) -> Option<u64> { try { .Some(std.text.find(text, wanted)?) } catch { std.NotFound => .None } }
+
+priv fn starts_with_letter(text: str) -> bool {
+    let b: [u8] = text
+    b.len > 0 && is_letter(b[0])
+}
+
+/// `block` with spaces for everything that readers are meant to see as code, so that places stay the same.
+/// In HTML, backticks and backslashes mean nothing.
+priv fn without_code(block: str, html: bool) -> str {
+    let b: [u8] = block
+    let out = ""
+    let done = 0u64
+    let at = 0u64
+    while at < b.len {
+        let from = at
+        at += 1
+        if b[from] == '<' && starts_tag(b, from) {
+            let end = tag_end(block, from)
+            if block[from..b.len].starts_with("<!--") { at = end } else {
+                let name = tag_name(block[from..end])
+                if !CODE_TAGS.to_vec().contains(name) { continue }
+                // The tag itself stays.
+                out.push(block[done..end])
+                done = closing_tag(block, end, name)
+                out.push(" ".repeat(done - end))
+                at = done
+                continue
+            }
+        } else if !html && b[from] == '\\' {
+            if at < b.len && b[at] < 128 { at += 1 }
+        } else if !html && b[from] == '`' {
+            while at < b.len && b[at] == '`' { at += 1 }
+            at = closing_ticks(b, at, at - from) ?? { continue }
+        } else { continue }
+        out.push(block[done..from])
+        out.push(" ".repeat(at - from))
+        done = at
+    }
+    out.push(block[done..b.len])
+    out
+}
+
+/// Where the next `</name>` starts, or the end of the text.
+priv fn closing_tag(text: str, from: u64, name: str) -> u64 {
+    let b: [u8] = text
+    for i in from..b.len { if starts_tag(b, i) && tag_name(text[i..b.len]) == "/$name" { return i } }
+    b.len
+}
+
+/// The end of the next row of exactly this many backticks.
+priv fn closing_ticks(b: [u8], from: u64, wanted: u64) -> Option<u64> {
+    let at = from
+    while at < b.len {
+        let start = at
+        while at < b.len && b[at] == '`' { at += 1 }
+        if at - start == wanted { return .Some(at) }
+        if at == start { at += 1 }
+    }
+    .None
+}
+
+/// Would readers see this tag as text? The end of an element isn't reported apart from its start.
+priv fn is_blocked(tag: str, unsafe_html: bool) -> bool {
+    let name = tag_name(tag)
+    if name.is_empty() || name.starts_with("/") { return false }
+    is_shown_tag(tag) || (!unsafe_html && HTML_TAGS.contains(" $name "))
+}
+
+/// The tags in a block of HTML that readers would see as text.
+priv fn find_blocked(block: str, start: u64, unsafe_html: bool, mut all: Vec<Leftover>) {
+    let text = without_code(block, true)
+    let b: [u8] = text
+    let at = 0u64
+    while at < b.len {
+        if !starts_tag(b, at) { at += 1; continue }
+        let end = tag_end(text, at)
+        if is_blocked(text[at..end], unsafe_html) { add_leftover(mut all, "<", start + at, "<${tag_name(text[at..end])}>") }
+        at = end
+    }
+}
+
+/// The message and the fix for what was found.
+priv fn leftover_words(l: Leftover, unsafe_html: bool) -> (str, str, str) {
+    let more = if l.count > 1 { ", and ${l.count - 1} more like it" } else { "" }
+    if l.kind != "<" {
+        let first = short_code(l.text)
+        return ("leftover-code", "nothing runs `$first`, so readers would see it$more", "delete it, or write what it stands for. If readers should see it, put it between backticks")
+    }
+    let fix = if unsafe_html {
+        "this tag is never let through in Markdown, so put it in a template. If readers should see it, put it between backticks"
+    } else {
+        "use Markdown, or set unsafe_html = true under [markdown] in site.toml. If readers should see it, put it between backticks"
+    }
+    ("html-blocked", "readers would see `${l.text}` as text$more", fix)
+}
+
+priv fn short_code(text: str) -> str {
+    let out = ""
+    let n = 0u64
+    for c in one_line(text).chars() {
+        if n == 50 { out.push("…"); break }
+        out.push_char(c)
+        n += 1
+    }
+    out
+}

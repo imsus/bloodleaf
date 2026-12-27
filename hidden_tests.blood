@@ -67,13 +67,20 @@ test "hidden text is found in settings and templates, and doesn't stop diff or d
     }
 }
 
+priv fn planned_text(outputs: Vec<Output>, path: str) -> str {
+    for o in outputs { if o.path == path && o.content is .Text(text) { return text.clone() } }
+    ""
+}
+
 test "comments reach neither the page nor its copy" {
     provide { std.sys.MemFs } {
         let body = "one <!-- in\nside --> two `<!-- code -->` <!-- x -->[b](blog/b.md)\n\n<!-- block\n\nstill -->\n\n<div>\n<!-- c -->\n<b title=\"<!--\">d</b>\n</div>\n\n> q <!-- r\n> s --> t\n\n<script>\nlet a = '<!-- in a script -->';\n</script>\n"
-        assert page_problems(body, "[markdown]\nunsafe_html = true\ncopies = true\n")? == ""
-        std.test.assert_eq("copy", std.sys.Fs.read_text("site/public/index.md")?,
+        // Only the script is reported, and the pages are made all the same.
+        assert page_problems(body, "[markdown]\nunsafe_html = true\ncopies = true\n")?.starts_with("19:1: readers would see `<script>`")
+        let outputs = printed("site", false).1
+        std.test.assert_eq("copy", planned_text(outputs, "index.md"),
             "---\ntitle: \"T\"\n---\n\n# T\n\none  two `<!-- code -->` [b](/blog/b/)\n\n\n\n<div>\n\n<b title=\"<!--\">d</b>\n</div>\n\n> q  t\n\n<script>\nlet a = '';\n</script>\n")
-        let page = page_of("/")?
+        let page = planned_text(outputs, "index.html")
         for gone in ["side", "<!-- x", "<!-- block", "still", "<!-- c -->", "<!-- r"] { assert !page.contains(gone) }
         assert page.contains("&lt;!-- code --&gt;") && page.contains("let a = '';") && page.contains("title=\"<!--\"")
         assert without("a<!-->b<!--->c<!-- -- > d", comment_spans("a<!-->b<!--->c<!-- -- > d")) == "abc"

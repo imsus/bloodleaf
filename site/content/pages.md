@@ -69,7 +69,7 @@ surprises:
 - A setting with nothing after it counts as not there.
 
 When you move a site, Bloodleaf reports every setting that it doesn't know, such as `layout` or `author`. Remove those,
-or move them under `extra`.
+or move them under `extra`. It also reports [code that only the old generator understood](#leftover-code).
 
 ## Tags
 
@@ -229,6 +229,40 @@ With `unsafe_html = true`, you can write comments in Markdown. They stay out of 
 This doesn't find text that is hidden with a style or a script, or that is in `static/`. It also can't tell whether
 visible text means harm.
 
+## HTML in a page
+
+Without `unsafe_html = true`, readers see HTML in Markdown as text. [Since v0.5.0] The build stops when a page has a tag
+such as `<div>` that would show like that. `dev` shows the page anyway, with a warning. Names that aren't HTML, such as
+`<name>`, are fine.
+
+Even with `unsafe_html = true`, some tags always show as text, such as `<script>`, `<style>` and `<iframe>`. So a video
+goes in a template. Put its address in the page:
+
+```toml
+[extra]
+video = "https://www.youtube.com/embed/T1itpPvFWHI"
+```
+
+And show it in the template of the page:
+
+```html
+@isset(page.extra.video)
+  <iframe src="{{ page.extra.video }}" title="Video" allowfullscreen></iframe>
+@endisset
+```
+
+## Leftover code
+
+[Since v0.5.0] Pages from another site generator can have code that only that generator understands. Readers would see
+it, so the build stops, and `dev` shows a warning:
+
+- `{% include … %}` and `{{ site.title }}`, in Jekyll, Hugo and others
+- `{: .note }`, and `{#name}` or `{.class}` at the end of a heading
+
+Each kind is reported once for a page, with how many there are.
+
+To show such code to readers, put it between backticks or in a code block. Without those, write `\{{` and `\{%`.
+
 ## Colours in code
 
 [Since v0.4.0] A code block that names its language can have colours. Turn this on in `site.toml`:
@@ -286,3 +320,4 @@ that. GitHub Pages can't.
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.5.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

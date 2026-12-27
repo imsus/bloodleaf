@@ -2,6 +2,13 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
+## Unreleased
+
+- The build stops at code from another site generator that readers would see, such as `{% include … %}` or
+  `{: .note }`. `dev` shows a warning.
+- The build also stops at HTML that readers would see as text. **This can stop a site that built before.** Use Markdown,
+  set `unsafe_html = true` under `[markdown]` in `site.toml`, or put the tag between backticks.
+
 ## 0.4.0 (2026-12-27)
 
 - Pages can have their settings in YAML, between two `---` lines. The code `frontmatter-yaml` is gone, because it said
