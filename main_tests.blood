@@ -18,12 +18,17 @@ priv fn refused(line: str) -> cli.Usage {
     } catch { usage => usage }
 }
 
-test "a folder with site.toml has no problems" {
+priv fn small_site() needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("site/content")?
+    std.sys.write_text("site/site.toml", "title = \"S\"\n")?
+    std.sys.write_text("site/content/index.md", "+++\ntitle = \"Home\"\n+++\n")?
+}
+
+test "a good site has no problems" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
-        std.sys.Fs.make_dir_all("site")?
-        std.sys.write_text("site/site.toml", "")?
+        small_site()?
         let r = ran("check site")?
-        assert r.status == 0 && r.out == "No problems found.\n" && r.err == ""
+        assert r.status == 0 && r.out == "No problems found in 1 page.\n" && r.err == ""
     }
 }
 
@@ -64,8 +69,7 @@ test "help and version exit 0" {
 
 test "a report that can't be written is a failure" {
     provide { std.sys.MemFs, std.sys.Stdio.Full } {
-        std.sys.Fs.make_dir_all("site")?
-        std.sys.write_text("site/site.toml", "")?
+        small_site()?
         assert run(.Check { dir: "site", json: true }) == 1
     }
 }

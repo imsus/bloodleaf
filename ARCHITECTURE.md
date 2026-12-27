@@ -29,6 +29,7 @@ One package, one namespace per module, tests beside the code as `*_tests.blood`.
 | File | Job | Needs |
 | --- | --- | --- |
 | `main.blood` | Commands and exit status | everything, at the root only |
+| `fields.blood` | TOML with positions: typed lookups and unknown keys | none |
 | `config.blood` | `site.toml` into a typed `Config` | none |
 | `source.blood` | Walk and read input files | `Fs` |
 | `content.blood` | Frontmatter, `Page`, URLs, drafts | none |

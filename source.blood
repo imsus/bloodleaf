@@ -1,0 +1,100 @@
+/// Reads a site from disk. Nothing else in Bloodleaf reads input files.
+namespace bloodleaf
+
+pub struct Site {
+    /// `.None` when `site.toml` is missing or unreadable.
+    pub config: Option<Config>,
+    /// Sorted by path, drafts included.
+    pub pages: Vec<Page>,
+    pub problems: Vec<Problem>,
+}
+
+/// Reads everything it can, so one run reports every broken file.
+pub fn load(dir: str) -> Site needs { std.sys.Fs } {
+    let site = Site { config: .None, pages: [], problems: [] }
+    let config_file = under(dir, "site.toml")
+    if !exists(config_file) {
+        site.problems.push(Problem {
+            code: "config-missing",
+            file: config_file,
+            message: "every site needs this file, and it is missing",
+            fix: .Some("run bloodleaf in your site's folder, or pass the folder: bloodleaf check DIR"),
+        })
+        return site
+    }
+    if read(config_file, mut site.problems) is .Some(text) {
+        site.config = Config.parse(config_file, text, mut site.problems)
+    }
+    let root = under(dir, "content")
+    if !exists(root) {
+        site.problems.push(Problem {
+            code: "content-missing", file: root, message: "this folder holds your pages, and it is missing",
+            fix: .Some("create it and add index.md"),
+        })
+        return site
+    }
+    let paths: Vec<str> = []
+    walk(root, "", mut paths, mut site.problems)
+    paths.sort()
+    for path in paths {
+        let file = std.path.join(root, path)
+        if read(file, mut site.problems) is .Some(text) {
+            if Page.parse(file, path, text, mut site.problems) is .Some(page) { site.pages.push(page) }
+        }
+    }
+    site
+}
+
+/// Paths in problems start where the user is, without a needless `./`.
+priv fn under(dir: str, name: str) -> str { if dir == "." { name.clone() } else { std.path.join(dir, name) } }
+
+priv fn exists(path: str) -> bool needs { std.sys.Fs } {
+    // An error here means something is there. Reading it gives the better message.
+    try { std.sys.Fs.exists(path)? } catch { std.sys.IoError { .. } => true }
+}
+
+priv fn walk(root: str, inside: str, mut out: Vec<str>, mut problems: Vec<Problem>) needs { std.sys.Fs } {
+    let folder = if inside.is_empty() { root.clone() } else { std.path.join(root, inside) }
+    let entries = try { std.sys.Fs.list(folder)? } catch {
+        std.sys.IoError { kind, .. } => {
+            problems.push(unreadable(folder, "$kind"))
+            return
+        }
+    }
+    for e in entries {
+        if e.name.starts_with(".") { continue }
+        let path = if inside.is_empty() { e.name.clone() } else { "$inside/${e.name}" }
+        if e.kind is .Dir {
+            walk(root, path, mut out, mut problems)
+        } else if e.kind is .File && e.name.ends_with(".md") {
+            out.push(path)
+        } else {
+            let link = e.kind is .Symlink
+            problems.push(Problem {
+                code: if link { "content-link" } else { "content-not-markdown" },
+                file: std.path.join(root, path),
+                message: if link { "links aren't followed, because they can point outside the site" } else { "only .md files belong in content/" },
+                fix: .Some(if link { "copy the file here" } else { "move it to static/" }),
+            })
+        }
+    }
+}
+
+priv fn read(file: str, mut problems: Vec<Problem>) -> Option<str> needs { std.sys.Fs } {
+    try {
+        .Some(toml.decode_utf8(std.sys.Fs.read(file)?.view_of())?)
+    } catch {
+        std.sys.IoError { kind, .. } => { problems.push(unreadable(file, "$kind")); .None }
+        toml.Error { line, col, .. } => {
+            problems.push(Problem {
+                code: "not-utf8", file: file.clone(), at: .Some(Position { line, column: col }),
+                message: "this isn't UTF-8 text", fix: .Some("save the file as UTF-8"),
+            })
+            .None
+        }
+    }
+}
+
+priv fn unreadable(file: str, why: str) -> Problem {
+    Problem { code: "file-unreadable", file: file.clone(), message: "can't read this: $why" }
+}

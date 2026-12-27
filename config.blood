@@ -1,0 +1,25 @@
+/// `site.toml`.
+namespace bloodleaf
+
+pub struct Config {
+    pub title: str,
+    pub language: str,
+    /// Lets raw HTML in Markdown through. Off by default.
+    pub unsafe_html: bool,
+    pub extra: Option<toml.Value>,
+}
+
+/// `.None` means `text` isn't valid TOML. Other problems still give a usable value.
+pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<Config> {
+    let f = Fields.parse(file, text, bom_len(text), text.len, mut problems)?
+    f.reject_unknown(["title", "language", "markdown.unsafe_html", "extra"], mut problems)
+    .Some(Config {
+        title: f.required_text(["title"], mut problems),
+        language: f.text(["language"], mut problems) ?? "en",
+        unsafe_html: f.flag(["markdown", "unsafe_html"], mut problems),
+        extra: f.table(["extra"], mut problems),
+    })
+}
+
+/// Windows editors may start a file with a byte-order mark. It takes three bytes.
+pub fn bom_len(text: str) -> u64 { if text.starts_with("\u{FEFF}") { 3 } else { 0 } }

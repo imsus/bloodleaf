@@ -1,0 +1,126 @@
+/// One Markdown file into a `Page`. Pure: text in, page and problems out.
+namespace bloodleaf
+
+pub struct Page {
+    /// Inside `content/`, with `/` separators, such as `blog/hi.md`.
+    pub path: str,
+    pub url: str,
+    pub title: str,
+    /// `YYYY-MM-DD`
+    pub date: Option<str>,
+    pub draft: bool,
+    pub template: Option<str>,
+    pub extra: Option<toml.Value>,
+    pub body: str,
+    /// The line of the file where `body` starts, for problems found in it later.
+    pub body_line: u64,
+}
+
+@derive(Copy)
+priv struct Split { start: u64, end: u64, body: u64 }
+
+/// Reads one page. `file` is how problems name it, `path` is its place inside `content/`.
+/// `.None` means there is no readable frontmatter. Other problems still give a page.
+pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -> Option<Page> {
+    let split = split_frontmatter(file, text, mut problems)?
+    let f = Fields.parse(file, text, split.start, split.end, mut problems)?
+    f.reject_unknown(["title", "date", "draft", "template", "slug", "extra"], mut problems)
+    let slug = f.text(["slug"], mut problems)
+    let url = page_url(file, path, slug, f.value_at(["slug"]), mut problems)
+    .Some(Page {
+        path: path.clone(),
+        url,
+        title: f.required_text(["title"], mut problems),
+        date: f.date(["date"], mut problems),
+        draft: f.flag(["draft"], mut problems),
+        template: f.text(["template"], mut problems),
+        extra: f.table(["extra"], mut problems),
+        body: text[split.body..text.len].clone(),
+        body_line: position(text, split.body).line,
+    })
+}
+
+/// Finds the frontmatter between two `+++` lines.
+priv fn split_frontmatter(file: str, text: str, mut problems: Vec<Problem>) -> Option<Split> {
+    let first = bom_len(text)
+    let (first_end, start) = line_end(text, first)
+    let opening = text[first..first_end].trim_end()
+    if opening != "+++" {
+        let yaml = opening == "---"
+        problems.push(Problem {
+            code: if yaml { "frontmatter-yaml" } else { "frontmatter-missing" },
+            file: file.clone(),
+            at: .Some(Position { line: 1, column: 1 }),
+            message: if yaml { "YAML frontmatter isn't supported yet" } else { "this page has no frontmatter" },
+            fix: .Some("start the file with these three lines: `+++`, `title = \"...\"`, `+++`"),
+        })
+        return .None
+    }
+    let at = start
+    while at < text.len {
+        let (end, next) = line_end(text, at)
+        if text[at..end].trim_end() == "+++" { return .Some(Split { start, end: at, body: next }) }
+        at = next
+    }
+    problems.push(Problem {
+        code: "frontmatter-unclosed",
+        file: file.clone(),
+        at: .Some(Position { line: 1, column: 1 }),
+        message: "the frontmatter never ends",
+        fix: .Some("add a line with only `+++` after the last key"),
+    })
+    .None
+}
+
+/// Where the line at `from` ends, and where the next one starts.
+priv fn line_end(text: str, from: u64) -> (u64, u64) {
+    let bytes: [u8] = text
+    let i = from
+    while i < bytes.len && bytes[i] != '\n' { i += 1 }
+    (i, if i < bytes.len { i + 1 } else { i })
+}
+
+/// `blog/hi.md` is `/blog/hi/`, and `blog/index.md` is `/blog/`. A slug replaces the last part.
+priv fn page_url(file: str, path: str, slug: Option<str>, slug_at: Option<Position>, mut problems: Vec<Problem>) -> str {
+    let parts: Vec<str> = []
+    for part in (path.strip_suffix(".md") ?? path).split("/") { parts.push(part.clone()) }
+    for part in parts {
+        if !is_url_part(part) {
+            problems.push(Problem {
+                code: "bad-url", file: file.clone(), message: "`$part` can't be used in a URL", fix: .Some(URL_FIX),
+            })
+        }
+    }
+    let name = parts.pop() ?? ""
+    let is_index = name == "index"
+    if slug is .Some(s) {
+        if is_index {
+            problems.push(Problem {
+                code: "slug-on-index", file: file.clone(), at: slug_at,
+                message: "an index page takes its URL from its folder", fix: .Some("remove `slug`, or rename the folder"),
+            })
+        } else if is_url_part(s) {
+            name = s.clone()
+        } else {
+            problems.push(Problem {
+                code: "bad-url", file: file.clone(), at: slug_at, message: "`$s` can't be used in a URL", fix: .Some(URL_FIX),
+            })
+        }
+    }
+    if !is_index { parts.push(name) }
+    if parts.is_empty() { "/" } else { "/${std.text.join(parts, "/")}/" }
+}
+
+priv const URL_FIX: str = "use letters, digits, `-`, `_` and `.`, such as my-first-post"
+
+/// Letters outside ASCII are fine. Anything that means something in a URL, a path or HTML isn't.
+priv fn is_url_part(part: str) -> bool {
+    if part.is_empty() || part == "." || part == ".." { return false }
+    let bytes: [u8] = part
+    for b in bytes {
+        let ok = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+            || b == '-' || b == '_' || b == '.' || b >= 0x80
+        if !ok { return false }
+    }
+    true
+}

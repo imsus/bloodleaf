@@ -14,7 +14,6 @@ flowchart LR
 ## M0: Skeleton
 
 **Built.** All criteria pass on macOS. CI is written but hasn't run, so Linux is still unproven.
-`check` only looks for `site.toml` so far; M1 gives it real work.
 
 - **Objective:** a pinned, tested project with a working CLI.
 - **Files:** `package.blood`, `main.blood`, `problem.blood`, `smoke.sh`, CI.
@@ -26,8 +25,15 @@ flowchart LR
 
 ## M1: Load a site
 
+**Built.** All criteria pass on macOS. Decided along the way:
+
+- `title` is required, and dates are plain dates such as `2027-01-31`, so they sort correctly.
+- Only `.md` files belong in `content/`. Other files and links are errors, not skipped, so nothing
+  goes missing silently. Images go in `static/`.
+- File names and slugs must be safe in a URL.
+
 - **Objective:** read `site.toml` and `content/` into typed pages.
-- **Files:** `config.blood`, `source.blood`, `content.blood`.
+- **Files:** `fields.blood` (TOML with positions), `config.blood`, `content.blood`, `source.blood`.
 - **Depends on:** M0.
 - **Accept when:** three broken files produce three errors in one run, each with file, line and
   column; an unknown frontmatter key is an error.

@@ -20,35 +20,23 @@ pub enum Command {
 
 pub fn run(command: Command) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     match command {
-        .Check { dir, json } => report(check(dir), json),
-    }
-}
-
-/// Only looks for `site.toml` so far.
-priv fn check(dir: str) -> Vec<Problem> needs { std.sys.Fs } {
-    let file = if dir == "." { "site.toml" } else { std.path.join(dir, "site.toml") }
-    try {
-        if std.sys.Fs.exists(file)? { return [] }
-        [Problem {
-            code: "config-missing",
-            file,
-            message: "every site needs this file, and it is missing",
-            fix: .Some("run bloodleaf in your site's folder, or pass the folder: bloodleaf check DIR"),
-        }]
-    } catch {
-        std.sys.IoError { kind, .. } => [Problem { code: "file-unreadable", file, message: "can't read this file: $kind" }],
+        .Check { dir, json } => {
+            let site = load(dir)
+            let count = site.pages.len()
+            report(move site.problems, "No problems found in $count ${if count == 1 { "page" } else { "pages" }}.\n", json)
+        }
     }
 }
 
 /// JSON goes to stdout because it is the result. Text problems go to stderr.
 /// Failing to write the result is itself a failure, so a caller never trusts half a report.
-priv fn report(move problems: Vec<Problem>, json: bool) -> u8 needs { std.sys.Stdio } {
+priv fn report(move problems: Vec<Problem>, all_well: str, json: bool) -> u8 needs { std.sys.Stdio } {
     let status: u8 = if problems.is_empty() { 0 } else { 1 }
     if json {
         return print("${std.json.encode(Report { problems })}\n", status)
     }
     for p in problems { std.sys.Stdio.eprintln(p.to_text()) }
-    if status == 0 { print("No problems found.\n", status) } else { status }
+    if status == 0 { print(all_well, status) } else { status }
 }
 
 /// Writes `text` to stdout and answers `status`, or 1 if it can't be written.

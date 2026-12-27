@@ -1,0 +1,89 @@
+namespace bloodleaf
+
+priv fn site_with(files: [(str, str)]) -> Site needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("site/content/blog")?
+    for (path, text) in files { std.sys.write_text("site/$path", text)? }
+    load("site")
+}
+
+priv fn listed(problems: Vec<Problem>) -> str {
+    let out: Vec<str> = []
+    for p in problems {
+        let place = if p.at is .Some(at) { ":${at.line}:${at.column}" } else { "" }
+        out.push("${p.file}$place ${p.code}")
+    }
+    std.text.join(out, "\n")
+}
+
+test "pages come back sorted, drafts included" {
+    provide { std.sys.MemFs } {
+        let site = site_with([
+            ("site.toml", "title = \"S\"\nlanguage = \"id\"\n[markdown]\nunsafe_html = true\n"),
+            ("content/index.md", "+++\ntitle = \"Home\"\n+++\n"),
+            ("content/blog/b.md", "+++\ntitle = \"B\"\ndraft = true\n+++\n"),
+            ("content/blog/a.md", "+++\ntitle = \"A\"\n+++\n"),
+            ("content/.DS_Store", "junk"),
+        ])?
+        assert listed(site.problems) == ""
+        assert site.config is .Some(c) && c.title == "S" && c.language == "id" && c.unsafe_html
+        let urls: Vec<str> = []
+        for p in site.pages { urls.push(p.url.clone()) }
+        assert std.text.join(urls, " ") == "/blog/a/ /blog/b/ /"
+        assert site.pages[1].draft
+    }
+}
+
+test "three broken files give three problems in one run" {
+    provide { std.sys.MemFs } {
+        let site = site_with([
+            ("site.toml", "title = \"S\"\nlangauge = \"en\"\n"),
+            ("content/blog/a.md", "+++\ntitle = \"A\"\ntitel = 1\n+++\n"),
+            ("content/index.md", "+++\ntitle = \n+++\n"),
+            ("content/ok.md", "+++\ntitle = \"Fine\"\n+++\n"),
+        ])?
+        std.test.assert_eq("problems", listed(site.problems), "site/site.toml:2:1 unknown-key\nsite/content/blog/a.md:3:1 unknown-key\nsite/content/index.md:2:9 toml-syntax")
+        assert site.pages.len() == 2
+    }
+}
+
+test "bytes that aren't UTF-8 are located" {
+    provide { std.sys.MemFs } {
+        let _ = site_with([("site.toml", "title = \"S\"\n")])?
+        let bytes: Vec<u8> = ['+', '+', '+', '\n', 'a', 0xFF, '\n']
+        std.sys.Fs.write("site/content/x.md", bytes)?
+        assert listed(load("site").problems) == "site/content/x.md:2:2 not-utf8"
+    }
+}
+
+test "files that aren't pages are refused, not skipped" {
+    provide { std.sys.MemFs } {
+        let site = site_with([("site.toml", "title = \"S\"\n"), ("content/blog/cat.png", "x")])?
+        assert listed(site.problems) == "site/content/blog/cat.png content-not-markdown"
+    }
+}
+
+test "links are refused" {
+    provide { std.sys.MemFs } {
+        let _ = site_with([("site.toml", "title = \"S\"\n"), ("secret.md", "s")])?
+        std.sys.Fs.symlink("../secret.md", "site/content/x.md")?
+        assert listed(load("site").problems) == "site/content/x.md content-link"
+    }
+}
+
+test "a folder that isn't a site gives one problem" {
+    provide { std.sys.MemFs } {
+        assert listed(load("site").problems) == "site/site.toml config-missing"
+        std.sys.Fs.make_dir_all("site")?
+        std.sys.write_text("site/site.toml", "title = \"S\"\n")?
+        assert listed(load("site").problems) == "site/content content-missing"
+    }
+}
+
+test "settings are checked inside tables too" {
+    let problems: Vec<Problem> = []
+    let _ = Config.parse("s", "title = \"S\"\n[markdown]\nunsafe = true\n", mut problems)
+    let _ = Config.parse("s", "title = \"S\"\nmarkdown = { unsafe_html = 1 }\n", mut problems)
+    let _ = Config.parse("s", "title = \"S\"\n\"markdown.unsafe_html\" = true\n", mut problems)
+    let _ = Config.parse("s", "title = \"S\"\nmarkdown = true\n", mut problems)
+    std.test.assert_eq("problems", listed(problems), "s:3:1 unknown-key\ns:2:12 wrong-type\ns:2:1 unknown-key\ns:2:12 wrong-type")
+}

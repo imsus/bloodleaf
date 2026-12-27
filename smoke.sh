@@ -23,6 +23,8 @@ expect 1 check "$dir/site"
 [ ! -s "$dir/out" ] || { echo "text problems belong on stderr"; exit 1; }
 expect 1 check "$dir/site" --json
 grep -q '"code":"config-missing"' "$dir/out"
-touch "$dir/site/site.toml"
+mkdir "$dir/site/content"
+echo 'title = "S"' >"$dir/site/site.toml"
+printf '+++\ntitle = "Home"\n+++\nHi\n' >"$dir/site/content/index.md"
 expect 0 check "$dir/site"
 echo "smoke test passed"

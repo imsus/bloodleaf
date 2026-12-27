@@ -1,0 +1,110 @@
+namespace bloodleaf
+
+priv struct Got { page: Option<Page>, problems: Vec<Problem> }
+
+priv fn parse(path: str, text: str) -> Got {
+    let problems: Vec<Problem> = []
+    let page = Page.parse(path, path, text, mut problems)
+    Got { page, problems }
+}
+
+/// `code@line:column` for each problem.
+priv fn codes(problems: Vec<Problem>) -> str {
+    let out: Vec<str> = []
+    for p in problems {
+        out.push(if p.at is .Some(at) { "${p.code}@${at.line}:${at.column}" } else { p.code.clone() })
+    }
+    std.text.join(out, " ")
+}
+
+priv fn problems_in(text: str) -> str { codes(parse("a.md", text).problems) }
+
+priv fn url_of(path: str, extra: str) -> str {
+    match parse(path, "+++\ntitle = \"T\"\n$extra\n+++\n").page { .Some(p) => p.url.clone(), .None => "no page" }
+}
+
+test "a full page" {
+    let got = parse("blog/hi.md", "+++\ntitle = \"Hi\"\ndate = 2027-01-31\ndraft = true\ntemplate = \"post.html\"\n[extra]\nmood = \"good\"\n+++\n\n# Body\n")
+    assert codes(got.problems) == ""
+    let p = got.page ?? return assert false
+    assert p.title == "Hi" && p.url == "/blog/hi/" && p.path == "blog/hi.md"
+    assert p.date == .Some("2027-01-31") && p.draft && p.template == .Some("post.html")
+    assert p.extra is .Some(extra) && extra.get_str("mood") == .Some("good")
+    assert p.body == "\n# Body\n" && p.body_line == 9
+}
+
+test "Windows line endings and a byte-order mark" {
+    let got = parse("a.md", "\u{FEFF}+++\r\ntitle = \"Hi\"\r\n+++\r\nBody\r\n")
+    assert codes(got.problems) == ""
+    assert got.page is .Some(p) && p.title == "Hi" && p.body == "Body\r\n" && p.body_line == 4
+    assert problems_in("\u{FEFF}+++\r\ntitle = \"Hi\"\r\nnope = 1\r\n+++\r\n") == "unknown-key@3:1"
+}
+
+test "frontmatter that ends the file has an empty body" {
+    let got = parse("a.md", "+++\ntitle = \"Hi\"\n+++")
+    assert got.page is .Some(p) && p.body == ""
+}
+
+test "missing, unclosed and YAML frontmatter" {
+    assert problems_in("") == "frontmatter-missing@1:1"
+    assert problems_in("# Hi\n") == "frontmatter-missing@1:1"
+    assert problems_in("+++\ntitle = \"Hi\"\n") == "frontmatter-unclosed@1:1"
+    assert problems_in("+++") == "frontmatter-unclosed@1:1"
+    assert problems_in("---\ntitle: Hi\n---\n") == "frontmatter-yaml@1:1"
+}
+
+test "positions count from the top of the file, in characters" {
+    assert problems_in("+++\ntitle =\n+++\n") == "toml-syntax@2:8"
+    assert problems_in("+++\ntitle = \"T\"\n\"é\" = 1\n+++\n") == "unknown-key@3:1"
+    assert problems_in("+++\ntitle = \"éé\" x\n+++\n") == "toml-syntax@2:14"
+}
+
+test "every wrong key and type is reported at once" {
+    assert problems_in("+++\ntitel = \"T\"\ndraft = \"no\"\ndate = \"2027-01-31\"\n+++\n") == "unknown-key@2:1 missing-key wrong-type@4:8 wrong-type@3:9"
+    assert problems_in("+++\ntitle = \" \"\n+++\n") == "empty-value@2:9"
+    assert problems_in("+++\ntitle = 1\n+++\n") == "wrong-type@2:9"
+    assert problems_in("+++\ntitle = \"T\"\ndate = 2027-01-31T10:00:00Z\n+++\n") == "wrong-type@3:8"
+    assert problems_in("+++\ntitle = \"T\"\nextra = 1\n+++\n") == "wrong-type@3:9"
+}
+
+test "anything goes under extra" {
+    assert problems_in("+++\ntitle = \"T\"\nextra.a.b = 1\n[extra.c]\nd = [1]\n+++\n") == ""
+}
+
+test "URLs follow the folders" {
+    assert url_of("index.md", "") == "/"
+    assert url_of("about.md", "") == "/about/"
+    assert url_of("blog/index.md", "") == "/blog/"
+    assert url_of("blog/hi.md", "") == "/blog/hi/"
+    assert url_of("blog/hi.md", "slug = \"hello\"") == "/blog/hello/"
+    assert url_of("blog/héllo.md", "") == "/blog/héllo/"
+}
+
+test "names that would break a URL are refused" {
+    assert codes(parse("my post.md", "+++\ntitle = \"T\"\n+++\n").problems) == "bad-url"
+    for slug in ["", "..", "a/b", "a?b", "a#b", "a%b", "<b>", "a\\\\b"] {
+        assert problems_in("+++\ntitle = \"T\"\nslug = \"$slug\"\n+++\n") == "bad-url@3:8"
+    }
+    assert codes(parse("blog/index.md", "+++\ntitle = \"T\"\nslug = \"x\"\n+++\n").problems) == "slug-on-index@3:8"
+}
+
+/// Pieces chosen to land on the edges: fences, line endings, multi-byte text, half-open TOML.
+priv const PIECES: [str; 20] = [
+    "+++", "+++\n", "\n", "\r\n", "\r", "---", "\u{FEFF}", "é", "😀", "\"", "\"\"\"", "title", " = ",
+    "title = \"T\"\n", "[extra]\n", "{ a = 1", "slug = \"é/..\"\n", "date = 2027-01-31\n", "\0", "#",
+]
+
+test "no input traps, and every problem points inside the file" {
+    verify.property(seed: 2027, trials: 3_000) { mut t =>
+        let text = if t.pick(2) == 0 { "+++\n" } else { "" }
+        for _ in 0..t.pick(14) { text.push(PIECES[t.pick(20)]) }
+        let got = parse("blog/é.md", text)
+        let lines = position(text, text.len).line
+        let ok = got.page is .Some(_) || got.problems.len() > 0
+        for p in got.problems {
+            if p.at is .Some(at) && (at.line < 1 || at.line > lines || at.column < 1) { ok = false }
+        }
+        if got.page is .Some(p) && !text.ends_with(p.body) { ok = false }
+        ok
+    }
+}
