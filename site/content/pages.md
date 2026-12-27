@@ -31,6 +31,7 @@ Text in **Markdown**, with a [link](../about.md).
 | `draft` | `true` leaves the page out, unless you add `--drafts` |
 | `tags` | [Since v0.3.0] A list such as `["Garden", "Winter birds"]`. See [Tags](#tags) |
 | `per_page` | [Since v0.3.0] On an `index.md`: how many pages to list before the list goes on at another address. See [Long lists](#long-lists) |
+| `feed` | [Since v0.3.0] On an `index.md`: what its feed is about. See [Feeds](#feeds) |
 | `[extra]` | Anything you like. Templates read it as `page.extra` |
 
 [Since v0.1.1] `content/404.md` is what visitors see at an address that leads nowhere. Lists leave it out.
@@ -98,6 +99,30 @@ To split the pages of tags as well, add this to `site.toml`:
 [tags]
 per_page = 10
 ```
+
+## Feeds
+
+[Since v0.3.0] With a feed, people can follow your posts in a feed reader. Say what it is about in the `index.md` of
+the list:
+
+```toml
+title = "Blog"
+feed = "What I see at the pond, about once a month."
+```
+
+This publishes `/blog/feed.xml` in the RSS format. It has the newest 20 pages of the list that have a date, each
+with its whole text. The site needs an [`address`](#the-address).
+
+So that feed readers find it, put its address in the `<head>` of your layout:
+
+```html
+<link rel="alternate" type="application/rss+xml" title="Blog" href="/blog/feed.xml">
+```
+
+In the template of the `index.md` itself, `page.feed` has this address.
+
+A date has no time, so a post counts as published at midnight GMT, and readers in America can show the day before.
+When a post gets another address, feed readers show it as new.
 
 ## Links
 

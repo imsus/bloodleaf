@@ -1,0 +1,139 @@
+/// An RSS feed of the newest pages in a list, at `feed.xml` beside it.
+namespace bloodleaf
+
+priv const FEED: str = "feed.xml"
+/// Readers of feeds look often, so they don't need old pages.
+priv const FEED_LENGTH: u64 = 20
+
+priv fn feed_url(p: Page) -> Option<str> { if p.feed is .Some(_) { .Some("${p.url}$FEED") } else { .None } }
+
+/// Adds the feed of every page that asks for one.
+priv fn add_feeds(mut out: Vec<Output>, site: Site, config: Config, urls: Map<str, str>, mut problems: Vec<Problem>) {
+    for p in site.pages {
+        let about = p.feed.clone() ?? continue
+        let url = feed_url(p) ?? continue
+        let root = under(site.dir, "content")
+        let file = std.path.join(root, p.path)
+        let .Some(address) = config.address else {
+            problems.push(Problem {
+                code: "feed-no-address", file, at: p.feed_at, message: "a feed needs the full address of the site",
+                fix: .Some("add it to ${under(site.dir, "site.toml")}, such as: address = \"https://example.com\""),
+            })
+            continue
+        }
+        let items: Vec<Page> = []
+        for x in site.pages { if x.date is .Some(_) && x.is_in_list_of(p) { items.push(x.clone()) } }
+        items.sort_by({ (a: Page, b: Page) -> Ordering => newest_first(a, b) })
+        items.truncate(FEED_LENGTH)
+        // The page itself comes first, because it is to blame when something else is in the way.
+        let inputs = [file, under(site.dir, "site.toml")].to_vec()
+        for x in items { inputs.push(std.path.join(root, x.path)) }
+        out.push(Output { path: url[1..url.len].clone(), content: .Text { text: feed(p, about, items, config, address, urls) }, inputs })
+    }
+}
+
+/// Has no time of its own, so that the same site gives the same bytes.
+priv fn feed(p: Page, about: str, items: Vec<Page>, config: Config, address: str, urls: Map<str, str>) -> str {
+    let out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n"
+    let title = if p.url == "/" { config.title.clone() } else { "${p.title} - ${config.title}" }
+    out.push("<title>${xml(title)}</title>\n<link>${web_address(address, p.url)}</link>\n<description>${xml(about)}</description>\n")
+    out.push("<language>${xml(config.language)}</language>\n")
+    out.push("<atom:link href=\"${web_address(address, "${p.url}$FEED")}\" rel=\"self\" type=\"application/rss+xml\"/>\n")
+    for x in items {
+        let to = web_address(address, x.url)
+        out.push("<item>\n<title>${xml(x.title)}</title>\n<link>$to</link>\n<guid>$to</guid>\n<pubDate>${feed_date(x.date ?? "")}</pubDate>\n")
+        let html = resolve_links(content_html(x, config), x.path, urls)
+        if !html.trim().is_empty() { out.push("<description>${xml(with_full_addresses(html, x.url, address))}</description>\n") }
+        out.push("</item>\n")
+    }
+    out.push("</channel>\n</rss>\n")
+    out
+}
+
+/// An address of ours holds nothing that XML gives a meaning to, but it can hold `é`.
+priv fn web_address(address: str, url: str) -> str {
+    let out = ""
+    std.enc.push_percent(mut out, "$address$url", .Path)
+    out
+}
+
+/// XML has no way to write most control characters.
+priv fn xml(text: str) -> str {
+    let out = ""
+    let b: [u8] = text
+    let done = 0u64
+    for i in 0..b.len {
+        let c = b[i]
+        let with = match c {
+            '&' => "&amp;"
+            '<' => "&lt;"
+            '>' => "&gt;"
+            '"' => "&quot;"
+            _ => if c < 0x20 && c != 9 && c != 10 && c != 13 { "" } else { continue }
+        }
+        out.push(text[done..i])
+        out.push(with)
+        done = i + 1
+    }
+    out.push(text[done..text.len])
+    out.replace("\u{FFFE}", "").replace("\u{FFFF}", "")
+}
+
+priv const DAYS: [str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+priv const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+/// `2027-01-31` is `Sun, 31 Jan 2027 00:00:00 GMT`. Pages have no time, and the format needs one.
+priv fn feed_date(date: str) -> str {
+    let parts = date.split("-")
+    let year = number_in(parts[0])
+    let month = number_in(parts[1])
+    let day = number_in(parts[2])
+    // Counts from March, so that a leap day comes last. 400 years are a whole number of weeks.
+    let y = year + 400 - (if month < 3 { 1 } else { 0 })
+    let m = (month + 9) % 12
+    let weekday = (y + y / 4 - y / 100 + y / 400 + (13 * m + 2) / 5 + day + 2) % 7
+    "${DAYS[weekday]}, ${parts[2]} ${MONTHS[month - 1]} ${parts[0]} 00:00:00 GMT"
+}
+
+priv fn number_in(digits: str) -> u64 {
+    let n = 0u64
+    let b: [u8] = digits
+    for c in b { n = n * 10 + (c - '0').to_u64() }
+    n
+}
+
+/// Feeds are read apart from the site, so `/a`, `b/c` and `#d` need the whole address.
+priv fn with_full_addresses(html: str, url: str, address: str) -> str {
+    let spans = address_spans(html, ["href", "src", "poster", "action"])
+    for s in srcset_spans(html) { spans.push(s) }
+    spans.sort_by({ (a: (u64, u64), b: (u64, u64)) -> Ordering => a.0.cmp(b.0) })
+    let out = ""
+    let done = 0u64
+    for s in spans {
+        if s.0 < done { continue }
+        out.push(html[done..s.0])
+        out.push(whole_address(html[s.0..s.1].trim().clone(), url, address))
+        done = s.1
+    }
+    out.push(html[done..html.len])
+    out
+}
+
+/// `value` as a browser would read it on the page `url`.
+priv fn whole_address(value: str, url: str, address: str) -> str {
+    if value.is_empty() { return value.clone() }
+    if value.starts_with("//") { return "${address.split("//")[0]}$value" }
+    let rest = after_path(value)
+    let path = value[0..value.len - rest.len].clone()
+    if path.is_empty() { return "$address$url$value" }
+    if path.split("/")[0].contains(":") { return value.clone() }
+    let parts: Vec<str> = []
+    let words = (if path.starts_with("/") { path.clone() } else { "${split_path(url).0}/$path" }).split("/")
+    for w in words {
+        if w == ".." { let _ = parts.pop() ?? "" }
+        else if w != "." && !w.is_empty() { parts.push(w.clone()) }
+    }
+    let last = words[words.len() - 1]
+    let folder = last.is_empty() || last == "." || last == ".."
+    "$address/${std.text.join(parts, "/")}${if folder && !parts.is_empty() { "/" } else { "" }}$rest"
+}

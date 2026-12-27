@@ -34,8 +34,7 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
             if pages[i].is_index() != is_index { continue }
             let listed: Vec<template.Ref> = []
             if is_index {
-                let folder = pages[i].path[0..pages[i].path.len - "index.md".len]
-                for j in order { if !pages[j].is_index() && pages[j].path != NOT_FOUND && pages[j].path.starts_with(folder) { listed.push(refs[j]) } }
+                for j in order { if pages[j].is_in_list_of(pages[i]) { listed.push(refs[j]) } }
             }
             let values = page_values(mut g.store, pages[i], config, urls, listed)
             // Other pages see the whole list.
@@ -82,6 +81,11 @@ priv fn newest_first(a: Page, b: Page) -> Ordering {
 
 pub fn Page.is_index(p: Page) -> bool { is_index_path(p.path) }
 
+/// An index page lists the pages in its folder and below, without other index pages.
+pub fn Page.is_in_list_of(p: Page, index: Page) -> bool {
+    !p.is_index() && p.path != NOT_FOUND && p.path.starts_with(index.path[0..index.path.len - "index.md".len])
+}
+
 priv fn is_index_path(path: str) -> bool { path == "index.md" || path.ends_with("/index.md") }
 
 /// In the order of `PAGE_KEYS`.
@@ -105,10 +109,11 @@ priv fn page_values(mut s: template.Store, p: Page, config: Config, urls: Map<st
     }
     let tags = s.list(own)
     let pager = s.null()
-    [title, url, address, markdown, path, date, draft, tags, content, extra, pages, pager]
+    let feed = if feed_url(p) is .Some(u) { s.text(u) } else { s.null() }
+    [title, url, address, markdown, path, date, draft, tags, content, extra, pages, pager, feed]
 }
 
-priv const PAGE_KEYS: [str; 12] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "extra", "pages", "pager"]
+priv const PAGE_KEYS: [str; 13] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "extra", "pages", "pager", "feed"]
 
 /// The page of a tag has the same names as any page, so that layouts work for both.
 priv fn tag_values(mut s: template.Store, t: Tag, config: Config, title: template.Ref, url: template.Ref, pages: template.Ref) -> Vec<template.Ref> {
@@ -118,7 +123,7 @@ priv fn tag_values(mut s: template.Store, t: Tag, config: Config, title: templat
     let tags = s.list([])
     let content = s.html("")
     let extra = s.dict([], [])
-    [title, url, address, nothing, nothing, nothing, draft, tags, content, extra, pages, nothing]
+    [title, url, address, nothing, nothing, nothing, draft, tags, content, extra, pages, nothing, nothing]
 }
 
 priv fn extra_value(mut s: template.Store, extra: Option<toml.Value>) -> template.Ref {

@@ -8,6 +8,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   `/tags/one/`. Templates get `page.tags` and `site.tags`.
 - `per_page = 10` in an `index.md` splits its list over `/blog/`, `/blog/page/2/` and so on. `tags.per_page` in
   `site.toml` does it for the pages of tags. Templates get `page.pager`.
+- `feed = "What it is about"` in an `index.md` publishes an RSS feed of its newest pages, such as
+  `/blog/feed.xml`. Templates get `page.feed`.
 - `diff` says in one line when entries of a split list only moved to another part.
 
 ## 0.2.0 (2026-12-27)

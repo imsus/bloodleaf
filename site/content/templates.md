@@ -44,6 +44,7 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 | `page.extra` | What is under `[extra]` in the page |
 | `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
 | `page.pager` | [Since v0.3.0] For a [split list](pages.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
+| `page.feed` | [Since v0.3.0] The address of the page's [feed](pages.md#feeds), when it has one |
 | `site.title`, `site.language`, `site.extra` | From `site.toml` |
 | `site.address` | [Since v0.1.1] From `site.toml`, or nothing |
 | `site.pages` | All pages, newest first |

@@ -83,6 +83,7 @@ pub fn plan(mut site: Site) -> Vec<Output> {
         let file = std.path.join(under(site.dir, "content"), p.path)
         out.push(Output { path: url[1..url.len].clone(), content: .Text { text: markdown_copy(p, config, urls) }, inputs: [file, under(site.dir, "site.toml")] })
     }
+    add_feeds(mut out, site, config, urls, mut site.problems)
     if config.address is .Some(address) && !site.files.contains(SITEMAP) {
         out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, all) }, inputs: [under(site.dir, "site.toml")] })
     }

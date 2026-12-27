@@ -74,6 +74,8 @@ Say who you are and what this site is for.
 priv const STARTER_BLOG: str = """
 +++
 title = "Blog"
+# People can follow the blog in a feed reader. This needs `address` in site.toml, and posts with a date.
+# feed = "What this blog is about."
 +++
 
 """
@@ -105,6 +107,7 @@ priv const STARTER_LAYOUT: str = """
   <meta name="description" content="{{ page.extra.description ?? site.extra.description }}">
   @isset(page.address)<link rel="canonical" href="{{ page.address }}">@endisset
   @isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
+  @isset(page.feed)<link rel="alternate" type="application/rss+xml" title="{{ page.title }}" href="{{ page.feed }}">@endisset
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>

@@ -32,6 +32,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | File | Job | Needs |
 | --- | --- | --- |
 | `main.blood` | Commands and exit status | everything, at the root only |
+| `feed.blood` | Writes the RSS feed of a list | none |
 | `fields.blood` | TOML with positions: typed lookups and unknown keys | none |
 | `config.blood` | `site.toml` into a typed `Config` | none |
 | `source.blood` | Walk and read input files | `Fs` |

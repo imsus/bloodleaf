@@ -92,9 +92,12 @@ priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs
     let start = under(dir, "x").len - 1
     let sources: Set<str> = Set.new()
     for o in outputs {
-        // The sitemap and the copies in Markdown only repeat what happens to the pages.
-        if o.content is .Text && !o.is_page() { continue }
+        // The sitemap, the copies in Markdown and the feeds only repeat what happens to the pages.
+        let is_feed = "/${o.path}".ends_with("/$FEED") && o.content is .Text
+        if o.content is .Text && !o.is_page() && !is_feed { continue }
         let copy = o.clone()
+        // But people follow a feed, so it matters when one is gone.
+        if is_feed { copy.content = .Text { text: "" } }
         copy.inputs = []
         for f in o.inputs {
             copy.inputs.push(f[start..f.len].clone())

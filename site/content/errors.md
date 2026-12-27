@@ -29,6 +29,8 @@ change, so scripts can rely on them.
 | `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
 | `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |
 | `per-page-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have `per_page` |
+| `feed-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have a `feed` |
+| `feed-no-address` | [Since v0.3.0] A feed needs full addresses, so `site.toml` needs an `address` |
 
 ## Settings
 
