@@ -21,6 +21,10 @@ name = "Templates"
 url = "/templates/"
 
 [[extra.menu]]
+name = "Promises"
+url = "/promises/"
+
+[[extra.menu]]
 name = "Commands"
 url = "/commands/"
 

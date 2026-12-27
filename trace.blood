@@ -57,10 +57,7 @@ pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems:
     let traced = try { site.templates.trace(page.template, shared.globals, shared.globals.page_store(), ["page"], [page.values])? }
         catch { e => { problems.push(template_problem(e)); return out } }
     let needle = one_line(wanted)
-    let shown = shown_text(traced.html, .Shown)
-    for spot in spots(shown, needle) { out.found.push(found_at(site, shared, traced, config.unsafe_html, shown, spot, needle.len)) }
-    let said = shown_text(traced.html, .Said)
-    for spot in spots(said, needle) { out.found.push(found_at(site, shared, traced, config.unsafe_html, said, spot, needle.len)) }
+    out.found = readable(site, config, shared, traced, needle)
     if out.found.is_empty() {
         // Such as the address of a link. The folder of the site isn't in it yet.
         let rest = shown_text(traced.html, .Attributes)
@@ -83,6 +80,16 @@ pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems:
             if !texts.contains(file) { let t = read(file, mut problems) ?? ""; texts.insert(file.clone(), t) }
             out.found[n].sources[m].text = shortened(line_of(texts.get_cloned(file) ?? "", line).trim().clone())
         }
+    }
+    out
+}
+
+/// Where `needle` is in what people see or hear of a page.
+priv fn readable(site: Site, config: Config, shared: Shared, traced: template.Traced, needle: str) -> Vec<Finding> needs { std.sys.Fs } {
+    let out: Vec<Finding> = []
+    for what in [What.Shown, What.Said] {
+        let text = shown_text(traced.html, what)
+        for spot in spots(text, needle) { out.push(found_at(site, shared, traced, config.unsafe_html, text, spot, needle.len)) }
     }
     out
 }

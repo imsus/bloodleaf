@@ -60,6 +60,19 @@ These are about `site.toml`, and about the part between the `+++` lines of a pag
 | `template-value` | A value that doesn't fit here, such as text in a loop |
 | `templates-missing` | A site needs at least one template |
 
+## Promises
+
+These are about [`promises.toml`](promises.md).
+
+| Code | Means |
+| --- | --- |
+| `promise-address` | [Since v0.3.0] An address that doesn't start with `/`, or has a `*` in the wrong place |
+| `promise-broken` | [Since v0.3.0] The finished site breaks a promise |
+| `promise-empty` | [Since v0.3.0] The promise has a name but no rule |
+| `promise-name` | [Since v0.3.0] Two promises have the same name |
+| `promise-no-pages` | [Since v0.3.0] The promise is about no page at all, so it checks nothing |
+| `promise-setting` | [Since v0.3.0] `must_have` asks for something that isn't a setting of a page |
+
 ## Files and builds
 
 | Code | Means |

@@ -15,6 +15,7 @@ pub struct Site {
     pub files: Vec<str>,
     /// Path and address of each draft that isn't published.
     pub left_out: Vec<(str, str)>,
+    pub promises: Vec<Promise>,
     /// Text that only programs would read. It doesn't keep pages from being shown.
     pub hidden: Vec<Problem>,
     pub problems: Vec<Problem>,
@@ -22,7 +23,7 @@ pub struct Site {
 
 /// Reads everything it can, so one run reports every broken file.
 pub fn load(dir: str) -> Site needs { std.sys.Fs } {
-    let site = Site { dir: dir.clone(), config: .None, pages: [], tags: [], templates: template.Set.new(), files: [], left_out: [], hidden: [], problems: [] }
+    let site = Site { dir: dir.clone(), config: .None, pages: [], tags: [], templates: template.Set.new(), files: [], left_out: [], promises: [], hidden: [], problems: [] }
     let config_file = under(dir, "site.toml")
     if !exists(config_file) {
         site.problems.push(Problem {
@@ -36,6 +37,11 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
     if read(config_file, mut site.problems) is .Some(text) {
         hidden_characters(config_file, text, text.len, mut site.hidden)
         site.config = Config.parse(config_file, text, mut site.problems)
+    }
+    let promises = under(dir, PROMISES)
+    if exists(promises) && read(promises, mut site.problems) is .Some(text) {
+        hidden_characters(promises, text, text.len, mut site.hidden)
+        site.promises = parse_promises(promises, text, mut site.problems)
     }
     load_templates(under(dir, "templates"), mut site)
     let static_root = under(dir, "static")

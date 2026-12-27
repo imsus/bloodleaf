@@ -172,7 +172,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | Version | Adds |
 | --- | --- |
 | 0.2 | Checked links and links to `.md` files, a base address, a sitemap, a homepage and docs site, Markdown copies, line-level `trace`, hidden-text checks. Released |
-| 0.3 | Tags (built), pagination (built), RSS (built), promises |
+| 0.3 | Tags (built), pagination (built), RSS (built), promises (built) |
 | 0.4 | Evidence, YAML frontmatter, syntax highlighting |
 | Later | Fingerprinted assets, collection schemas, MCP server |
 | Only if needed | Incremental builds, extensions |

@@ -3,7 +3,7 @@ namespace bloodleaf
 
 /// Compares the site in `dir` with `rev`. Problems in either version end up in `problems`.
 pub fn changes_since(dir: str, rev: str, drafts: bool, mut problems: Vec<Problem>) -> Changes needs { std.sys.Fs } {
-    let none = Changes { removed: [], lost: [], edits: [], added: [], changed: 0, shifted: [] }
+    let none = Changes { removed: [], lost: [], edits: [], added: [], changed: 0, shifted: [], promises: [] }
     try {
         let repo = git.open(dir)?
         let store = git.object.Store.open(repo)?
@@ -79,7 +79,7 @@ priv fn list_tree(mut store: git.object.Store, tree: git.Oid, inside: str, mut o
         if e.is_dir() {
             if inside.is_empty() && e.name != "content" && e.name != "templates" && e.name != "static" { continue }
             list_tree(mut store, e.oid, "$path/", mut out)?
-        } else if e.is_file() && (!inside.is_empty() || e.name == "site.toml") { out.push((path, e.oid)) }
+        } else if e.is_file() && (!inside.is_empty() || e.name == "site.toml" || e.name == PROMISES) { out.push((path, e.oid)) }
     }
 }
 
@@ -89,6 +89,7 @@ priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs
     let (site, outputs) = printed(dir, drafts)
     if !site.problems.is_empty() { return site.problems.clone() }
     if site.config is .Some(c) { v.folder = c.folder() }
+    v.promises = site.promises.clone()
     let start = under(dir, "x").len - 1
     let sources: Set<str> = Set.new()
     for o in outputs {

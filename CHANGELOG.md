@@ -10,6 +10,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   `site.toml` does it for the pages of tags. Templates get `page.pager`.
 - `feed = "What it is about"` in an `index.md` publishes an RSS feed of its newest pages, such as
   `/blog/feed.xml`. Templates get `page.feed`.
+- `promises.toml` holds rules about the finished site, such as addresses that must exist and texts that must not be on
+  a page. The build stops when one is broken, and `diff` puts changed promises first.
 - `diff` says in one line when entries of a split list only moved to another part.
 
 ## 0.2.0 (2026-12-27)

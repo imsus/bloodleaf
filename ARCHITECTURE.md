@@ -50,7 +50,8 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `pager.blood` | Splits long lists over several pages | none |
 | `tags.blood` | Groups pages by their tags | none |
 | `trace.blood` | Finds the file and line behind a text on a page | `Fs` |
-| `hidden.blood` | Finds text that only programs would read | none |
+| `promises.blood` | Checks the rules in `promises.toml` on the finished site | `Fs` |
+| `hidden.blood` | Finds text that only programs would read, and starts the other checks of the finished site | `Fs` |
 | `history.blood` | Read an earlier version from Git | `Fs` |
 | `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
 | `problem.blood` | One error type and how it prints | none |

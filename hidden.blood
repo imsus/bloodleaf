@@ -1,10 +1,12 @@
 /// Finds what a program reads in a page but a person can't see. It could tell an AI agent anything.
 namespace bloodleaf
 
-/// What is wrong with a site that can be shown all the same: hidden text, and links that lead nowhere.
-pub fn check_finished(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
+/// What is wrong with a site that can be shown all the same: hidden text, links that lead nowhere, and
+/// broken promises.
+pub fn check_finished(site: Site, outputs: Vec<Output>) -> Vec<Problem> needs { std.sys.Fs } {
     let out = site.hidden.clone()
     for p in check_links(site, outputs) { out.push(p.clone()) }
+    for p in check_promises(site, outputs) { out.push(p.clone()) }
     out
 }
 

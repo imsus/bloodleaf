@@ -111,13 +111,13 @@ priv fn Fields.place(f: Fields, path: [str], value: bool) -> Option<Position> {
     best
 }
 
-priv fn Fields.find(f: Fields, path: [str]) -> Option<toml.Value> {
+pub fn Fields.find(f: Fields, path: [str]) -> Option<toml.Value> {
     let v = f.root.clone()
     for key in path { v = v.get(key)? }
     .Some(v)
 }
 
-priv fn Fields.wrong_type(f: Fields, path: [str], want: str, mut problems: Vec<Problem>) {
+pub fn Fields.wrong_type(f: Fields, path: [str], want: str, mut problems: Vec<Problem>) {
     let name = std.text.join(path.to_vec(), ".")
     problems.push(Problem {
         code: "wrong-type", file: f.file.clone(), at: f.place(path, true), message: "`$name` must be $want",
