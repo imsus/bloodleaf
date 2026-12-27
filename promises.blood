@@ -229,10 +229,20 @@ priv fn written_at(site: Site, config: Config, shared: Shared, job: Job, text: s
         // The page was printed before, so this can only be a mistake of ours. The page still names the right file.
         template.Error { .. } => return [(job.source.clone(), .None)]
     }
+    let ignored: Vec<Problem> = []
     for f in readable(site, config, shared, traced, text) {
-        // The template that prints it comes first, and what it was given comes last.
+        // The template that prints it comes first, and what it was given comes last. It can be given several things,
+        // as in `page.title + site.title`, so the line has to have the text. Written another way, such as over two
+        // lines, it is most likely in the page.
         let best: Option<(str, Option<u64>)> = .None
-        for s in f.sources { if s.line is .Some(_) || best is .None { best = .Some((s.file.clone(), s.line)) } }
+        let sure = false
+        for s in f.sources {
+            let has = if s.line is .Some(line) { one_line(line_of(read(s.file, mut ignored) ?? "", line)).contains(text) } else { false }
+            if sure && !has { continue }
+            let own = if best is .Some(b) { b.0 == job.source && b.1 is .Some(_) } else { false }
+            if has || best is .None || (s.line is .Some(_) && !own) { best = .Some((s.file.clone(), s.line)) }
+            sure = has || sure
+        }
         if best is .Some(b) && !out.any({ x => x.0 == b.0 && x.1 == b.1 }) { out.push(b) }
     }
     if out.is_empty() { out.push((job.source.clone(), .None)) }

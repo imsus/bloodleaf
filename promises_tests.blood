@@ -124,3 +124,27 @@ test "diff puts promises that are gone or changed first" {
         assert compare(versions[0], versions[0]).promises.is_empty()
     }
 }
+
+test "the line that is named has the text, also when a template joins several values" {
+    provide { std.sys.MemFs } {
+        let promise = "[[promise]]\nname = \"N\"\npages = [\"/blog/b/\"]\nmust_not_say = [\"BAD\"]\n"
+        let cases: Vec<(str, str, str, str, str)> = [
+            // The title of the site, the title of the page, its text, the template, and the place.
+            ("BAD", "Good", "Good", "Good", "site.toml:1:1: "),
+            ("Good", "BAD", "Good", "Good", "content/blog/b.md:2:1: "),
+            ("Good", "Good", "One\n\ntwo BAD", "Good", "content/blog/b.md:6:1: "),
+            ("Good", "Good", "Good", "BAD", "templates/page.html:1:1: "),
+        ]
+        for c in cases {
+            let out = kept(promise, [
+                ("site.toml", "title = \"${c.0}\"\n"), ("content/blog/b.md", "+++\ntitle = \"${c.1}\"\n+++\n${c.2}\n"),
+                ("templates/page.html", "<title>{{ page.title + ' ${c.3} ' + site.title }}</title>{{ page.content }}"),
+            ])?
+            std.test.assert_eq(c.4, out.split("\"BAD\"")[0], c.4)
+            assert out.split("promise-broken").len() == 2
+        }
+        // Over two lines, no single line has it.
+        let long = kept("[[promise]]\nname = \"N\"\nmust_not_say = [\"two words\"]\n", [("content/blog/b.md", "+++\ntitle = \"B\"\n+++\nSome two\nwords\n")])?
+        assert long.starts_with("content/blog/b.md:")
+    }
+}
