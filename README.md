@@ -9,7 +9,7 @@ Bloodleaf turns Markdown files into a website of plain HTML files. It is one pro
   not an empty space on your site.
 - **A failed build changes nothing.** The new site takes the place of the old one in one step.
 
-Version 0.1 is a first release. Its tests pass on macOS with Apple silicon, and on Linux with Intel or ARM.
+Bloodleaf is young, and versions before 1.0 can change how it works. Its tests pass on macOS with Apple silicon, and on Linux with Intel or ARM.
 
 ## Start
 
