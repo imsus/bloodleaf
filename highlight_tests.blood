@@ -1,0 +1,106 @@
+namespace bloodleaf
+
+/// Shows colours as `keyword(...)`, to keep these tests readable.
+priv fn seen(language: str, code: str) -> str {
+    let html = coloured(language, code) ?? return "unknown"
+    unescaped(html.replace("<span class=\"code-", "\u{1}").replace("\">", "(").replace("</span>", ")").replace("\u{1}", ""))
+}
+
+/// What is left without our tags.
+priv fn without_colours(html: str) -> str {
+    let out = html.replace("</span>", "")
+    for c in ["comment", "keyword", "string", "constant", "name", "added", "removed"] { out = out.replace("<span class=\"code-$c\">", "") }
+    out
+}
+
+test "colours for HTML and templates" {
+    let cases: Vec<(str, str)> = [
+        ("<p class=\"a\">Hi</p>", "<keyword(p) name(class)=string(\"a\")>Hi</keyword(p)>"),
+        ("<!-- <p> --><!doctype html>", "comment(<!-- <p> -->)<!keyword(doctype) name(html)>"),
+        ("<a href=\"{{ page.url }}/x\">{{ page.title }}</a>", "<keyword(a) name(href)=string(\")constant({{ page.url }})string(/x\")>constant({{ page.title }})</keyword(a)>"),
+        ("@foreach(site.pages as p)\n  <li@if(p.draft) hidden@endif>\n@endforeach", "keyword(@foreach)(site.pages as p)\n  <keyword(li)keyword(@if)(p.draft) name(hidden)keyword(@endif)>\nkeyword(@endforeach)"),
+        ("me@example.com {{-- <b> --}}{!! x !!}", "me@example.com comment({{-- <b> --}})constant({!! x !!})"),
+        ("<img src=a.png alt='a > b'/>", "<keyword(img) name(src)=string(a.png) name(alt)=string('a > b')/>"),
+        ("<script>if (a < b) \"<p>\"</script><p>", "<keyword(script)>if (a < b) \"<p>\"</keyword(script)><keyword(p)>"),
+        ("a < b && <3 é", "a < b && <3 é"), ("<p title=\"é", "<keyword(p) name(title)=string(\"é)"), ("{{ x", "constant({{ x)"), ("<!-- x", "comment(<!-- x)"), ("", ""),
+        ("<a @if(x", "<keyword(a) keyword(@if)(name(x)"),
+        ("<svg:g data-x=1>", "<keyword(svg:g) name(data-x)=string(1)>"),
+    ]
+    for c in cases { std.test.assert_eq(c.0, seen("html", c.0), c.1) }
+}
+
+test "colours for other languages" {
+    let cases: Vec<(str, str, str)> = [
+        ("toml", "# a\ndraft = true\nn = \"é # x\"", "comment(# a)\nname(draft) = constant(true)\nname(n) = string(\"é # x\")"),
+        ("yaml", "a: b # c", "name(a): b comment(# c)"),
+        ("json", "{\"a\": [1, null]}", "{name(\"a\"): [constant(1), constant(null)]}"),
+        ("Rust", "fn f() { \"<\" }", "keyword(fn) name(f)() { string(\"<\") }"),
+        ("python", "x = \"\"\"a\n  b\"\"\"", "x = string(\"\"\"a)\nstring(  b\"\"\")"),
+        ("diff", "-a\n+b", "removed(-a)\nadded(+b)"),
+        ("text", "a", "unknown"), ("go", "func", "unknown"), ("", "a", "unknown"),
+    ]
+    for c in cases { std.test.assert_eq("${c.0} ${c.1}", seen(c.0, c.1), c.2) }
+}
+
+test "only code blocks that name a language change" {
+    let body = "`draft = true`\n\n```toml\ndraft = true\n```\n\n```\ndraft = true\n```\n\n```nope\na\n```\n\n> ```html title\n> <p>&amp;\n> ```\n"
+    std.test.assert_eq("blocks", with_colours(render_markdown(body, false).text), """
+<p><code>draft = true</code></p>
+<pre><code class="language-toml"><span class="code-name">draft</span> = <span class="code-constant">true</span>
+</code></pre>
+<pre><code>draft = true
+</code></pre>
+<pre><code class="language-nope">a
+</code></pre>
+<blockquote>
+<pre><code class="language-html">&lt;<span class="code-keyword">p</span>&gt;&amp;amp;
+</code></pre>
+</blockquote>
+
+""")
+    // HTML of your own, with tags or other entities inside, or without an end.
+    for own in ["<pre><code class=\"language-toml\">a = <b>1</b></code></pre>", "<pre><code class=\"language-toml\">a = 1&nbsp;</code></pre>", "<pre><code class=\"language-toml\">a = 1", "<pre><code class=\"language-toml"] {
+        std.test.assert_eq("own", with_colours(own), own)
+    }
+}
+
+test "colours never change what readers see" {
+    let pieces: Vec<str> = ["<", ">", "\"", "'", "{{", "}}", "{!!", "--", "-->", "<!--", "&", "&amp;", "@if", "é", "\n", " ", "a", "=", "/", "script", "</script", "<style>", "#", "//", "/*", "*/", "`", "$${", "0x1", "true", "\\", "+", "-", "\"\"\"", "\t", "世"]
+    let languages: Vec<str> = ["html", "blood", "rust", "swift", "kotlin", "ts", "python", "sh", "json", "c", "sql", "toml", "diff", "objc"]
+    verify.property(seed: 2038, trials: 4_000) { mut t =>
+        let code = ""
+        for _ in 0..t.pick(25) { code.push(pieces[t.pick(36)]) }
+        let plain = escaped_code(code)
+        let html = coloured(languages[t.pick(14)], code) ?? return false
+        without_colours(html) == plain && unescaped(plain) == code
+    }
+}
+
+test "every block in real Markdown gets its colours" {
+    let pieces: Vec<str> = ["<", ">", "\"", "'", "{{", "}}", "&", "&amp;", "&#39;", "@if", "é", "\n", " ", "a", "=", "`", "\\", "\t", "*", "[x](y)"]
+    verify.property(seed: 2039, trials: 2_000) { mut t =>
+        let code = "<p>"
+        for _ in 0..t.pick(15) { code.push(pieces[t.pick(20)]) }
+        let html = render_markdown("One\n\n````html\n$code\n````\n", t.pick(2) == 0).text
+        let out = with_colours(html)
+        out.contains("<span class=\"code-keyword\">p</span>") && without_colours(out) == html
+    }
+}
+
+test "colours are off unless you ask, and never in feeds or copies" {
+    provide { std.sys.MemFs } {
+        for on in [false, true] {
+            example([
+                ("site.toml", "title = \"S\"\naddress = \"https://e.id\"\n[markdown]\ncopies = true\n${if on { "highlight = true\n" } else { "" }}"), ("templates/page.html", "{{ page.content }}"),
+                ("content/blog/index.md", "+++\ntitle = \"B\"\nfeed = \"F\"\n+++\n"), ("content/blog/b.md", "+++\ntitle = \"B\"\ndate = 2027-01-01\n+++\nOne\n\n```toml\nword = true\n```\n"),
+                ("promises.toml", "[[promise]]\nname = \"N\"\npages = [\"/blog/b/\"]\nmust_say = [\"word = true\"]\n"),
+            ])?
+            std.test.assert_eq("build", built(false), "")
+            assert page_of("/blog/b/")?.contains("<span class=\"code-") == on
+            assert !std.sys.Fs.read_text("site/public/blog/feed.xml")?.contains("code-") && !std.sys.Fs.read_text("site/public/blog/b/index.md")?.contains("code-")
+        }
+        // The line is still right.
+        std.sys.write_text("site/promises.toml", "[[promise]]\nname = \"N\"\nmust_not_say = [\"word = true\"]\n")?
+        assert built(false).starts_with("site/content/blog/b.md:8:1: ")
+    }
+}

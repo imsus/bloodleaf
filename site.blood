@@ -97,7 +97,9 @@ priv fn page_values(mut s: template.Store, p: Page, config: Config, urls: Map<st
     let path = s.text(p.path.clone())
     let date = if p.date is .Some(d) { s.text(d.clone()) } else { s.null() }
     let draft = s.bool(p.draft)
-    let content = s.html(resolve_links(content_html(p, config), p.path, urls))
+    let html = resolve_links(content_html(p, config), p.path, urls)
+    // Feeds get none, because the CSS of the site isn't there.
+    let content = s.html(if config.highlight { with_colours(html) } else { html })
     let extra = extra_value(mut s, p.extra)
     let pages = s.list(listed.clone())
     // Each page has its own, so that `trace` finds the line in this page.

@@ -39,6 +39,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `source.blood` | Walk and read input files | `Fs` |
 | `content.blood` | Frontmatter, `Page`, URLs, drafts | none |
 | `markdown.blood` | The only file that calls `md` | none |
+| `highlight.blood` | Colours in code blocks. The only file that calls `syntax`, which Blood ships and which saves us a lexer for each language. HTML is our own | none |
 | `template/` | The template language, a package of its own | none |
 | `site.blood` | What templates see: `site`, `page` and listings | none |
 | `build.blood` | Print all pages and the sitemap, list their inputs, find clashes | none |

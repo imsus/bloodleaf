@@ -8,6 +8,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   that this didn't work.
 - `[[evidence]]` at the top of a page says which file a fact comes from. The build stops when that file no longer has
   the text, or the page no longer says the claim. `diff` puts evidence that is gone or changed first.
+- `highlight = true` under `[markdown]` prepares code blocks for colours, without a script. New sites start with this
+  on, and with the colours in their CSS.
 
 ## 0.3.0 (2026-12-27)
 

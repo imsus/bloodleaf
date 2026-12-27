@@ -29,6 +29,8 @@ language = "en"
 [markdown]
 # Each page can also be read as Markdown, at its address with index.md after it. AI agents like that.
 copies = true
+# Code blocks that name their language get colours. They are at the end of static/style.css.
+highlight = true
 
 # Anything under [extra] is yours. Templates read it as site.extra.
 [extra]
@@ -226,5 +228,12 @@ time, footer { color: var(--quiet); font-size: 0.9rem; }
 .posts { padding: 0; list-style: none; }
 .posts li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 footer { margin-top: 4rem; border-top: 1px solid var(--line); }
+
+/* Colours in code. Each is easy to read on the background, in light and dark. */
+.code-comment { color: light-dark(#6b5f5d, #a89d9a); }
+.code-keyword, .code-removed { color: light-dark(#a3182b, #ff8a94); }
+.code-string, .code-added { color: light-dark(#2f6a2b, #a5cf8d); }
+.code-constant { color: light-dark(#8a4b00, #f0b36a); }
+.code-name { color: light-dark(#2a5a92, #93bdf0); }
 
 """
