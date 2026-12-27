@@ -2,12 +2,16 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
-## Unreleased
+## 0.5.0 (2026-12-27)
 
-- The build stops at code from another site generator that readers would see, such as `{% include … %}` or
-  `{: .note }`. `dev` shows a warning.
-- The build also stops at HTML that readers would see as text. **This can stop a site that built before.** Use Markdown,
-  set `unsafe_html = true` under `[markdown]` in `site.toml`, or put the tag between backticks.
+**Two new checks can stop a site that built before.** `dev` still shows the page, with a warning:
+
+- HTML that readers would see as text. Use Markdown, set `unsafe_html = true` under `[markdown]` in `site.toml`, or put
+  the tag between backticks.
+- Code from another site generator that readers would see, such as `{% include … %}` or `{: .note }`.
+
+Also new:
+
 - A `date` can have a time and a time zone, such as `2027-01-31 10:00 +0700`. Posts of the same day are then in the
   right order, and feeds have the real time. The day stays as you wrote it.
 - Pages can end in `.markdown` as well as `.md`.
