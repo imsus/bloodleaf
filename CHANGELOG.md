@@ -1,0 +1,18 @@
+# Changes
+
+What changed for people who use Bloodleaf. The part about a version becomes its release notes.
+
+## 0.1.0 (2026-12-27)
+
+The first release. Bloodleaf turns Markdown files into a website of plain HTML files. It runs on macOS with
+Apple silicon, and on Linux with Intel or ARM.
+
+- `new` makes a site that builds, and `dev` shows it while you work and reloads on each change.
+- `build` writes the finished site in one step, so a failed build changes nothing.
+- `diff` shows what a change does to the finished site, compared with an earlier version in Git.
+- `check` finds mistakes and says where they are and how to fix them. With `--json`, scripts and agents can
+  read them.
+- Templates work like Laravel's Blade, with sections and components.
+
+[Install it](https://github.com/imsus/bloodleaf#install), and see
+[what isn't there yet](https://github.com/imsus/bloodleaf#not-there-yet).

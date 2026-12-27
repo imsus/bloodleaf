@@ -145,12 +145,8 @@ The [roadmap](ROADMAP.md) says what comes when. [ARCHITECTURE.md](ARCHITECTURE.m
 
 ## Work on Bloodleaf
 
-```sh
-blood test
-blood lint
-blood build bloodleaf.main -o bloodleaf
-sh smoke.sh ./bloodleaf
-```
+`sh check.sh` runs everything that CI checks. [AGENTS.md](AGENTS.md) has the rules, for people and AI agents,
+and [CHANGELOG.md](CHANGELOG.md) says what changed.
 
 ## License
 

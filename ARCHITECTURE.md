@@ -1,7 +1,7 @@
 # Architecture
 
-Status: built up to 0.1. The evidence is in [RESEARCH.md](RESEARCH.md), and what makes Bloodleaf different is
-in [AGENTIC.md](AGENTIC.md).
+Status: built up to 0.1. The evidence is in [RESEARCH.md](docs/RESEARCH.md), and what makes Bloodleaf different is
+in [AGENTIC.md](docs/AGENTIC.md).
 
 ## Core idea
 
@@ -98,7 +98,7 @@ flowchart LR
   rest of that line.
 
 We looked at three existing engines before deciding to write one. See
-[RESEARCH.md](RESEARCH.md#template-engines).
+[RESEARCH.md](docs/RESEARCH.md#template-engines).
 
 ## Build graph
 
@@ -147,7 +147,7 @@ flowchart LR
 - **No two files in one place**, also when they differ only in upper and lower case, because macOS
   and Windows can't tell them apart.
 - **Files are written with `Fs.open` and `Fs.write_all`, never `Fs.write`.** See the
-  [write trap](RESEARCH.md#two-traps-to-design-around). The smoke test checks the file modes.
+  [write trap](docs/RESEARCH.md#two-traps-to-design-around). The smoke test checks the file modes.
 
 A `verify` model tries every order of steps and crashes, and a test fails the disk at each step of a
 real build in memory. The model also has two wrong designs, to show that it notices them.

@@ -17,7 +17,7 @@ flowchart LR
 
 - **Objective:** a pinned, tested project with a working CLI.
 - **Files:** `package.blood`, `main.blood`, `problem.blood`, `smoke.sh`, CI.
-- **Depends on:** the name (see [NAMING.md](NAMING.md)).
+- **Depends on:** the name (see [NAMING.md](docs/NAMING.md)).
 - **Accept when:** `--help` and `--version` work, bad usage exits 2, `--json` prints problems with stable
   codes, and CI passes on macOS and Linux.
 - **Tests:** argument parsing, problem formatting.
@@ -63,7 +63,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 - The language is Blade-like, not Jinja-like, with sections and components.
 - It is a package of its own in this repository. No existing engine fits, see
-  [RESEARCH.md](RESEARCH.md#template-engines).
+  [RESEARCH.md](docs/RESEARCH.md#template-engines).
 - `check` also reads `templates/`. Printing pages with them comes with M4.
 
 - **Objective:** values, conditions, loops, includes, layouts with sections, components with slots.
@@ -150,7 +150,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 - **Tests:** each case above in `MemFs`; text and `--json` agree.
 - **Blood risk:** `pkg/git` is marked early. The smoke test checks it against repositories made by real
   `git`: loose and packed files, branches, a subfolder and a linked worktree.
-- **Then try it:** the planted-mistakes test in [AGENTIC.md](AGENTIC.md#what-could-prove-this-wrong).
+- **Then try it:** the planted-mistakes test in [AGENTIC.md](docs/AGENTIC.md#what-could-prove-this-wrong).
 
 ## M8: Release 0.1
 

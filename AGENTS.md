@@ -1,0 +1,46 @@
+# Working on Bloodleaf
+
+A static site generator in [Blood](https://blood-lang.org) 0.0.24. Blood changes with every release, so
+use exactly this version. For people and AI agents alike.
+
+## Check your work
+
+```sh
+sh check.sh                      # everything CI runs
+blood test -k "part of a name"   # only some tests
+```
+
+Run `check.sh` before you say that something works. If you change the release build, also run
+`sh smoke.sh` on a binary made with `--release`.
+
+## Where things are
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has a table of all files and what each may touch. In short: Load, Parse,
+Index, Render, Write. Tests for `x.blood` are in `x_tests.blood`. [ROADMAP.md](ROADMAP.md) says what is
+planned, and `docs/` why.
+
+## Rules
+
+- **The same input gives the same bytes.** Sort everything that comes from a folder or a map.
+- **Only `output.blood` and `new.blood` write or delete files.** Planning a site is pure.
+- **A failed build changes nothing** in the finished site.
+- **Report every problem at once**, as a `Problem` with a file, a line and a fix. Its `code` never changes
+  once it is released.
+- **No new dependencies** without a reason in ARCHITECTURE.md. Only `markdown.blood` calls `md`.
+- **Don't build for later.** No options, layers or plugins that nothing uses yet.
+- Check what Blood can do by running it. Its docs and your memory can be out of date.
+
+## Traps in Blood 0.0.24
+
+- Cutting a `str` in the middle of a character stops the program.
+- "borrows … past its scope": add `.clone()` where the part is passed on.
+- A layer declared inside a private service can't be provided from another file.
+- Files can't be embedded in the binary, so `starter.blood` holds the new site as text.
+
+## Changes
+
+- Add a line to [CHANGELOG.md](CHANGELOG.md) when people who use Bloodleaf will notice, under
+  `## Unreleased` at the top.
+- Write docs and messages in plain words, for someone who doesn't know the code.
+- **To release:** set the version in `package.blood` and `main.blood`, give it a part in CHANGELOG.md, and
+  push a signed tag such as `v0.1.1`. That makes a draft release, which a person looks at and publishes.

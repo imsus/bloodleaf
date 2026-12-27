@@ -1,13 +1,13 @@
 name: CI
 
-# Changes to only the documents in the main folder are skipped. Tests and the example use .md files too,
-# and those are in other folders, which `*.md` doesn't match.
+# Changes to only the documents are skipped. Tests and the example use .md files too, and those are in
+# other folders, which these patterns don't match.
 on:
   push:
     branches: [main]
-    paths-ignore: ["*.md"]
+    paths-ignore: ["*.md", "docs/**"]
   pull_request:
-    paths-ignore: ["*.md"]
+    paths-ignore: ["*.md", "docs/**"]
   workflow_dispatch: # A button, to test any branch
 
 permissions:
@@ -33,9 +33,4 @@ jobs:
         with:
           target: ${{ matrix.target }}
       - run: blood pkg fetch
-      - run: blood check
-      - run: blood test
-      - run: blood lint
-      - run: blood build bloodleaf.main -o bloodleaf
-      - name: Smoke test the binary
-        run: sh smoke.sh ./bloodleaf
+      - run: sh check.sh
