@@ -114,4 +114,45 @@ until_has / "<h1>Fixed</h1>"
 ! curl -s "http://127.0.0.1:$port/" | grep -q location.reload || { echo "preview must not reload"; exit 1; }
 stop TERM
 
+
+# diff reads Git by itself, so real git makes the repository: branches, packed files, a subfolder
+# and a linked worktree.
+if command -v git >/dev/null; then
+  repo=$dir/repo
+  g() { git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@" >/dev/null 2>&1; }
+  expect 1 diff --dir "$dir/fresh"
+  grep -q diff-no-git "$dir/err"
+  mkdir "$repo"; g init -b main
+  expect 0 new "$repo/docs"
+  printf 'PNG\000\377' >"$repo/docs/static/a.png"
+  g add -A; g commit -m one
+  expect 0 diff --dir "$repo/docs"
+  grep -q "same as in HEAD" "$dir/out"
+  g gc
+  g checkout -b work
+  sed 's|<article>|<article><p>Updated</p>|' "$repo/docs/templates/post.html" >"$dir/t"; cp "$dir/t" "$repo/docs/templates/post.html"
+  g commit -am two
+  # What happens on main later isn't ours.
+  g checkout main; printf '+++\ntitle = "Other"\n+++\n' >"$repo/docs/content/other.md"; g add -A; g commit -m three; g checkout work
+  rm "$repo/docs/content/about.md"
+  expect 0 diff main --dir "$repo/docs"
+  grep -q "1 changed, 0 added, 1 removed" "$dir/out" || { cat "$dir/out"; exit 1; }
+  grep -q "/about/ is gone, but 3 pages still link to it" "$dir/out"
+  grep -q "^templates/post.html:" "$dir/out"
+  grep -q "+ <p> Updated </p>" "$dir/out"
+  expect 0 diff main --dir "$repo/docs" --json
+  grep -q '"changed":1' "$dir/out"
+  g worktree add "$dir/linked" main
+  expect 0 diff work --dir "$dir/linked/docs"
+  grep -q "/other/" "$dir/out"
+  expect 1 diff nope --dir "$repo/docs"
+  grep -q "no commit called .nope" "$dir/err"
+  cp -R "$dir/fresh" "$repo/later"
+  expect 1 diff main --dir "$repo/later"
+  grep -q diff-no-site "$dir/err"
+  printf '+++\ntitle = \n+++\n' >"$repo/docs/content/index.md"; g add -A; g commit -m broken
+  expect 1 diff --dir "$repo/docs"
+  grep -q "^HEAD:content/index.md:2:" "$dir/err" || { cat "$dir/err"; exit 1; }
+fi
+
 echo "smoke test passed"

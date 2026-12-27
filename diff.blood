@@ -1,0 +1,494 @@
+/// Compares two versions of a site by what readers get. Pure.
+///
+/// Changes are grouped by edit and not by page: a template edit on 100 pages is one group, and a page
+/// with that edit and a new price is in two.
+namespace bloodleaf
+
+/// A built site and the files it was made from. Paths start in the site's folder.
+priv struct Version {
+    outputs: Vec<Output>,
+    /// What each source file holds, as a hash.
+    hashes: Map<str, str>,
+    /// Sources other than `static/`.
+    texts: Map<str, str>,
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct Cause {
+    pub file: str,
+    /// The line that changed, when it is the only place in this file.
+    pub line: Option<u64>,
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct Edit {
+    /// `text`, `html`, `spacing` or `file`. The last two have no `before` and `after`.
+    pub kind: str,
+    pub before: str,
+    pub after: str,
+    /// A few words around a `text` edit, when they are the same everywhere.
+    pub left: str,
+    pub right: str,
+    /// One file, or several when each page has the edit from its own.
+    pub causes: Vec<Cause>,
+    /// False when another file could be the cause too.
+    pub certain: bool,
+    pub urls: Vec<str>,
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct Gone { pub url: str, pub linked_from: Vec<str> }
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct Lost { pub what: str, pub urls: Vec<str> }
+
+/// The `--json` output of `diff`.
+@derive(std.Eq, std.Show, std.Json)
+pub struct Changes {
+    pub schema: u32 = 1,
+    /// What we compared with, and its commit.
+    pub base: str = "",
+    pub commit: str = "",
+    pub removed: Vec<Gone>,
+    pub lost: Vec<Lost>,
+    pub edits: Vec<Edit>,
+    pub added: Vec<str>,
+    /// Pages and files with at least one edit.
+    pub changed: u64,
+}
+
+priv fn compare(old: Version, new: Version) -> Changes {
+    let was: Map<str, u64> = Map.new()
+    for i in 0..old.outputs.len() { was.insert(old.outputs[i].path.clone(), i) }
+    let is: Map<str, u64> = Map.new()
+    for i in 0..new.outputs.len() { is.insert(new.outputs[i].path.clone(), i) }
+    let touched = touched_files(old, new)
+    let users: Map<str, u64> = Map.new()
+    for o in new.outputs { for f in o.inputs { if touched.contains(f) { users.insert(f.clone(), (users.get_cloned(f) ?? 0) + 1) } } }
+
+    let out = Changes { removed: [], lost: [], edits: [], added: [], changed: 0 }
+    for o in new.outputs { if !was.contains(o.path) { out.added.push(address(o.path)) } }
+    for o in old.outputs { if !is.contains(o.path) { out.removed.push(Gone { url: address(o.path), linked_from: [] }) } }
+    if !out.removed.is_empty() { find_links(new, mut out.removed) }
+
+    let groups: Map<str, u64> = Map.new()
+    // For each group and each of its pages, the touched files that the page was made from.
+    let sources: Vec<Vec<Vec<str>>> = []
+    for o in new.outputs {
+        let Option.Some(i) = was.get_view(o.path) else { continue }
+        let before = old.outputs[i]
+        let found = edits_of(before, o, old, new)
+        if found.is_empty() { continue }
+        out.changed += 1
+        let url = address(o.path)
+        let inputs: Vec<str> = []
+        for f in o.inputs { if touched.contains(f) { inputs.push(f.clone()) } }
+        for f in before.inputs { if touched.contains(f) { add_once(mut inputs, f) } }
+        for e in found {
+            let key = "${e.kind}\n${e.before}\n${e.after}"
+            if groups.get_view(key) is .Some(g) {
+                if out.edits[g].left != e.left || out.edits[g].right != e.right { out.edits[g].left = ""; out.edits[g].right = "" }
+                // The same edit can be on a page twice.
+                if out.edits[g].urls[out.edits[g].urls.len() - 1] != url {
+                    out.edits[g].urls.push(url.clone())
+                    sources[g].push(inputs.clone())
+                }
+            } else {
+                groups.insert(key.clone(), out.edits.len())
+                let edit = e.clone()
+                edit.urls.push(url.clone())
+                out.edits.push(edit)
+                sources.push([inputs.clone()])
+            }
+        }
+        if before.content is .Text { text: a } && o.content is .Text { text: b } {
+            let left = essentials(pieces(b))
+            for what in essentials(pieces(a)) {
+                if left.contains(what) { continue }
+                let known = false
+                for i in 0..out.lost.len() { if out.lost[i].what == what { out.lost[i].urls.push(url.clone()); known = true } }
+                if !known { out.lost.push(Lost { what: what.clone(), urls: [url.clone()] }) }
+            }
+        }
+    }
+    let source_edits: Map<str, SourceEdit> = Map.new()
+    for f in touched.items_view() { source_edits.insert(f.clone(), source_edit(f, old, new)) }
+    for g in 0..out.edits.len() { explain(mut out.edits[g], sources[g], touched, users, source_edits) }
+    out.edits.sort_by({ (a: Edit, b: Edit) -> Ordering =>
+        if a.urls.len() != b.urls.len() { b.urls.len().cmp(a.urls.len()) } else { "${a.urls[0]}\n${a.before}\n${a.after}".cmp("${b.urls[0]}\n${b.before}\n${b.after}") }
+    })
+    out
+}
+
+/// Files that were added, removed or changed.
+priv fn touched_files(old: Version, new: Version) -> Set<str> {
+    let out: Set<str> = Set.new()
+    for file in new.hashes.keys_view() { if old.hashes.get_cloned(file) != new.hashes.get_cloned(file) { out.insert(file.clone()) } }
+    for file in old.hashes.keys_view() { if !new.hashes.contains(file) { out.insert(file.clone()) } }
+    out
+}
+
+/// `blog/a/index.html` is `/blog/a/`.
+priv fn address(path: str) -> str {
+    if path == "index.html" { "/" } else if path.ends_with("/index.html") { "/${path[0..path.len - "index.html".len]}" } else { "/$path" }
+}
+
+/// Fills in who still links to what is gone.
+priv fn find_links(new: Version, mut removed: Vec<Gone>) {
+    let gone: Map<str, u64> = Map.new()
+    for i in 0..removed.len() {
+        let url = removed[i].url[1..removed[i].url.len].clone()
+        if url.is_empty() || url.ends_with("/") {
+            gone.insert("${url}index.html", i)
+            if !url.is_empty() { gone.insert(url[0..url.len - 1].clone(), i) }
+        }
+        gone.insert(url, i)
+    }
+    for o in new.outputs {
+        let .Text { text } = o.content else { continue }
+        let url = address(o.path)
+        for l in links(pieces(text), url) {
+            if gone.get_view(l) is .Some(i) { add_once(mut removed[i].linked_from, url) }
+        }
+    }
+}
+
+/// What is different in one output, without causes and URLs.
+priv fn edits_of(a: Output, b: Output, old: Version, new: Version) -> Vec<Edit> {
+    let blank = Edit { kind: "file", before: "", after: "", left: "", right: "", causes: [], certain: true, urls: [] }
+    let .Text { text: x } = a.content else { return if same_file(a, b, old, new) { [] } else { [blank] } }
+    let .Text { text: y } = b.content else { return [blank] }
+    if x == y { return [] }
+    let before = pieces(x)
+    let after = pieces(y)
+    let out: Vec<Edit> = []
+    for h in hunks(before, after) {
+        if h.a_end == h.a + 1 && h.b_end == h.b + 1 && tag_name(before[h.a]).is_empty() && tag_name(after[h.b]).is_empty() {
+            word_edits(before[h.a], after[h.b], mut out)
+            continue
+        }
+        let is_text = true
+        for p in before[h.a..h.a_end] { if !tag_name(p).is_empty() { is_text = false } }
+        for p in after[h.b..h.b_end] { if !tag_name(p).is_empty() { is_text = false } }
+        let e = blank.clone()
+        e.kind = if is_text { "text" } else { "html" }
+        e.before = joined_up(before[h.a..h.a_end])
+        e.after = joined_up(after[h.b..h.b_end])
+        out.push(e)
+    }
+    if out.is_empty() { blank.kind = "spacing"; out.push(blank) }
+    out
+}
+
+/// The words that changed in one text. Edits with only a word or two between them are one edit.
+priv fn word_edits(before: str, after: str, mut out: Vec<Edit>) {
+    let a = before.split(" ")
+    let b = after.split(" ")
+    let old: Vec<str> = []
+    for w in a { old.push(w.clone()) }
+    let new: Vec<str> = []
+    for w in b { new.push(w.clone()) }
+    let near: Vec<Hunk> = []
+    for h in hunks(old, new) {
+        if near.len() > 0 && h.a - near[near.len() - 1].a_end <= 2 {
+            let last = near.len() - 1
+            near[last].a_end = h.a_end
+            near[last].b_end = h.b_end
+        } else { near.push(h) }
+    }
+    for h in near {
+        let from = h.a - std.num.min(h.a, 4)
+        let to = std.num.min(h.a_end + 4, old.len())
+        out.push(Edit {
+            kind: "text", before: joined_up(old[h.a..h.a_end]), after: joined_up(new[h.b..h.b_end]),
+            left: "${if from > 0 { "... " } else { "" }}${joined_up(old[from..h.a])}",
+            right: "${joined_up(old[h.a_end..to])}${if to < old.len() { " ..." } else { "" }}",
+            causes: [], certain: true, urls: [],
+        })
+    }
+}
+
+priv fn same_file(a: Output, b: Output, old: Version, new: Version) -> bool {
+    if !(b.content is .Copy) { return false }
+    old.hashes.get_view(a.inputs[0]) is .Some(x) && new.hashes.get_view(b.inputs[0]) is .Some(y) && x == y
+}
+
+/// Pieces `a..a_end` became `b..b_end`.
+@derive(Copy)
+priv struct Hunk { a: u64, a_end: u64, b: u64, b_end: u64 }
+
+priv fn hunks(old: Vec<str>, new: Vec<str>) -> Vec<Hunk> {
+    // With only tags between two edits, a line diff can pair a text with the wrong neighbour. So those
+    // are looked at together first.
+    let areas: Vec<Hunk> = []
+    for h in runs(old, new, Hunk { a: 0, a_end: old.len(), b: 0, b_end: new.len() }) {
+        let near = areas.len() > 0 && h.a - areas[areas.len() - 1].a_end <= 4 && {
+            for p in old[areas[areas.len() - 1].a_end..h.a] { if tag_name(p).is_empty() { break false } } else { true }
+        }
+        if near {
+            let last = areas.len() - 1
+            areas[last].a_end = h.a_end
+            areas[last].b_end = h.b_end
+        } else { areas.push(h) }
+    }
+    let out: Vec<Hunk> = []
+    for h in areas { split_up(old, new, h, mut out) }
+    for i in 0..out.len() {
+        let h = out[i]
+        let up = h.b - (if i == 0 { 0 } else { out[i - 1].b_end })
+        let down = (if i + 1 < out.len() { out[i + 1].b } else { new.len() }) - h.b_end
+        if h.a == h.a_end {
+            let by = whole(new, h.b, h.b_end, up, down)
+            out[i] = Hunk { a: h.a + by.down - by.up, a_end: h.a + by.down - by.up, b: h.b + by.down - by.up, b_end: h.b_end + by.down - by.up }
+        } else if h.b == h.b_end {
+            let by = whole(old, h.a, h.a_end, up, down)
+            out[i] = Hunk { a: h.a + by.down - by.up, a_end: h.a_end + by.down - by.up, b: h.b + by.down - by.up, b_end: h.b + by.down - by.up }
+        }
+    }
+    out
+}
+
+/// The differences inside one area, in order.
+priv fn runs(old: Vec<str>, new: Vec<str>, area: Hunk) -> Vec<Hunk> {
+    let out: Vec<Hunk> = []
+    let joined = false
+    for e in diff.diff_lines(as_lines(old[area.a..area.a_end]), as_lines(new[area.b..area.b_end])) {
+        if e.op is .Equal { joined = false; continue }
+        let h = Hunk { a: area.a + e.a_start, a_end: area.a + e.a_start + e.a_len, b: area.b + e.b_start, b_end: area.b + e.b_start + e.b_len }
+        if joined {
+            let last = out.len() - 1
+            out[last].a_end = h.a_end
+            out[last].b_end = h.b_end
+        } else { out.push(h) }
+        joined = true
+    }
+    out
+}
+
+/// Puts a text that was edited in a hunk of its own, apart from what was added or removed beside it.
+priv fn split_up(old: Vec<str>, new: Vec<str>, h: Hunk, mut out: Vec<Hunk>) {
+    let size = (h.a_end - h.a) * (h.b_end - h.b)
+    // Very large ones are rewrites, and comparing everything with everything takes long.
+    if size > 1 && size <= 2500 {
+        let best = 0u64
+        let at = h
+        for i in h.a..h.a_end {
+            for j in h.b..h.b_end {
+                let n = likeness(old[i], new[j])
+                if n > best { best = n; at = Hunk { a: i, a_end: i + 1, b: j, b_end: j + 1 } }
+            }
+        }
+        if best >= 50 {
+            split_up(old, new, Hunk { a: h.a, a_end: at.a, b: h.b, b_end: at.b }, mut out)
+            if old[at.a] != new[at.b] { out.push(at) }
+            split_up(old, new, Hunk { a: at.a_end, a_end: h.a_end, b: at.b_end, b_end: h.b_end }, mut out)
+            return
+        }
+    }
+    for r in runs(old, new, h) { out.push(r) }
+}
+
+/// How many words two texts share, from 0 to 100. Tags are never alike.
+priv fn likeness(a: str, b: str) -> u64 {
+    if !tag_name(a).is_empty() || !tag_name(b).is_empty() { return 0 }
+    let left: Map<str, u64> = Map.new()
+    let x = a.split(" ")
+    let y = b.split(" ")
+    for w in x { left.insert(w.clone(), (left.get_cloned(w) ?? 0) + 1) }
+    let same = 0u64
+    for w in y {
+        let n = left.get_cloned(w) ?? 0
+        if n > 0 { same += 1; left.insert(w.clone(), n - 1) }
+    }
+    same * 100 / std.num.max(x.len(), y.len())
+}
+
+priv fn as_lines(pieces: [str]) -> str {
+    let out = ""
+    for p in pieces { out.push(p); out.push("\n") }
+    out
+}
+
+@derive(Copy)
+priv struct Slide { up: u64, down: u64 }
+
+/// Between two paragraphs, a new one can be read as `<p>New</p>` or as `</p><p>New`. This finds the
+/// first, so the same edit looks the same on every page.
+priv fn whole(p: Vec<str>, start: u64, end: u64, up: u64, down: u64) -> Slide {
+    let n = 0u64
+    while true {
+        if is_whole(p[start - n], p[end - n - 1]) { return Slide { up: n, down: 0 } }
+        if n == up || p[start - n - 1] != p[end - n - 1] { break }
+        n += 1
+    }
+    n = 0
+    while n < down && p[start + n] == p[end + n] {
+        n += 1
+        if is_whole(p[start + n], p[end + n - 1]) { return Slide { up: 0, down: n } }
+    }
+    Slide { up: 0, down: 0 }
+}
+
+priv fn is_whole(first: str, last: str) -> bool {
+    let name = tag_name(first)
+    !name.is_empty() && !name.starts_with("/") && tag_name(last) == "/$name"
+}
+
+/// What changed in a source file.
+priv struct SourceEdit {
+    removed: str,
+    added: str,
+    /// The line, when it is the only place that changed.
+    line: Option<u64>,
+}
+
+priv fn source_edit(file: str, old: Version, new: Version) -> SourceEdit {
+    let a = old.texts.get_cloned(file) ?? ""
+    let b = new.texts.get_cloned(file) ?? ""
+    let out = SourceEdit { removed: "", added: "", line: .None }
+    let x = a.split("\n")
+    let y = b.split("\n")
+    let places = 0u64
+    let joined = false
+    for e in diff.diff_lines(a, b) {
+        if e.op is .Equal { joined = false; continue }
+        if !joined { places += 1; out.line = .Some(e.b_start + 1) }
+        joined = true
+        for i in e.a_start..e.a_start + e.a_len { out.removed.push("${one_line(x[i])}\n") }
+        for i in e.b_start..e.b_start + e.b_len { out.added.push("${one_line(y[i])}\n") }
+    }
+    if places != 1 || a.is_empty() || b.is_empty() { out.line = .None }
+    out
+}
+
+/// Whether the words of an edit are in the lines that changed in this file.
+priv fn shows(s: SourceEdit, e: Edit) -> bool {
+    if e.before.is_empty() && e.after.is_empty() { return false }
+    has_words(s.removed, e.before) && has_words(s.added, e.after)
+}
+
+priv fn has_words(lines: str, edit: str) -> bool {
+    for p in pieces(edit) {
+        let text = p.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+        if !lines.contains(text) { return false }
+    }
+    true
+}
+
+/// Finds the files behind an edit. Best is a file whose own changed lines have the same words. Else it
+/// is the file that all these pages use, and as few others as possible.
+priv fn explain(mut e: Edit, sources: Vec<Vec<str>>, touched: Set<str>, users: Map<str, u64>, edits: Map<str, SourceEdit>) {
+    let common: Vec<str> = []
+    for f in sources[0] {
+        let everywhere = for s in sources { if !s.contains(f) { break false } } else { true }
+        if everywhere { common.push(f.clone()) }
+    }
+    let files: Vec<str> = []
+    // One file for all pages, then a file for each page.
+    for f in common { if edits.get_view(f) is .Some(s) && shows(s, e) { files.push(f.clone()) } }
+    if files.is_empty() {
+        for s in sources {
+            let found = false
+            for f in s { if edits.get_view(f) is .Some(x) && shows(x, e) { add_once(mut files, f); found = true } }
+            if !found { files.clear(); break }
+        }
+    }
+    if files.is_empty() {
+        let fewest = u64.MAX
+        for f in common {
+            let n = users.get_cloned(f) ?? 0
+            if n < fewest { fewest = n; files.clear() }
+            if n == fewest { files.push(f.clone()) }
+        }
+        e.certain = touched.len() == 1 || fewest <= e.urls.len()
+    }
+    if files.is_empty() {
+        // Nothing of its own changed, so it shows something of another page, as listings do.
+        for f in touched.items_view() { if f.starts_with("content/") { files.push(f.clone()) } }
+        e.certain = files.len() == 1
+    }
+    files.sort()
+    for f in files { e.causes.push(Cause { file: f.clone(), line: if edits.get_view(f) is .Some(s) { s.line } else { .None } }) }
+}
+
+pub fn Changes.to_text(c: Changes) -> str {
+    let with = "${c.base} (${c.commit})"
+    if c.changed == 0 && c.added.is_empty() && c.removed.is_empty() { return "The finished site is the same as in $with.\n" }
+    let out = "Compared with $with: ${c.changed} changed, ${c.added.len()} added, ${c.removed.len()} removed\n"
+    if !c.removed.is_empty() || !c.lost.is_empty() { out.push("\nLook at these first\n") }
+    for r in c.removed {
+        out.push("  ${r.url} is gone")
+        if !r.linked_from.is_empty() { out.push(", but ${counted(r.linked_from.len(), "page")} still ${if r.linked_from.len() == 1 { "links" } else { "link" }} to it: ${some(r.linked_from)}") }
+        out.push("\n")
+    }
+    for l in c.lost { out.push("  no ${l.what} any more: ${some(l.urls)}\n") }
+    // One place per cause. A template that prints a date differs on every page, so a few edits do.
+    let shown: Set<str> = Set.new()
+    for e in c.edits {
+        let cause = cause_of(e)
+        if shown.contains(cause) { continue }
+        shown.insert(cause.clone())
+        out.push("\n$cause\n")
+        let printed = 0u64
+        let more = 0u64
+        let more_urls: Vec<str> = []
+        for f in c.edits {
+            if cause_of(f) != cause { continue }
+            if printed == 3 { more += 1; for u in f.urls { more_urls.push(u.clone()) }; continue }
+            printed += 1
+            out.push("  ${if f.urls.len() > 1 { "${f.urls.len()} times: " } else { "" }}${some(f.urls)}\n${shown_edit(f)}")
+        }
+        if more > 0 {
+            more_urls.sort()
+            more_urls.dedup()
+            out.push("  and ${counted(more, "other edit")} on ${some(more_urls)}\n")
+        }
+    }
+    if !c.added.is_empty() { out.push("\nNew: ${some(c.added)}\n") }
+    out
+}
+
+priv fn cause_of(e: Edit) -> str {
+    if e.causes.is_empty() { return "Unknown cause" }
+    let names: Vec<str> = []
+    for c in e.causes { names.push(if c.line is .Some(n) { "${c.file}:$n" } else { c.file.clone() }) }
+    "${if e.certain { "" } else { "Probably " }}${some(names)}"
+}
+
+/// The first three, and how many more.
+priv fn some(items: Vec<str>) -> str {
+    let few: Vec<str> = []
+    for i in 0..std.num.min(3, items.len()) { few.push(items[i].clone()) }
+    let out = std.text.join(few, ", ")
+    if items.len() > 3 { out.push(" and ${items.len() - 3} more") }
+    out
+}
+
+priv fn shown_edit(e: Edit) -> str {
+    if e.kind == "file" { return "    the file is different\n" }
+    if e.kind == "spacing" { return "    only spaces or line breaks\n" }
+    let out = ""
+    if !e.before.is_empty() || !e.left.is_empty() || !e.right.is_empty() { out.push("    - ${around(e, e.before)}\n") }
+    if !e.after.is_empty() || !e.left.is_empty() || !e.right.is_empty() { out.push("    + ${around(e, e.after)}\n") }
+    out
+}
+
+priv fn around(e: Edit, middle: str) -> str {
+    let parts: Vec<str> = []
+    for p in [e.left.clone(), shortened(middle), e.right.clone()] { if !p.is_empty() { parts.push(p.clone()) } }
+    std.text.join(parts, " ")
+}
+
+priv fn joined_up(words: [str]) -> str {
+    let out = ""
+    for i in 0..words.len { if i > 0 { out.push(" ") }; out.push(words[i]) }
+    out
+}
+
+priv fn shortened(text: str) -> str {
+    if text.len <= 200 { return text.clone() }
+    let b: [u8] = text
+    let end = 200u64
+    while b[end] >= 0x80 && b[end] < 0xC0 { end -= 1 }
+    "${text[0..end]} ..."
+}

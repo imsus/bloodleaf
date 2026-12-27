@@ -43,6 +43,8 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `output.blood` | Write the site and swap it in. Only this and `new.blood` write or delete | `Fs` |
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `diff.blood` | Compare two builds and group the changes | none |
+| `html.blood` | Split finished pages into tags and texts, find links | none |
+| `history.blood` | Read an earlier version from Git | `Fs` |
 | `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
 | `problem.blood` | One error type and how it prints | none |
 
@@ -115,9 +117,14 @@ Each rendered page carries a list of what made it: its content file, every templ
 data file read. This has to be there from the start, because adding it later means changing every
 stage.
 
-`diff` builds two versions in memory and compares pages by URL. The older version comes from Git
-into a temporary folder. For each changed page it finds the inputs that differ, then groups pages
-that share both the cause and the text change.
+`diff` builds two versions in memory and compares pages by URL. `pkg/git` reads the older one, so Git
+doesn't have to be installed, and nothing is written. It is the commit where the current branch left the
+one you name, so later work there doesn't look undone.
+
+- **Edits are grouped, not pages.** Two edits are the same when the same words or tags changed.
+- **The cause of an edit** is a changed file whose own changed lines hold the same words. Without one, it
+  is the changed file that all these pages use and the fewest others do, and we say "Probably" when that
+  leaves doubt.
 
 Line-level tracing comes in 0.2 and needs our own Markdown renderer over `md.EventStream`. Keeping
 all Markdown work in `markdown.blood` means that swap touches one file.

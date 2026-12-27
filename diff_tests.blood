@@ -1,0 +1,181 @@
+namespace bloodleaf
+
+/// A site with 100 posts, a pricing page and a page that is linked to.
+priv fn shop(dir: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put("$dir/site.toml", "title = \"S\"\n")?
+    put("$dir/templates/page.html", "<title>{{ page.title }}</title><h1>{{ page.title }}</h1>\n{{ page.content }}\n@foreach(page.pages as p)<a href=\"{{ p.url }}\">{{ p.title }}</a>@endforeach\n")?
+    put("$dir/templates/post.html", "<title>{{ page.title }}</title>\n<h1>{{ page.title }}</h1>\n<p>By us</p>\n{{ page.content }}\n<p>End</p>\n")?
+    put("$dir/content/index.md", "+++\ntitle = \"Home\"\ntemplate = \"post\"\n+++\nSee [setup](/docs/setup/) and [prices](pricing/).\n")?
+    put("$dir/content/pricing.md", "+++\ntitle = \"Pricing\"\n+++\nHello.\n\nOur big plan for whole teams costs $$20 a month if you pay for a year.\n")?
+    put("$dir/content/docs/setup.md", "+++\ntitle = \"Setup\"\n+++\nHi\n")?
+    put("$dir/static/a.css", "a{}")?
+    for i in 1..100 { put("$dir/content/blog/p$i.md", "+++\ntitle = \"Post $i\"\ntemplate = \"post\"\n+++\nText has $i files\n")? }
+}
+
+/// Two shops, the second with `files` written over it. An empty text deletes.
+priv fn after(files: Vec<(str, str)>) -> Changes needs { std.sys.Fs } fails { std.sys.IoError } {
+    let versions: Vec<Version> = []
+    for dir in ["a", "b"] {
+        shop(dir)?
+        if dir == "b" { for f in files { if f.1.is_empty() { std.sys.Fs.remove("b/${f.0}")? } else { put("b/${f.0}", f.1)? } } }
+        let v = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
+        let texts: Vec<str> = []
+        for p in version_of(dir, false, mut v)? { texts.push(p.to_text()) }
+        assert std.text.join(texts, "\n") == ""
+        hash_sources(dir, .Sha1, mut v)?
+        versions.push(move v)
+    }
+    let c = compare(versions[0], versions[1])
+    c.base = "main"
+    c.commit = "1234567"
+    c
+}
+
+priv const POST: str = "<title>{{ page.title }}</title>\n<h1>{{ page.title }}</h1>\n<p>By us</p>\n<p>Updated</p>\n{{ page.content }}\n<p>End</p>\n"
+
+test "a template edit on 100 pages is one change, and names the line" {
+    provide { std.sys.MemFs } {
+        assert after([("templates/post.html", POST)])?.to_text() == """
+Compared with main (1234567): 100 changed, 0 added, 0 removed
+
+templates/post.html:4
+  100 times: /blog/p1/, /blog/p10/, /blog/p11/ and 97 more
+    + <p> Updated </p>
+
+"""
+    }
+}
+
+test "the same words changed on many pages are one change, so the odd one out is easy to see" {
+    provide { std.sys.MemFs } {
+        // The template changes too, and must not be blamed for the words.
+        let files: Vec<(str, str)> = [("templates/post.html", POST)]
+        for i in 1..100 { files.push(("content/blog/p$i.md", "+++\ntitle = \"Post $i\"\ntemplate = \"post\"\n+++\nWords has ${if i == 23 { 32 } else { i }} files\n")) }
+        let c = after(files)?
+        assert c.edits.len() == 3 && c.edits[0].causes.len() == 1 && c.edits[1].causes.len() == 98
+        assert c.to_text().contains("""
+content/blog/p1.md:5, content/blog/p10.md:5, content/blog/p11.md:5 and 95 more
+  98 times: /blog/p1/, /blog/p10/, /blog/p11/ and 95 more
+    - Text
+    + Words
+
+content/blog/p23.md:5
+  /blog/p23/
+    - Text has 23 files
+    + Words has 32 files
+
+""")
+    }
+}
+
+test "a new price shows the old and the new one" {
+    provide { std.sys.MemFs } {
+        let c = after([
+            ("content/pricing.md", "+++\ntitle = \"Pricing\"\n+++\nHello.\n\nOur big plan for whole teams costs $$25 a month if you pay for a year.\n"),
+            ("templates/post.html", POST),
+        ])?
+        assert c.changed == 101 && c.edits.len() == 2 && c.edits[1].certain
+        assert c.to_text().ends_with("""
+
+content/pricing.md:6
+  /pricing/
+    - ... for whole teams costs $$20 a month if you ...
+    + ... for whole teams costs $$25 a month if you ...
+
+""")
+    }
+}
+
+test "a page that is gone lists who still links to it" {
+    provide { std.sys.MemFs } {
+        let c = after([("content/docs/setup.md", ""), ("static/a.css", ""), ("content/new.md", "+++\ntitle = \"New\"\n+++\n[a](../docs/setup) [b](https://example.com/docs/setup/)\n")])?
+        assert c.to_text() == """
+Compared with main (1234567): 0 changed, 1 added, 2 removed
+
+Look at these first
+  /a.css is gone
+  /docs/setup/ is gone, but 2 pages still link to it: /, /new/
+
+New: /new/
+
+"""
+    }
+}
+
+test "no change says so" {
+    provide { std.sys.MemFs } {
+        assert after([])?.to_text() == "The finished site is the same as in main (1234567).\n"
+        // Changes in the source that no reader sees.
+        assert after([("templates/unused.html", "x"), ("content/docs/setup.md", "+++\n# note\ntitle = \"Setup\"\n+++\nHi\n")])?.changed == 0
+    }
+}
+
+test "a lost heading, title or description comes first" {
+    provide { std.sys.MemFs } {
+        let c = after([("templates/post.html", "<title></title><h2>{{ page.title }}</h2>\n<p>By us</p>\n{{ page.content }}\n<p>End</p>\n")])?
+        assert c.lost.len() == 2 && c.lost[0].what == "title" && c.lost[1].what == "main heading" && c.lost[1].urls.len() == 100
+        assert c.to_text().contains("Look at these first\n  no title any more: /blog/p1/, /blog/p10/")
+    }
+    assert std.text.join(essentials(pieces("<TITLE>a</TITLE><meta name=Description content='x > y'><h1><a href=x>b</a></h1>")), ",") == "title,description,main heading"
+    assert essentials(pieces("<title> </title><meta name=description content=''><h1><b></b></h1>")).is_empty()
+}
+
+test "a listing points to the page it shows" {
+    provide { std.sys.MemFs } {
+        // No page has its own listing template here, so this gives the blog one.
+        let c = after([("content/blog/p1.md", "+++\ntitle = \"First\"\ntemplate = \"post\"\n+++\nText 1\n"), ("content/blog/index.md", "+++\ntitle = \"Blog\"\n+++\n")])?
+        assert c.added == ["/blog/"]
+        for e in c.edits { assert e.causes[0].file == "content/blog/p1.md" && e.certain }
+        assert c.changed == 1
+    }
+}
+
+test "different edits from one cause stay short, and JSON has them all" {
+    provide { std.sys.MemFs } {
+        let c = after([("templates/post.html", POST.replace("Updated", "{{ page.url }}"))])?
+        assert c.edits.len() == 100
+        assert c.to_text().split("\n").len() < 16 && c.to_text().contains("  and 97 other edits on ")
+        assert std.json.decode<Changes>(std.json.encode(c))? == c
+    }
+}
+
+test "a changed file, and a change in spacing" {
+    provide { std.sys.MemFs } {
+        let c = after([("static/a.css", "b{}"), ("templates/page.html", "<title>{{ page.title }}</title>\n<h1>{{ page.title }}</h1>\n{{ page.content }}\n@foreach(page.pages as p)<a href=\"{{ p.url }}\">{{ p.title }}</a>@endforeach\n")])?
+        assert c.to_text().contains("static/a.css\n  /a.css\n    the file is different\n")
+        assert c.to_text().contains("templates/page.html:1\n  2 times: /docs/setup/, /pricing/\n    only spaces or line breaks\n")
+    }
+}
+
+test "pieces of a page" {
+    assert pieces("a  b<p class=\"x>y\">c\n d</p><!-- <b> --><script>if (a<b) { }</script><pre>x\n  y</pre>1 < 2")
+        == ["a b", "<p class=\"x>y\">", "c d", "</p>", "<!-- <b> -->", "<script>", "if (a<b) { }", "</script>", "<pre>", "x", "  y", "</pre>", "1 < 2"]
+    for broken in ["<", "<a", "<a href=\"", "<!--", "</", "<script>", "<pre>\n", "<!-->", "<a =\"'>", ""] {
+        let _ = essentials(pieces(broken))
+        let _ = links(pieces(broken), "/")
+    }
+}
+
+test "links lead where a browser would go" {
+    let cases: Vec<(str, str)> = [("/a/", "a/"), ("b/?q#x", "blog/b/"), ("../c.png", "c.png"), ("./", "blog/"), ("/", ""), ("/caf%C3%A9/", "caf\u{E9}/"), ("../../../x", "x"), ("..", "")]
+    for c in cases { assert target(c.0, "/blog/") == .Some(c.1.clone()) }
+    for elsewhere in ["https://a.b/c", "//a.b/c", "mailto:a@b", "#x", "", "/%zz"] { assert target(elsewhere, "/blog/") is .None }
+}
+
+test "edits always turn the old page into the new one" {
+    verify.property(seed: 7, trials: 400) { mut t =>
+        let words = ["<p>", "</p>", "a", "b", "<i>"]
+        let old: Vec<str> = []
+        let new: Vec<str> = []
+        for _ in 0..t.pick(12) { let w = words[t.pick(5)].clone(); if t.pick(4) > 0 { old.push(w.clone()) }; if t.pick(4) > 0 { new.push(w) } }
+        let made: Vec<str> = []
+        let at = 0u64
+        for h in hunks(old, new) {
+            while at < h.a { made.push(old[at].clone()); at += 1 }
+            for i in h.b..h.b_end { made.push(new[i].clone()) }
+            at = h.a_end
+        }
+        while at < old.len() { made.push(old[at].clone()); at += 1 }
+        made == new
+    }
+}

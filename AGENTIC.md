@@ -35,15 +35,20 @@ A one-line template edit can change 400 pages, and a Git diff shows one line. `b
 builds both versions and reports what readers will see:
 
 ```text
-412 pages changed, 1 added, 1 removed
+Compared with main (0c917ff): 51 changed, 1 added, 1 removed
 
-  template  templates/post.html:14      410 pages, same change: "Updated" line added
-  content   content/pricing.md:22       /pricing/   "$20" -> "$25"
-  removed   /docs/old-setup/            3 pages still link here, no redirect
+Look at these first
+  /about/ is gone, but 54 pages still link to it: /about-us/, /blog/guide-01/, /blog/guide-02/ and 51 more
+  no main heading any more: /blog/guide-01/, /blog/guide-02/, /blog/guide-03/ and 48 more
+
+content/blog/guide-23.md
+  /blog/guide-23/
+    - The limit is 230 files.
+    + The limit is 320 files.
 ```
 
 - Identical changes are grouped, so 410 repeats read as one line.
-- Lost URLs, titles, descriptions and headings are listed first.
+- Lost URLs, titles, descriptions and main headings are listed first.
 - `--json` gives an agent the same report, so it can check its own work before asking for review.
 
 **Prior art:** [Read the Docs](https://docs.readthedocs.com/platform/latest/visual-diff.html) and
@@ -178,5 +183,7 @@ agents chose Markdown for 56% of tracked reads. I have both figures from search 
 
 - **People may not read the diff either.** Test it: give someone a 50-page agent change with three
   planted mistakes, using a Git diff and then ours. If ours doesn't find more, rethink the bet.
+  A first try without a person: with three mistakes in a 50-page change, `git diff` had 618 lines and ours
+  25, with all three in plain sight. Whether people read those 25 is still open.
 - **Grouping may be hard.** If similar changes don't collapse well, a 400-page report is noise.
 - **`seite` could add it.** Being good at it matters more than being first.

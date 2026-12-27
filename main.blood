@@ -41,6 +41,17 @@ pub enum Command {
         @cli.Command(help: "Port to serve on", default: "4000", value_name: "PORT")
         port: u16,
     },
+    /// Show what your changes do to the finished site.
+    Diff {
+        @cli.Command(positional: true, help: "Branch, tag or commit to compare with", default: "HEAD", value_name: "COMMIT")
+        base: str,
+        @cli.Command(help: "Site folder", default: ".", value_name: "DIR")
+        dir: str,
+        @cli.Command(help: "Include drafts")
+        drafts: bool,
+        @cli.Command(help: "Print the changes, or the problems, as JSON")
+        json: bool,
+    },
     /// Write the site to a folder.
     Build {
         @cli.Command(positional: true, help: "Site folder", default: ".", value_name: "DIR")
@@ -68,6 +79,12 @@ pub fn run(command: Command) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdi
         }
         .Dev { dir, port, drafts } => dev(dir, port, drafts)
         .Preview { dir, out, port } => preview(out ?? under(dir, "public"), port)
+        .Diff { base, dir, drafts, json } => {
+            let problems: Vec<Problem> = []
+            let changes = changes_since(dir, base, drafts, mut problems)
+            if !problems.is_empty() { return report(move problems, "", json) }
+            print(if json { "${std.json.encode(changes)}\n" } else { changes.to_text() }, 0)
+        }
         .Build { dir, out, drafts, json } => {
             let (site, outputs) = planned(dir, drafts)
             let folder = out ?? under(dir, "public")

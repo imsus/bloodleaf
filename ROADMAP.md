@@ -134,15 +134,23 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 ## M7: Diff
 
+**Built.** All criteria pass on macOS. Decided along the way:
+
+- `diff` without a name compares with the last commit.
+- Grouping whole paragraphs hid a wrong number among 50 harmless edits, so edits are grouped by the words
+  that changed.
+- Known limits: a renamed page shows as one gone and one new, files kept in Git LFS always look changed,
+  and links in CSS aren't followed.
+
 - **Objective:** `diff main` shows what a change does to the finished site, and why.
-- **Files:** `diff.blood`.
+- **Files:** `diff.blood`, `html.blood`, `history.blood`.
 - **Depends on:** M4, including its per-page record of inputs.
 - **Accept when:** a one-line template edit across 100 pages is reported as one group naming the
   template; a price change shows old and new text; a removed URL lists the pages linking to it; no
   change reports nothing.
 - **Tests:** each case above in `MemFs`; text and `--json` agree.
-- **Blood risk:** reading the old version from Git. `pkg/git` is marked early; running `git` is the
-  fallback.
+- **Blood risk:** `pkg/git` is marked early. The smoke test checks it against repositories made by real
+  `git`: loose and packed files, branches, a subfolder and a linked worktree.
 - **Then try it:** the planted-mistakes test in [AGENTIC.md](AGENTIC.md#what-could-prove-this-wrong).
 
 ## M8: Release 0.1

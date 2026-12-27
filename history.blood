@@ -1,0 +1,111 @@
+/// Reads an earlier version of a site from Git, without running Git.
+namespace bloodleaf
+
+/// Compares the site in `dir` with `rev`. Problems in either version end up in `problems`.
+pub fn changes_since(dir: str, rev: str, drafts: bool, mut problems: Vec<Problem>) -> Changes needs { std.sys.Fs } {
+    let none = Changes { removed: [], lost: [], edits: [], added: [], changed: 0 }
+    try {
+        let repo = git.open(dir)?
+        let store = git.object.Store.open(repo)?
+        let (wanted, _) = store.peel_to_commit(git.rev.rev_parse(repo, mut store, rev)?)?
+        let (head, _) = store.peel_to_commit(git.rev.rev_parse(repo, mut store, "HEAD")?)?
+        // Where the two parted. Otherwise what others did on `rev` since then looks undone here.
+        let commit = git.rev.merge_base(mut store, wanted, head)? ?? wanted
+        let tree = store.peel_to_tree(commit)?
+        if !repo.prefix.is_empty() {
+            let folder = try { store.read_tree_path(tree, repo.prefix[0..repo.prefix.len - 1])? } catch { git.Error.PathNotFound => { problems.push(no_site(dir, rev)); return none }, _ => ? }
+            tree = folder.oid
+        }
+        let old = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
+        let blobs: Vec<(str, git.Oid)> = []
+        list_tree(mut store, tree, "", mut blobs)?
+        let ids: Map<str, str> = Map.new()
+        for b in blobs { ids.insert(b.0.clone(), b.1.to_hex()) }
+        if !ids.contains("site.toml") { problems.push(no_site(dir, rev)); return none }
+        // Loading works the same way as from disk, because it can't tell the difference.
+        let files: Vec<(str, Vec<u8>)> = []
+        for b in blobs { files.push((b.0.clone(), if b.0.starts_with("static/") { [] } else { store.read_blob(b.1)? })) }
+        let earlier = provide { std.sys.MemFs } {
+            for f in files {
+                let (folder, _) = split_path("old/${f.0}")
+                std.sys.Fs.make_dir_all(folder)?
+                write_file("old/${f.0}", f.1)?
+            }
+            version_of("old", drafts, mut old)?
+        }
+        // Only what was used counts. A draft or an unused template can't be the cause of anything.
+        for o in old.outputs { for f in o.inputs { if ids.get_cloned(f) is .Some(id) { old.hashes.insert(f.clone(), id) } } }
+        for p in earlier {
+            let q = p.clone()
+            q.file = "$rev:${p.file.replace("old/", "")}"
+            q.message = p.message.replace("old/", "$rev:")
+            problems.push(q)
+        }
+        let new = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
+        problems.append_move(version_of(dir, drafts, mut new)?)
+        if !problems.is_empty() { return none }
+        hash_sources(dir, wanted.format(), mut new)?
+        let out = compare(old, new)
+        out.base = rev.clone()
+        out.commit = commit.short_hex(7)
+        out
+    } catch {
+        std.sys.IoError { path, kind } => {
+            problems.push(Problem { code: "file-unreadable", file: if path.is_empty() { dir.clone() } else { path.clone() }, message: "can't read this: ${kind.message()}" })
+            none
+        }
+        e => { problems.push(git_problem(dir, rev, e)); none }
+    }
+}
+
+priv fn no_site(dir: str, rev: str) -> Problem {
+    Problem { code: "diff-no-site", file: under(dir, "site.toml"), message: "there was no site here yet in $rev", fix: .Some("compare with a later commit") }
+}
+
+priv fn git_problem(dir: str, rev: str, e: git.Error) -> Problem {
+    match e {
+        .NotARepo => Problem { code: "diff-no-git", file: dir.clone(), message: "this folder isn't in a Git repository, so there is no earlier version", fix: .Some("run git init and commit the site") }
+        .RefNotFound | .BadRevSpec | .BadRef | .ObjectNotFound | .InvalidOid | .AmbiguousPrefix => Problem {
+            code: "diff-no-commit", file: dir.clone(), message: "Git has no commit called `$rev` here", fix: .Some("name a branch, a tag or a commit, such as: bloodleaf diff main"),
+        }
+        _ => Problem { code: "diff-git", file: dir.clone(), message: "can't read this Git repository: ${std.text.show(e)}" }
+    }
+}
+
+/// Every file that a site is made of.
+priv fn list_tree(mut store: git.object.Store, tree: git.Oid, inside: str, mut out: Vec<(str, git.Oid)>) needs { std.sys.Fs } fails { git.Error, std.sys.IoError } {
+    for e in store.read_tree(tree)?.entries {
+        let path = "$inside${e.name}"
+        if e.is_dir() {
+            if inside.is_empty() && e.name != "content" && e.name != "templates" && e.name != "static" { continue }
+            list_tree(mut store, e.oid, "$path/", mut out)?
+        } else if e.is_file() && (!inside.is_empty() || e.name == "site.toml") { out.push((path, e.oid)) }
+    }
+}
+
+/// Builds the site in `dir` in memory. Answers with its problems.
+priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let (site, outputs) = planned(dir, drafts)
+    if !site.problems.is_empty() { return site.problems.clone() }
+    let start = under(dir, "x").len - 1
+    let sources: Set<str> = Set.new()
+    for o in outputs {
+        let copy = o.clone()
+        copy.inputs = []
+        for f in o.inputs {
+            copy.inputs.push(f[start..f.len].clone())
+            if o.content is .Text { sources.insert(f.clone()) }
+        }
+        v.outputs.push(copy)
+    }
+    for f in sources.items_view() { v.texts.insert(f[start..f.len].clone(), std.text.from_utf8_lossy(std.sys.Fs.read(f)?)) }
+    []
+}
+
+/// The same hashes as in Git, so nothing in `static/` has to be read from there.
+priv fn hash_sources(dir: str, format: git.ObjectFormat, mut v: Version) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let files: Vec<str> = []
+    for o in v.outputs { if o.content is .Copy { files.push(o.inputs[0].clone()) } }
+    for f in v.texts.keys_view() { files.push(f.clone()) }
+    for f in files { v.hashes.insert(f.clone(), git.Oid.hash_object(format, .Blob, std.sys.Fs.read(under(dir, f))?).to_hex()) }
+}
