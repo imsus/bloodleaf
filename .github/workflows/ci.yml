@@ -1,9 +1,14 @@
 name: CI
 
+# Changes to only the documents in the main folder are skipped. Tests and the example use .md files too,
+# and those are in other folders, which `*.md` doesn't match.
 on:
   push:
     branches: [main]
+    paths-ignore: ["*.md"]
   pull_request:
+    paths-ignore: ["*.md"]
+  workflow_dispatch: # A button, to test any branch
 
 permissions:
   contents: read
