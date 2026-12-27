@@ -1,0 +1,65 @@
+/// Links to a place on a page, such as `/start/#install`. A browser shows the top when nothing has that name.
+namespace bloodleaf
+
+/// The finished pages, and the names on those that a link asked for.
+priv struct Places { files: Map<str, u64>, names: Map<u64, Vec<str>> }
+
+/// A link whose part after `#` leads to nothing.
+priv struct Astray {
+    /// The page and the name, to report a mistake in a template once.
+    key: str,
+    message: str,
+    fix: str,
+}
+
+/// Looks at one link on the page `url`. `to` is where it leads, or nothing when it stays on its page.
+priv fn lost_place(mut p: Places, dest: str, to: Option<str>, url: str, outputs: Vec<Output>) -> Option<Astray> {
+    if !dest.contains("#") { return .None }
+    let before = dest.split("#")[0].clone()
+    // `#:~:text=word` is for the browser.
+    let after = dest[before.len + 1..dest.len].clone()
+    let raw = after.split(":~:")[0].clone()
+    if raw.is_empty() || raw.lower() == "top" { return .None }
+    let own = before.split("?")[0].is_empty()
+    let i = published_at(p.files, if own { url[1..url.len].clone() } else { to? })?
+    let page = outputs[i]
+    if !page.is_page() { return .None }
+    let .Text { text } = page.content else { return .None }
+    let name = ""
+    std.enc.push_percent_decode(mut name, raw) catch { std.Malformed { .. } => name = raw.clone() }
+    let key = "${page.path}#$name"
+    if page.sends_to is .Some(new) {
+        return .Some(Astray { key, message: "`$dest` loses the part after `#`, because it leads to an old address", fix: "link to `$new#$raw`" })
+    }
+    if !p.names.contains(i) { p.names.insert(i, names_on(text)) }
+    let names = p.names.get_cloned(i) ?? []
+    if names.contains(name) || names.contains(raw) { return .None }
+    let options: Vec<str> = []
+    for n in names { options.push("#$n") }
+    let give = if is_url_part(name) { "end a heading there with `{#$name}`" } else { "correct the name" }
+    let near = template.did_you_mean("#$name", options, "")
+    .Some(Astray {
+        key: if own { "#$name" } else { key },
+        message: "`$dest` leads to the top of the page, because nothing there has the name `$name`",
+        fix: if near.is_empty() { if is_url_part(name) { "correct the name, or $give" } else { give } } else { "$near If not, $give" },
+    })
+}
+
+/// Everything on a page that a link can lead to.
+priv fn names_on(html: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for s in address_spans(html, ["id"]) { out.push(unescaped(html[s.0..s.1].clone())) }
+    // The old way, which browsers still know.
+    if html.contains("name=") {
+        for s in address_spans(html, ["name"]) { if tag_around(html, s.0) == "a" { out.push(unescaped(html[s.0..s.1].clone())) } }
+    }
+    out
+}
+
+/// The name of the tag that has an attribute at `at`.
+priv fn tag_around(html: str, at: u64) -> str {
+    let b: [u8] = html
+    let start = at
+    while start > 0 && !starts_tag(b, start) { start -= 1 }
+    tag_name(html[start..at])
+}

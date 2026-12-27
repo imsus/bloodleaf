@@ -175,6 +175,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.3 | Tags, pagination, RSS, promises. Released |
 | 0.4 | YAML frontmatter, evidence, syntax highlighting. Released |
 | 0.5 | What [moving a real site](docs/TRIAL.md) showed: report leftover code and blocked HTML, dates with a time, `.markdown` files, old addresses that send people on, own names for headings. Released |
+| 0.6 | Check that links to a heading lead to one that is there (built) |
 | Later | Fingerprinted assets, collection schemas, MCP server |
 | Only if needed | Incremental builds, extensions |
 

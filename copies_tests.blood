@@ -13,8 +13,8 @@ priv const HEAD: str = "---\ntitle: \"A \\\"b\\\"\"\ndate: 2027-01-01\ncanonical
 
 test "a copy has the title, the address, and links that work anywhere" {
     provide { std.sys.MemFs } {
-        std.test.assert_eq("copy", copy_of("Hi *é* [b.md](b.md#p \"T\") and [i](/) ![c](/css/a.css) [e](https://z.id) [up](<../index.md>)\n", COPIES)?,
-            "${HEAD}Hi *é* [b.md](https://e.id/x/blog/b/#p \"T\") and [i](https://e.id/x/) ![c](https://e.id/x/css/a.css) [e](https://z.id) [up](<https://e.id/x/>)\n")
+        std.test.assert_eq("copy", copy_of("Hi *é* [b.md](b.md#top \"T\") and [i](/) ![c](/css/a.css) [e](https://z.id) [up](<../index.md>)\n", COPIES)?,
+            "${HEAD}Hi *é* [b.md](https://e.id/x/blog/b/#top \"T\") and [i](https://e.id/x/) ![c](https://e.id/x/css/a.css) [e](https://z.id) [up](<https://e.id/x/>)\n")
         let page = page_of("/blog/a/")?
         assert page.starts_with("/x/blog/a/index.md ") || page.starts_with("/blog/a/index.md ")
     }

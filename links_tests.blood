@@ -5,9 +5,10 @@ priv fn page_text(title: str, body: str) -> str { "+++\ntitle = \"$title\"\n+++\
 test "a link to a file becomes the address of that page" {
     provide { std.sys.MemFs } {
         example([
-            ("content/blog/d.md", "+++\ntitle = \"D\"\nslug = \"other\"\n+++\n"),
+            ("content/blog/d.md", "+++\ntitle = \"D\"\nslug = \"other\"\n+++\n## Y\n"),
             ("content/index.md", page_text("Home", "[a](blog/a.md) [b](/blog/b.md#x) [d](./blog/d.md?q=1&r=2#y) [i](blog/index.md) [e](https://e.id/a.md) `[x](blog/a.md)`")),
             ("content/blog/a.md", page_text("A", "[up](../index.md) [b](b.md \"T\") ![i](/css/a.css)")),
+            ("content/blog/b.md", page_text("B", "## X")),
         ])?
         assert built(false) == ""
         let home = page_of("/")?

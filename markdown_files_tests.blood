@@ -7,7 +7,7 @@ test "files that end in .markdown are pages like any other" {
             ("site.toml", "title = \"S\"\naddress = \"https://e.id\"\nmarkdown.copies = true\n"),
             ("templates/page.html", "{{ page.content }}@foreach(page.pages as p)[{{ p.url }}]@endforeach"),
             ("content/blog/e.markdown", "+++\ntitle = \"E\"\ndate = 2028-01-01\n+++\n[b](b.md) [f](f.markdown#x) [up](../notes/index.markdown)\n"),
-            ("content/blog/f.markdown", "+++\ntitle = \"F\"\ndate = 2028-01-02\n+++\nF\n"),
+            ("content/blog/f.markdown", "+++\ntitle = \"F\"\ndate = 2028-01-02\n+++\n## X\n"),
             ("content/notes/index.markdown", "+++\ntitle = \"Notes\"\nfeed = \"N\"\nper_page = 1\n+++\n[e](/blog/e.markdown)\n"),
             ("content/notes/g.md", "+++\ntitle = \"G\"\ndate = 2028-01-03\n+++\nG\n"),
             ("content/404.markdown", "+++\ntitle = \"Gone\"\n+++\nGone\n"),

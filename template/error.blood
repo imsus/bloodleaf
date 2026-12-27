@@ -38,7 +38,7 @@ priv fn locate(file: str, source: str, fault: Fault) -> Error {
 }
 
 /// "did you mean `x`?" for the option closest to `word`, or `otherwise`.
-priv fn did_you_mean(word: str, options: Vec<str>, otherwise: str) -> str {
+pub fn did_you_mean(word: str, options: Vec<str>, otherwise: str) -> str {
     let best = 3u64
     let found = otherwise.clone()
     for option in options {

@@ -92,8 +92,9 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
     let problems: Vec<Problem> = []
     let files: Map<str, u64> = Map.new()
     for i in 0..outputs.len() { files.insert(outputs[i].path.clone(), i) }
-    let sources: Set<str> = Set.new()
-    for p in site.pages { sources.insert(p.path.clone()) }
+    let places = Places { files: files.clone(), names: Map.new() }
+    let sources: Map<str, str> = Map.new()
+    for p in site.pages { sources.insert(p.path.clone(), p.url[1..p.url.len].clone()) }
     let elsewhere: Map<str, u64> = Map.new()
     let found: Vec<Problem> = []
     let more: Vec<u64> = []
@@ -104,8 +105,17 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
         let reported: Set<str> = Set.new()
         for l in page.links {
             let source = linked_source(l.dest, page.path)
-            if source is .Some(s) && sources.contains(s) { continue }
-            let .Some(t) = target(l.dest, page.url) else { continue }
+            let to: Option<str> = if source is .Some(s) && sources.get_view(s) is .Some(u) { .Some(u.to_owned()) } else { target(l.dest, page.url) }
+            if lost_place(mut places, l.dest, to, page.url, outputs) is .Some(a) {
+                reported.insert(a.key.clone())
+                let at = position(page.body, l.offset)
+                problems.push(Problem {
+                    code: "link-no-heading", file: file.clone(), at: .Some(Position { line: page.body_line - 1 + at.line, column: at.column }),
+                    message: a.message.clone(), fix: .Some(a.fix.clone()),
+                })
+                continue
+            }
+            let .Some(t) = to else { continue }
             if is_published(files, t) { continue }
             reported.insert(t.clone())
             let at = position(page.body, l.offset)
@@ -125,18 +135,22 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
         let .Text { text } = outputs[i].content else { continue }
         for p in address_spans(text, ["href", "src", "poster"]) {
             let value = unescaped(text[p.0..p.1].clone())
-            let .Some(t) = target(value.trim(), url) else { continue }
-            if is_published(files, t) || reported.contains(t) { continue }
+            let to = target(value.trim(), url)
+            let astray: Option<Astray> = if value.contains("#") && is_link(tag_around(text, p.0)) { lost_place(mut places, value.trim(), to, url, outputs) } else { .None }
+            let known_as: Option<str> = if astray is .Some(a) { .Some(a.key.clone()) } else { to.clone() }
+            let .Some(t) = known_as else { continue }
+            if reported.contains(t) || (astray is .None && is_published(files, t)) { continue }
             reported.insert(t.clone())
             if elsewhere.get_view(t) is .Some(n) { more[n] += 1; continue }
             elsewhere.insert(t.clone(), found.len())
             more.push(0)
             let templates: Vec<str> = []
             for f in outputs[i].inputs { if f.ends_with(".html") { templates.push(f.clone()) } }
-            let fix = link_fix(site, value, .None, t)
+            let fix = if astray is .Some(a) { a.fix.clone() } else { link_fix(site, value, .None, t) }
+            let message = if astray is .Some(a) { a.message.clone() } else { missing(site, value, .None, t) }
             found.push(Problem {
-                code: "link-missing", file: file.clone(), message: "${missing(site, value, .None, t)} (on ${if file == tag_file { "the page $url" } else { "this page" }}",
-                fix: .Some(if is_tag(site, t) { fix } else { "$fix. It comes from an HTML tag, so look in ${std.text.join(templates, ", ")}" }),
+                code: if astray is .Some(_) { "link-no-heading" } else { "link-missing" }, file: file.clone(), message: "$message (on ${if file == tag_file { "the page $url" } else { "this page" }}",
+                fix: .Some(if astray is .None && is_tag(site, t) { fix } else { "$fix. It comes from an HTML tag, so look in ${std.text.join(templates, ", ")}" }),
             })
         }
     }
@@ -159,10 +173,16 @@ priv fn addresses_of(url: str, outputs: Vec<Output>, files: Map<str, u64>) -> Ve
 }
 
 /// Hosts answer `/a` with `a`, `a/index.html` or `a.html`.
-priv fn is_published(files: Map<str, u64>, t: str) -> bool {
-    if t.is_empty() || t.ends_with("/") { return files.contains("${t}index.html") }
-    files.contains(t) || files.contains("$t/index.html") || files.contains("$t.html")
+priv fn published_at(files: Map<str, u64>, t: str) -> Option<u64> {
+    let paths: Vec<str> = if t.is_empty() || t.ends_with("/") { ["${t}index.html"] } else { [t.clone(), "$t/index.html", "$t.html"] }
+    for path in paths { if files.get_view(path) is .Some(i) { return .Some(i.to_owned()) } }
+    .None
 }
+
+priv fn is_published(files: Map<str, u64>, t: str) -> bool { published_at(files, t) is .Some(_) }
+
+/// Pictures can have a `#` too, but it means something else there.
+priv fn is_link(tag: str) -> bool { tag == "a" || tag == "area" }
 
 /// A draft that this link leads to.
 priv fn hidden_draft(site: Site, source: Option<str>, t: str) -> bool {

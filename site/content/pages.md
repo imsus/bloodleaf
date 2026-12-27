@@ -169,7 +169,10 @@ When a post gets another address, feed readers show it as new.
 top of the site: `/photo.jpg`.
 
 [Since v0.1.1] A link that leads nowhere stops the build. `dev` shows the page anyway, with a warning, so you can link to a
-page before you write it. The part of a link after `#` isn't checked, and neither are links to other sites.
+page before you write it. Links that start with `https://` aren't
+checked, also when they lead to your own site.
+
+[Since v0.6.0] The part of a link after `#` is checked too. See [Links to a heading](#links-to-a-heading).
 
 ## The site
 
@@ -273,6 +276,11 @@ changes, the name does too, and links to it lead to the top of the page.
 [Since v0.5.0] A heading can have a name of its own, which stays:
 
 ```markdown
+
+[Since v0.6.0] A link such as `start.md#install` stops the build when nothing on that page has the name `install`. An
+`id` in a template or in your own HTML counts too, and so does a link inside a page. Capitals matter, as in browsers.
+Bloodleaf can't see names that a script adds later, so give such a place an `id` in the template.
+
 ## Installing on a Mac {#install}
 ```
 
@@ -374,3 +382,4 @@ that. GitHub Pages can't.
 [Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.5.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.6.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

@@ -2,6 +2,11 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
+## Unreleased
+
+- The build stops at a link such as `/start/#install` when nothing on that page has the name `install`. **This can stop
+  a site that built before.** `dev` still shows the page, with a warning.
+
 ## 0.5.0 (2026-12-27)
 
 **Two new checks can stop a site that built before.** `dev` still shows the page, with a warning:
