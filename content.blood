@@ -9,6 +9,9 @@ pub struct Page {
     /// `YYYY-MM-DD`
     pub date: Option<str>,
     pub draft: bool,
+    pub tags: Vec<str>,
+    /// Where they are written.
+    pub tags_at: Option<Position>,
     pub template: Option<str>,
     pub extra: Option<toml.Value>,
     pub body: str,
@@ -30,7 +33,7 @@ priv struct Split { start: u64, end: u64, body: u64 }
 pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -> Option<Page> {
     let split = split_frontmatter(file, text, mut problems)?
     let f = Fields.parse(file, text, split.start, split.end, mut problems)?
-    f.reject_unknown(["title", "date", "draft", "template", "slug", "extra"], mut problems)
+    f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "extra"], mut problems)
     let slug = f.text(["slug"], mut problems)
     let url = page_url(file, path, slug, f.value_at(["slug"]), mut problems)
     .Some(Page {
@@ -39,6 +42,8 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
         title: f.required_text(["title"], mut problems),
         date: f.date(["date"], mut problems),
         draft: f.flag(["draft"], mut problems),
+        tags: page_tags(f, mut problems),
+        tags_at: f.value_at(["tags"]),
         template: f.text(["template"], mut problems),
         extra: f.table(["extra"], mut problems),
         body: text[split.body..text.len].clone(),

@@ -39,12 +39,14 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 | `page.address` | [Since v0.1.1] The full address, such as `https://example.com/blog/`, when `site.toml` has an `address` |
 | `page.markdown` | [Since v0.2.0] The address of the [Markdown copy](pages.md#markdown-copies), when there is one |
 | `page.date` | Text such as `2027-01-31`, or nothing |
+| `page.tags` | [Since v0.3.0] The page's [tags](pages.md#tags), each with `title` and `url` |
 | `page.content` | The page's Markdown as HTML |
 | `page.extra` | What is under `[extra]` in the page |
 | `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
 | `site.title`, `site.language`, `site.extra` | From `site.toml` |
 | `site.address` | [Since v0.1.1] From `site.toml`, or nothing |
 | `site.pages` | All pages, newest first |
+| `site.tags` | [Since v0.3.0] All tags by name, each with `title`, `url` and `pages` |
 
 Write addresses inside the site from its top, such as `/style.css` and `{{ page.url }}`. When the site is
 published in a folder, `build` puts that folder before them.
@@ -133,3 +135,4 @@ Escaping makes a value safe in text and in quoted attributes. Elsewhere it is an
 
 [Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

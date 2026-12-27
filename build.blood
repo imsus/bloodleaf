@@ -30,28 +30,26 @@ pub fn plan(mut site: Site) -> Vec<Output> {
         })
         return out
     }
-    let shared = share(config, site.pages)
+    site.tags = find_tags(site.dir, site.pages, mut site.problems)
+    let shared = share(config, site.pages, site.tags)
     let found: Vec<Problem> = []
     // One mistake in a template shows up on every page that uses it.
     let seen: Map<str, u64> = Map.new()
     let more: Vec<u64> = []
-    for i in 0..site.pages.len() {
-        let page = site.pages[i]
-        let name = page.template ?? "page"
-        let file = std.path.join(under(site.dir, "content"), page.path)
-        let problem: Option<Problem> = if !site.templates.contains(name) {
+    for job in jobs(site, shared) {
+        let problem: Option<Problem> = if !site.templates.contains(job.template) {
             .Some(Problem {
-                code: "template-missing", file: file.clone(), message: "there is no template `$name`",
-                fix: .Some("create ${under(site.dir, "templates")}/${name.replace(".", "/")}.html, or set another `template`"),
+                code: "template-missing", file: job.source.clone(), message: "there is no template `${job.template}`",
+                fix: .Some("create ${under(site.dir, "templates")}/${job.template.replace(".", "/")}.html, or set another `template`"),
             })
         } else {
             try {
-                let text = site.templates.render(name, shared.globals, shared.globals.page_store(), ["page"], [shared.refs[i]])?
-                let inputs = site.templates.files(name)
-                inputs.push(file.clone())
+                let text = site.templates.render(job.template, shared.globals, shared.globals.page_store(), ["page"], [job.values])?
+                let inputs = site.templates.files(job.template)
+                for f in job.files { inputs.push(f.clone()) }
                 inputs.push(under(site.dir, "site.toml"))
                 inputs.sort()
-                out.push(Output { path: page_file(page.url), content: .Text { text }, inputs })
+                out.push(Output { path: page_file(job.url), content: .Text { text }, inputs })
                 .None
             } catch { e => .Some(template_problem(e)) }
         }
@@ -62,7 +60,7 @@ pub fn plan(mut site: Site) -> Vec<Output> {
                 seen.insert(key, found.len())
                 more.push(0)
                 let first = p.clone()
-                if p.file != file { first.message = "${p.message} (on the page $file" } else { first.message = "${p.message} (on this page" }
+                if p.file != job.source { first.message = "${p.message} (on the page ${job.source}" } else { first.message = "${p.message} (on this page" }
                 found.push(first)
             }
         }
@@ -83,10 +81,40 @@ pub fn plan(mut site: Site) -> Vec<Output> {
         out.push(Output { path: url[1..url.len].clone(), content: .Text { text: markdown_copy(p, config, urls) }, inputs: [file, under(site.dir, "site.toml")] })
     }
     if config.address is .Some(address) && !site.files.contains(SITEMAP) {
-        out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, site.pages) }, inputs: [under(site.dir, "site.toml")] })
+        out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, site) }, inputs: [under(site.dir, "site.toml")] })
     }
     out.sort_by({ (a: Output, b: Output) -> Ordering => a.path.cmp(b.path) })
     find_clashes(out, mut site.problems)
+    out
+}
+
+/// One page to make.
+priv struct Job {
+    template: str,
+    url: str,
+    /// `page` in the template.
+    values: template.Ref,
+    /// What problems call this page: its file, or the address when it has none.
+    source: str,
+    /// The files in `content/` that it is made from.
+    files: Vec<str>,
+}
+
+priv fn jobs(site: Site, shared: Shared) -> Vec<Job> {
+    let out: Vec<Job> = []
+    let files: Vec<str> = []
+    for i in 0..site.pages.len() {
+        let page = site.pages[i]
+        let file = std.path.join(under(site.dir, "content"), page.path)
+        files.push(file.clone())
+        out.push(Job { template: (page.template ?? "page").clone(), url: page.url.clone(), values: shared.refs[i], source: file.clone(), files: [file] })
+    }
+    let tags = tag_pages(site)
+    for i in 0..tags.len() {
+        let used: Vec<str> = []
+        for n in tags[i].pages { used.push(files[n].clone()) }
+        out.push(Job { template: TAG_TEMPLATE, url: tags[i].url.clone(), values: shared.tags[i], source: tags[i].url.clone(), files: used })
+    }
     out
 }
 
@@ -94,13 +122,15 @@ priv const SITEMAP: str = "sitemap.xml"
 
 /// The list of pages for search engines. It has no dates, because `date` isn't when a page last changed.
 /// The format allows 50,000 pages.
-priv fn sitemap(address: str, pages: Vec<Page>) -> str {
+priv fn sitemap(address: str, site: Site) -> str {
     let out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-    for p in pages {
-        if p.path == NOT_FOUND { continue }
+    let urls: Vec<str> = []
+    for p in site.pages { if p.path != NOT_FOUND { urls.push(p.url.clone()) } }
+    for t in tag_pages(site) { urls.push(t.url.clone()) }
+    for url in urls {
         // Addresses hold nothing that XML gives a meaning to, but they can hold `é`.
         out.push("<url><loc>")
-        std.enc.push_percent(mut out, "$address${p.url}", .Path)
+        std.enc.push_percent(mut out, "$address$url", .Path)
         out.push("</loc></url>\n")
     }
     out.push("</urlset>\n")

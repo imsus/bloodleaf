@@ -13,6 +13,8 @@ change, so scripts can rely on them.
 | Code | Means |
 | --- | --- |
 | `bad-url` | The name of the file or its `slug` has a character that can't be in an address. Use letters, digits, `-`, `_` and `.` |
+| `bad-tag` | [Since v0.3.0] A tag is empty, or has a character that can't be in an address. Write `cpp` for C++ |
+| `tag-spelling` | [Since v0.3.0] Two pages write the same tag in different ways, such as `Garden` and `garden` |
 | `comment-visible` | Readers would see this HTML comment as text |
 | `content-link` | A link in the file system, which isn't followed because it can lead out of the site |
 | `content-missing` | There is no `content/` folder |
@@ -88,3 +90,4 @@ These are about `site.toml`, and about the part between the `+++` lines of a pag
 
 [Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

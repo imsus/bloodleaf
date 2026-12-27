@@ -34,7 +34,7 @@ test "a link that leads nowhere stops the build, at its line" {
 test "a broken link in a template is reported once" {
     provide { std.sys.MemFs } {
         example([("templates/page.html", "<!-- <a href=\"/no/\"> --><script>\"<a href='/no/'>\"</script><img src=\"/gone.png\"><a href=\"/css/a.css\">{{ page.content }}")])?
-        assert built(false) == "site/content/blog/a.md: `/gone.png` leads nowhere (on this page and 3 more) [link-missing]\n  fix: correct it, or write the full address, with https://, if something else serves it. It comes from a tag, so look in site/templates/page.html"
+        assert built(false) == "site/content/blog/a.md: `/gone.png` leads nowhere (on this page and 3 more) [link-missing]\n  fix: correct it, or write the full address, with https://, if something else serves it. It comes from an HTML tag, so look in site/templates/page.html"
     }
 }
 

@@ -150,6 +150,16 @@ pub fn Fields.required_text(f: Fields, path: [str], mut problems: Vec<Problem>) 
     text
 }
 
+/// A list of texts, or none when it isn't there.
+pub fn Fields.texts(f: Fields, path: [str], mut problems: Vec<Problem>) -> Vec<str> {
+    let out: Vec<str> = []
+    let v = f.find(path) ?? return out
+    let good = v is .Array { .. }
+    if v is .Array { items } { for item in items { if item is .Str { v: text } { out.push(text.clone()) } else { good = false } } }
+    if !good { f.wrong_type(path, "a list of texts, such as [\"One\", \"Two\"]", mut problems) }
+    out
+}
+
 pub fn Fields.flag(f: Fields, path: [str], mut problems: Vec<Problem>) -> bool {
     match f.find(path) {
         .None => false,

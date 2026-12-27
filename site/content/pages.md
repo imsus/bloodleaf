@@ -29,9 +29,41 @@ Text in **Markdown**, with a [link](../about.md).
 | `template` | `post` uses `templates/post.html`. Without it, `templates/page.html` |
 | `slug` | Another last part for the address |
 | `draft` | `true` leaves the page out, unless you add `--drafts` |
+| `tags` | [Since v0.3.0] A list such as `["Garden", "Winter birds"]`. See [Tags](#tags) |
 | `[extra]` | Anything you like. Templates read it as `page.extra` |
 
 [Since v0.1.1] `content/404.md` is what visitors see at an address that leads nowhere. Lists leave it out.
+
+## Tags
+
+[Since v0.3.0] Tags group pages that belong together:
+
+```toml
+tags = ["Garden", "Winter birds"]
+```
+
+Add `templates/tag.html`, and each tag gets a page, such as `/tags/winter-birds/`. There, `page.title` is the tag, and
+`page.pages` has the pages with it, newest first:
+
+```html
+<h1>{{ page.title }}</h1>
+@foreach(page.pages as post)
+  <a href="{{ post.url }}">{{ post.title }}</a>
+@endforeach
+```
+
+To show the tags of a page, put this in its template:
+
+```html
+@foreach(page.tags as tag)
+  <a href="{{ tag.url }}">{{ tag.title }}</a>
+@endforeach
+```
+
+For a page with all tags, make `content/tags/index.md` with a template that goes through `site.tags`.
+
+Write a tag the same way everywhere: `Garden` and `garden` together stop the build. A tag can have letters, digits,
+spaces, `-`, `_` and `.`, so write `cpp` for C++. Drafts don't count.
 
 ## Links
 
@@ -122,3 +154,4 @@ that. GitHub Pages can't.
 
 [Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

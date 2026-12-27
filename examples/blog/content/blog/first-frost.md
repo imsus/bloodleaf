@@ -2,6 +2,7 @@
 title = "First frost"
 date = 2026-11-08
 template = "post"
+tags = ["Winter", "Pond"]
 
 [extra]
 description = "The pond froze over a week earlier than last year."

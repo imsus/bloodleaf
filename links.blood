@@ -88,6 +88,8 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
     let elsewhere: Map<str, u64> = Map.new()
     let found: Vec<Problem> = []
     let more: Vec<u64> = []
+    // Address, file, and the links that are reported already.
+    let written: Vec<(str, str, Set<str>)> = []
     for page in site.pages {
         let file = std.path.join(under(site.dir, "content"), page.path)
         let reported: Set<str> = Set.new()
@@ -103,11 +105,18 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
                 message: missing(site, l.dest, source, t), fix: .Some(link_fix(site, l.dest, source, t)),
             })
         }
-        let .Some(i) = files.get_view(page_file(page.url)) else { continue }
+        written.push((page.url.clone(), file, reported))
+    }
+    // The page of a tag has no file of its own, so its template gets the blame.
+    let tag_file = "${under(site.dir, "templates")}/$TAG_TEMPLATE.html"
+    for t in tag_pages(site) { written.push((t.url.clone(), tag_file.clone(), Set.new())) }
+    for (url, file, known) in written {
+        let reported = known.clone()
+        let .Some(i) = files.get_view(page_file(url)) else { continue }
         let .Text { text } = outputs[i].content else { continue }
         for p in address_spans(text, ["href", "src", "poster"]) {
             let value = unescaped(text[p.0..p.1].clone())
-            let .Some(t) = target(value.trim(), page.url) else { continue }
+            let .Some(t) = target(value.trim(), url) else { continue }
             if is_published(files, t) || reported.contains(t) { continue }
             reported.insert(t.clone())
             if elsewhere.get_view(t) is .Some(n) { more[n] += 1; continue }
@@ -115,15 +124,16 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
             more.push(0)
             let templates: Vec<str> = []
             for f in outputs[i].inputs { if f.ends_with(".html") { templates.push(f.clone()) } }
+            let fix = link_fix(site, value, .None, t)
             found.push(Problem {
-                code: "link-missing", file: file.clone(), message: missing(site, value, .None, t),
-                fix: .Some("${link_fix(site, value, .None, t)}. It comes from a tag, so look in ${std.text.join(templates, ", ")}"),
+                code: "link-missing", file: file.clone(), message: "${missing(site, value, .None, t)} (on ${if file == tag_file { "the page $url" } else { "this page" }}",
+                fix: .Some(if is_tag(site, t) { fix } else { "$fix. It comes from an HTML tag, so look in ${std.text.join(templates, ", ")}" }),
             })
         }
     }
     for i in 0..found.len() {
         let p = found[i].clone()
-        p.message.push(if more[i] == 0 { " (on this page)" } else { " (on this page and ${more[i]} more)" })
+        p.message.push(if more[i] == 0 { ")" } else { " and ${more[i]} more)" })
         problems.push(p)
     }
     problems
@@ -147,7 +157,11 @@ priv fn missing(site: Site, dest: str, source: Option<str>, t: str) -> str {
     if dest.starts_with("/") { "`$dest` leads nowhere" } else { "`$dest` leads nowhere: from this page it means `/$t`" }
 }
 
+/// Whether a page has the tag whose address this is.
+priv fn is_tag(site: Site, t: str) -> bool { site.tags.any({ x => x.url == "/$t" || x.url == "/$t/" }) }
+
 priv fn link_fix(site: Site, dest: str, source: Option<str>, t: str) -> str {
+    if is_tag(site, t) { return "create ${under(site.dir, "templates")}/$TAG_TEMPLATE.html, and each tag gets a page" }
     if hidden_draft(site, source, t) { return "publish the draft, remove the link, or add --drafts" }
     if source is .Some(_) { return "correct the name of the file" }
     if dest.starts_with("/") { "correct it, or write the full address, with https://, if something else serves it" }

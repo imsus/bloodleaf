@@ -49,13 +49,12 @@ pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems:
         out.template = .Some(file)
         return out
     }
-    let .Some(i) = page_named(site, config, what) else { problems.push(no_page(site, dir, what)); return out }
-    let page = site.pages[i]
+    let shared = share(config, site.pages, site.tags)
+    let .Some(page) = page_named(site, config, shared, what) else { problems.push(no_page(site, dir, what)); return out }
     for o in outputs { if o.is_page() && o.path == page_file(page.url) { out.files = o.inputs.clone() } }
     out.page = .Some(page.url.clone())
     let .Some(wanted) = text else { return out }
-    let shared = share(config, site.pages)
-    let traced = try { site.templates.trace(page.template ?? "page", shared.globals, shared.globals.page_store(), ["page"], [shared.refs[i]])? }
+    let traced = try { site.templates.trace(page.template, shared.globals, shared.globals.page_store(), ["page"], [page.values])? }
         catch { e => { problems.push(template_problem(e)); return out } }
     let needle = one_line(wanted)
     let shown = shown_text(traced.html, .Shown)
@@ -71,7 +70,7 @@ pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems:
     }
     if out.found.is_empty() {
         problems.push(Problem {
-            code: "trace-no-text", file: std.path.join(under(dir, "content"), page.path), message: "`${one_line(wanted)}` isn't on ${page.url}",
+            code: "trace-no-text", file: page.source.clone(), message: "`${one_line(wanted)}` isn't on ${page.url}",
             fix: .Some("copy the text from the page, with the same capitals. What a script adds later can't be found"),
         })
         return out
@@ -104,12 +103,10 @@ priv fn template_named(dir: str, what: str) -> Option<str> needs { std.sys.Fs } 
 }
 
 /// The page for `/blog/a/`, `blog/a`, its whole address, or its file.
-priv fn page_named(site: Site, config: Config, what: str) -> Option<u64> {
+priv fn page_named(site: Site, config: Config, shared: Shared, what: str) -> Option<Job> {
     let path = path_of(what, config.folder())
-    for i in 0..site.pages.len() {
-        let p = site.pages[i]
-        if p.url == path || what == "content/${p.path}" || what == std.path.join(under(site.dir, "content"), p.path) { return .Some(i) }
-    }
+    let file = if what.starts_with("content/") { under(site.dir, what) } else { what.clone() }
+    for job in jobs(site, shared) { if job.url == path || job.source == file { return .Some(job.clone()) } }
     .None
 }
 
@@ -301,7 +298,7 @@ priv fn origin_of(site: Site, shared: Shared, r: template.Ref) -> Option<Origin>
     // What holds the value is no origin of its own.
     if shared.globals.is_dict(r) { return .None }
     for e in shared.globals.entries(shared.site) {
-        if e.0 == "pages" { continue }
+        if e.0 == "pages" || e.0 == "tags" { continue }
         if path_to(shared.globals, e.1, r, [e.0.clone()]) is .Some(path) { return .Some(Origin { file: config_file, page: .None, path }) }
     }
     for i in 0..site.pages.len() {
@@ -316,6 +313,15 @@ priv fn origin_of(site: Site, shared: Shared, r: template.Ref) -> Option<Origin>
                 _ => {}
             }
             return .Some(Origin { file: std.path.join(under(site.dir, "content"), site.pages[i].path), page: .Some(i), path })
+        }
+    }
+    for i in 0..site.tags.len() {
+        for e in shared.globals.entries(shared.tags[i]) {
+            if e.1 != r { continue }
+            if e.0 == "address" { return .Some(Origin { file: config_file, page: .None, path: ["address"] }) }
+            // More pages may have this tag. The first shows how it is written.
+            let first = site.tags[i].pages[0]
+            return .Some(Origin { file: std.path.join(under(site.dir, "content"), site.pages[first].path), page: .Some(first), path: ["tags"] })
         }
     }
     .None

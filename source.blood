@@ -7,6 +7,8 @@ pub struct Site {
     pub config: Option<Config>,
     /// Sorted by path, drafts included.
     pub pages: Vec<Page>,
+    /// Those of the pages that are published. Known once the site is planned.
+    pub tags: Vec<Tag>,
     /// From `templates/`. Only complete when there are no problems.
     pub templates: template.Set,
     /// Paths inside `static/`, copied as they are.
@@ -20,7 +22,7 @@ pub struct Site {
 
 /// Reads everything it can, so one run reports every broken file.
 pub fn load(dir: str) -> Site needs { std.sys.Fs } {
-    let site = Site { dir: dir.clone(), config: .None, pages: [], templates: template.Set.new(), files: [], left_out: [], hidden: [], problems: [] }
+    let site = Site { dir: dir.clone(), config: .None, pages: [], tags: [], templates: template.Set.new(), files: [], left_out: [], hidden: [], problems: [] }
     let config_file = under(dir, "site.toml")
     if !exists(config_file) {
         site.problems.push(Problem {

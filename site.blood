@@ -6,12 +6,14 @@ priv struct Shared {
     globals: template.Globals,
     /// `refs[i]` is `pages[i]`.
     refs: Vec<template.Ref>,
+    /// `tags[i]` is the page of `Site.tags[i]`.
+    tags: Vec<template.Ref>,
     site: template.Ref,
 }
 
 /// `pages` are the ones that are published. Listings are newest first, and pages without a date
 /// come last, by path.
-priv fn share(config: Config, pages: Vec<Page>) -> Shared {
+priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
     let g = template.Globals.new()
     let order: Vec<u64> = []
     for i in 0..pages.len() { order.push(i) }
@@ -35,14 +37,28 @@ priv fn share(config: Config, pages: Vec<Page>) -> Shared {
     }
     let all: Vec<template.Ref> = []
     for i in order { if pages[i].path != NOT_FOUND { all.push(refs[i]) } }
+    let tag_list: Vec<template.Ref> = []
+    let tag_refs: Vec<template.Ref> = []
+    for t in tags {
+        let members: Map<u64, bool> = Map.new()
+        for i in t.pages { members.insert(i, true) }
+        let listed: Vec<template.Ref> = []
+        for i in order { if members.contains(i) { listed.push(refs[i]) } }
+        let title = g.store.text(t.title.clone())
+        let url = g.store.text(t.url.clone())
+        let list = g.store.list(listed)
+        tag_list.push(g.store.dict(["title", "url", "pages"], [title, url, list]))
+        tag_refs.push(tag_page(mut g.store, t, config, title, url, list))
+    }
     let title = g.store.text(config.title.clone())
     let language = g.store.text(config.language.clone())
     let address = if config.address is .Some(a) { g.store.text(a.clone()) } else { g.store.null() }
     let extra = extra_value(mut g.store, config.extra)
     let list = g.store.list(all)
-    let site = g.store.dict(["title", "language", "address", "extra", "pages"], [title, language, address, extra, list])
+    let all_tags = g.store.list(tag_list)
+    let site = g.store.dict(["title", "language", "address", "extra", "pages", "tags"], [title, language, address, extra, list, all_tags])
     g.set("site", site)
-    Shared { globals: g, refs, site }
+    Shared { globals: g, refs, tags: tag_refs, site }
 }
 
 priv fn newest_first(a: Page, b: Page) -> Ordering {
@@ -67,7 +83,28 @@ priv fn page_value(mut s: template.Store, p: Page, config: Config, urls: Map<str
     let content = s.html(resolve_links(content_html(p, config), p.path, urls))
     let extra = extra_value(mut s, p.extra)
     let pages = s.list(listed)
-    s.dict(["title", "url", "address", "markdown", "path", "date", "draft", "content", "extra", "pages"], [title, url, address, markdown, path, date, draft, content, extra, pages])
+    // Each page has its own, so that `trace` finds the line in this page.
+    let own: Vec<template.Ref> = []
+    for t in p.tags {
+        let name = s.text(t.clone())
+        let to = s.text(tag_url(t) ?? "")
+        own.push(s.dict(["title", "url"], [name, to]))
+    }
+    let tags = s.list(own)
+    s.dict(PAGE_KEYS.to_vec(), [title, url, address, markdown, path, date, draft, tags, content, extra, pages])
+}
+
+priv const PAGE_KEYS: [str; 11] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "extra", "pages"]
+
+/// The page of a tag has the same names as any page, so that layouts work for both.
+priv fn tag_page(mut s: template.Store, t: Tag, config: Config, title: template.Ref, url: template.Ref, pages: template.Ref) -> template.Ref {
+    let address = if config.address is .Some(a) { s.text("$a${t.url}") } else { s.null() }
+    let nothing = s.null()
+    let draft = s.bool(false)
+    let tags = s.list([])
+    let content = s.html("")
+    let extra = s.dict([], [])
+    s.dict(PAGE_KEYS.to_vec(), [title, url, address, nothing, nothing, nothing, draft, tags, content, extra, pages])
 }
 
 priv fn extra_value(mut s: template.Store, extra: Option<toml.Value>) -> template.Ref {

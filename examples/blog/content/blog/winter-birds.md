@@ -2,6 +2,7 @@
 title = "Winter birds"
 date = 2026-12-13
 template = "post"
+tags = ["Winter", "Birds"]
 
 [extra]
 description = "Three birds that stay when the others leave."

@@ -13,6 +13,9 @@
   <p><time datetime="{{ page.date }}">{{ page.date.date('j F Y') }}</time></p>
   @endisset
   {{ page.content }}
+  @foreach(page.tags as tag)
+  <a href="{{ tag.url }}">{{ tag.title }}</a>
+  @endforeach
   @isset(page.extra.note)
   <x-note title="Good to know">
     <p>{{ page.extra.note }}</p>

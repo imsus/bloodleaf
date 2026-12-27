@@ -2,6 +2,11 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
+## Unreleased
+
+- `tags = ["One", "Two"]` in a page groups pages. With `templates/tag.html`, each tag gets a page, such as
+  `/tags/one/`. Templates get `page.tags` and `site.tags`.
+
 ## 0.2.0 (2026-12-27)
 
 - The build stops at text that programs can read but people can't see: invisible characters, table cells outside the
