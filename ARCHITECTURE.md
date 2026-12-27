@@ -57,6 +57,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `evidence.blood` | Checks that the files a page names still have the text it leans on | `Fs` |
 | `promises.blood` | Checks the rules in `promises.toml` on the finished site | `Fs` |
 | `anchors.blood` | Finds links whose part after `#` names nothing on the page they lead to. `links.blood` calls it | none |
+| `neighbours.blood` | Finds the pages before and after a page in its list. `site.blood` calls it | none |
 | `headings.blood` | Gives a heading the name in `{#name}`. `markdown.blood` calls it before and after `md` | none |
 | `leftover.blood` | Find code from other generators and blocked HTML that readers would see. `markdown.blood` calls it for each block | none |
 | `hidden.blood` | Finds text that only programs would read, and starts the other checks of the finished site | `Fs` |

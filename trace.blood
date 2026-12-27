@@ -311,7 +311,7 @@ priv fn origin_of(site: Site, shared: Shared, r: template.Ref) -> Option<Origin>
     for i in 0..site.pages.len() {
         for e in shared.globals.entries(shared.refs[i]) {
             // Other pages have their own turn.
-            if e.0 == "pages" { continue }
+            if e.0 == "pages" || e.0 == "previous" || e.0 == "next" { continue }
             let path = path_to(shared.globals, e.1, r, [e.0.clone()]) ?? continue
             match e.0 {
                 "address" => { return .Some(Origin { file: config_file, page: .None, path }) }

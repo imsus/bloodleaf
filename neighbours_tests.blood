@@ -1,0 +1,56 @@
+namespace bloodleaf
+
+priv const BESIDE: str = "{{ page.previous.title ?? '-' }} {{ page.next.title ?? '-' }}"
+
+/// A page with a title, and a date unless that is empty.
+priv fn dated(title: str, date: str) -> str { "+++\ntitle = \"$title\"\n${if date.is_empty() { "" } else { "date = $date\n" }}+++\n" }
+
+test "a page knows the one before and after it in its list" {
+    provide { std.sys.MemFs } {
+        for folder in ["blog/2028/may", "guide", "loose"] { std.sys.Fs.make_dir_all("site/content/$folder")? }
+        example([
+            ("templates/page.html", BESIDE),
+            ("content/about.md", dated("About", "")), ("content/zoo.md", dated("Zoo", "")), ("content/404.md", dated("Gone", "")),
+            ("content/blog/2028/may/d.md", dated("D", "2028-05-01")), ("content/blog/z.md", dated("Z", "")),
+            ("content/guide/index.md", dated("Guide", "")), ("content/guide/01.md", dated("One", "")), ("content/guide/02.md", dated("Two", "")),
+            ("content/loose/l.md", dated("L", "")),
+        ])?
+        std.test.assert_eq("build", built(false), "")
+        // `C` is a draft. Folders without an `index.md` belong to the list above them.
+        for (url, wanted) in [
+            ("/blog/2028/may/d/", "- B"), ("/blog/b/", "D A"), ("/blog/a/", "B Z"), ("/blog/z/", "A -"),
+            ("/guide/01/", "- Two"), ("/guide/02/", "One -"),
+            ("/about/", "- L"), ("/loose/l/", "About Zoo"), ("/zoo/", "L -"),
+            ("/", "- -"), ("/blog/", "- -"), ("/guide/", "- -"),
+        ] { std.test.assert_eq(url, page_of(url)?, wanted) }
+        assert std.sys.Fs.read_text("site/public/404.html")? == "- -"
+        std.test.assert_eq("drafts", built(true), "")
+        assert !page_of("/blog/z/")?.starts_with("A")
+    }
+}
+
+test "the page before has a title, an address and a date, and a tag page has none" {
+    provide { std.sys.MemFs } {
+        example([
+            ("content/blog/b.md", "+++\ntitle = \"B & b\"\nslug = \"bee\"\ndate = 2027-02-01 10:00:00+07:00\ntags = [\"T\"]\n+++\n"),
+            ("templates/page.html", "@isset(page.previous)<a href=\"{{ page.previous.url }}\">{{ page.previous.title }}</a> {{ page.previous.date }}@endisset"),
+            ("templates/tag.html", BESIDE),
+        ])?
+        std.test.assert_eq("build", built(false), "")
+        std.test.assert_eq("a", page_of("/blog/a/")?, "<a href=\"/blog/bee/\">B &amp; b</a> 2027-02-01")
+        assert page_of("/blog/bee/")? == "" && page_of("/tags/t/")? == "- -"
+        // Not the whole page.
+        example([("content/blog/b.md", dated("B", "2027-02-01")), ("templates/page.html", "@isset(page.next){{ page.next.path }}@endisset")])?
+        assert built(false).contains("template-name")
+    }
+}
+
+test "trace finds the title of the page before in that page" {
+    provide { std.sys.MemFs } {
+        traceable([
+            ("content/blog/new.md", "+++\ntitle = \"Newest\"\ndate = 2026-04-04\n+++\n"),
+            ("templates/page.html", "<p>{{ page.previous.title ?? 'none' }}</p>"),
+        ])?
+        std.test.assert_eq("places", places_of("/blog/hi/", "Newest"), "templates/page.html:1 content/blog/new.md:2")
+    }
+}

@@ -6,6 +6,7 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 
 - The build stops at a link such as `/start/#install` when nothing on that page has the name `install`. **This can stop
   a site that built before.** `dev` still shows the page, with a warning.
+- Templates can link to the pages before and after a page in its list, with `page.previous` and `page.next`.
 
 ## 0.5.0 (2026-12-27)
 

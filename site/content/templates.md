@@ -44,6 +44,7 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 | `page.extra` | What is under `[extra]` in the page |
 | `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
 | `page.pager` | [Since v0.3.0] For a [split list](pages.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
+| `page.previous`, `page.next` | [Since v0.6.0] The pages [before and after](#previous-and-next) this one in its list, each with `title`, `url` and `date`, or nothing |
 | `page.feed` | [Since v0.3.0] The address of the page's [feed](pages.md#feeds), when it has one |
 | `site.title`, `site.language`, `site.extra` | From `site.toml` |
 | `site.address` | [Since v0.1.1] From `site.toml`, or nothing |
@@ -52,6 +53,29 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 
 Write addresses inside the site from its top, such as `/style.css` and `{{ page.url }}`. When the site is
 published in a folder, `build` puts that folder before them.
+
+## Previous and next
+
+[Since v0.6.0] `page.previous` and `page.next` are the pages before and after this one, in the order of `page.pages`.
+In a blog the newest post comes first, so `previous` is newer and `next` is older:
+
+```html
+@isset(page.previous)<a href="{{ page.previous.url }}">Newer: {{ page.previous.title }}</a>@endisset
+@isset(page.next)<a href="{{ page.next.url }}">Older: {{ page.next.title }}</a>@endisset
+```
+
+Pages without a date are in the order of their file names, which suits chapters such as `01-start.md`. Only pages with
+the same nearest `index.md` count, so a post in `blog/` never leads to `about.md`. An `index.md`, the page of a tag and
+`404.md` have neither.
+
+To follow a menu of your own instead, such as `guide = ["/start/", "/pages/"]` under `[extra]` in `site.toml`:
+
+```html
+@foreach(site.extra.guide as url)
+  @if(url == page.url && !loop.first)<a href="{{ site.extra.guide.take(loop.index).last() }}">Back</a>@endif
+  @if(url == page.url && !loop.last)<a href="{{ site.extra.guide.take(loop.index + 2).last() }}">Next</a>@endif
+@endforeach
+```
 
 ## Conditions and loops
 
@@ -138,3 +162,4 @@ Escaping makes a value safe in text and in quoted attributes. Elsewhere it is an
 [Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.6.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

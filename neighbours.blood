@@ -1,0 +1,34 @@
+/// `page.previous` and `page.next`: the pages before and after a page in its list.
+namespace bloodleaf
+
+/// What one page can say about another. The values are the page's own, so `trace` finds where they are written.
+@derive(Copy)
+priv struct Short { title: template.Ref, url: template.Ref, date: template.Ref, all: template.Ref }
+
+priv fn short(mut s: template.Store, p: Page) -> Short {
+    let title = s.text(p.title.clone())
+    let url = s.text(p.url.clone())
+    let date = if p.date is .Some(d) { s.text(d.clone()) } else { s.null() }
+    Short { title, url, date, all: s.dict(["title", "url", "date"], [title, url, date]) }
+}
+
+/// Which pages come before and after each page. `order` is the order of every list.
+/// Only pages with the same nearest index page count, so a post never leads to `about.md`.
+priv fn neighbours(pages: Vec<Page>, order: Vec<u64>) -> Vec<(Option<u64>, Option<u64>)> {
+    let folders: Set<str> = Set.new()
+    for p in pages { if p.is_index() { folders.insert(split_path(p.path).0.clone()) } }
+    let out: Vec<(Option<u64>, Option<u64>)> = []
+    for _ in 0..pages.len() { out.push((.None, .None)) }
+    let last: Map<str, u64> = Map.new()
+    for i in order {
+        if pages[i].is_index() || is_not_found(pages[i].path) { continue }
+        let list = split_path(pages[i].path).0.clone()
+        while !list.is_empty() && !folders.contains(list) { list = split_path(list).0.clone() }
+        if last.get_cloned(list) is .Some(before) {
+            out[i].0 = .Some(before)
+            out[before].1 = .Some(i)
+        }
+        last.insert(list, i)
+    }
+    out
+}

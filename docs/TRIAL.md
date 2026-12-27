@@ -31,7 +31,7 @@ so it isn't kept.
 | `.markdown` files are refused, with the wrong advice to move them to `static/` | 96 pages |
 | An old address that sends people on needs an HTML file in `static/`, made by hand | 18 addresses |
 | Tables and lists made from data files, in the middle of a text | 7 pages |
-| Links to the previous and next page can't be made in a template | 18 pages |
+| Links to the previous and next page need a long loop in the template (corrected 2026-12-28: this said that they can't be made) | 18 pages |
 | Headings get another name after `#`, so links from other sites miss their place. `{#name}` shows as text | 30 headings |
 | A feed for one tag, such as only releases | 1 feed |
 | No colours for Ruby and Liquid, the template language of Jekyll | 144 code blocks |

@@ -175,8 +175,8 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.3 | Tags, pagination, RSS, promises. Released |
 | 0.4 | YAML frontmatter, evidence, syntax highlighting. Released |
 | 0.5 | What [moving a real site](docs/TRIAL.md) showed: report leftover code and blocked HTML, dates with a time, `.markdown` files, old addresses that send people on, own names for headings. Released |
-| 0.6 | Check that links to a heading lead to one that is there (built) |
-| Later | Fingerprinted assets, collection schemas, MCP server |
+| 0.6 | Links and files that stay right: check that links to a heading lead to one that is there (built), links to the previous and next post (built), what someone new stumbles over, a new address for a changed CSS or picture file |
+| Later | Collection schemas, MCP server |
 | Only if needed | Incremental builds, extensions |
 
 ### Homepage and docs site (0.2)

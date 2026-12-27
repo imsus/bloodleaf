@@ -27,7 +27,9 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
     let urls: Map<str, str> = Map.new()
     for p in pages { urls.insert(p.path.clone(), p.url.clone()) }
     let nothing = g.store.null()
-    for _ in 0..pages.len() { refs.push(nothing); parts.push([]) }
+    let shorts: Vec<Short> = []
+    for p in pages { refs.push(nothing); parts.push([]); shorts.push(short(mut g.store, p)) }
+    let around = neighbours(pages, order)
     // Index pages list other pages, so they come after them.
     for is_index in [false, true] {
         for i in 0..pages.len() {
@@ -36,7 +38,9 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
             if is_index {
                 for j in order { if pages[j].is_in_list_of(pages[i]) { listed.push(refs[j]) } }
             }
-            let values = page_values(mut g.store, pages[i], config, urls, listed)
+            let values = page_values(mut g.store, pages[i], shorts[i], config, urls, listed)
+            if around[i].0 is .Some(j) { values.push(shorts[j].all) } else { values.push(nothing) }
+            if around[i].1 is .Some(j) { values.push(shorts[j].all) } else { values.push(nothing) }
             // Other pages see the whole list.
             refs[i] = g.store.dict(PAGE_KEYS.to_vec(), values.clone())
             parts[i] = split_list(mut g.store, values, pages[i].url, listed, pages[i].per_page, config)
@@ -103,14 +107,11 @@ priv fn is_index_path(path: str) -> bool {
     name == "index" || name.ends_with("/index")
 }
 
-/// In the order of `PAGE_KEYS`.
-priv fn page_values(mut s: template.Store, p: Page, config: Config, urls: Map<str, str>, listed: Vec<template.Ref>) -> Vec<template.Ref> {
-    let title = s.text(p.title.clone())
-    let url = s.text(p.url.clone())
+/// In the order of `PAGE_KEYS`, without the last two.
+priv fn page_values(mut s: template.Store, p: Page, own: Short, config: Config, urls: Map<str, str>, listed: Vec<template.Ref>) -> Vec<template.Ref> {
     let address = if config.address is .Some(a) { s.text("$a${p.url}") } else { s.null() }
     let markdown = if copy_url(p, config) is .Some(u) { s.text(u) } else { s.null() }
     let path = s.text(p.path.clone())
-    let date = if p.date is .Some(d) { s.text(d.clone()) } else { s.null() }
     let draft = s.bool(p.draft)
     let html = resolve_links(content_html(p, config), p.path, urls)
     // Feeds get none, because the CSS of the site isn't there.
@@ -118,19 +119,19 @@ priv fn page_values(mut s: template.Store, p: Page, config: Config, urls: Map<st
     let extra = extra_value(mut s, p.extra)
     let pages = s.list(listed.clone())
     // Each page has its own, so that `trace` finds the line in this page.
-    let own: Vec<template.Ref> = []
+    let named: Vec<template.Ref> = []
     for t in p.tags {
         let name = s.text(t.clone())
         let to = s.text(tag_url(t) ?? "")
-        own.push(s.dict(["title", "url"], [name, to]))
+        named.push(s.dict(["title", "url"], [name, to]))
     }
-    let tags = s.list(own)
+    let tags = s.list(named)
     let pager = s.null()
     let feed = if feed_url(p) is .Some(u) { s.text(u) } else { s.null() }
-    [title, url, address, markdown, path, date, draft, tags, content, extra, pages, pager, feed]
+    [own.title, own.url, address, markdown, path, own.date, draft, tags, content, extra, pages, pager, feed]
 }
 
-priv const PAGE_KEYS: [str; 13] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "extra", "pages", "pager", "feed"]
+priv const PAGE_KEYS: [str; 15] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "extra", "pages", "pager", "feed", "previous", "next"]
 
 /// The page of a tag has the same names as any page, so that layouts work for both.
 priv fn tag_values(mut s: template.Store, t: Tag, config: Config, title: template.Ref, url: template.Ref, pages: template.Ref) -> Vec<template.Ref> {
@@ -140,7 +141,7 @@ priv fn tag_values(mut s: template.Store, t: Tag, config: Config, title: templat
     let tags = s.list([])
     let content = s.html("")
     let extra = s.dict([], [])
-    [title, url, address, nothing, nothing, nothing, draft, tags, content, extra, pages, nothing, nothing]
+    [title, url, address, nothing, nothing, nothing, draft, tags, content, extra, pages, nothing, nothing, nothing, nothing]
 }
 
 priv fn extra_value(mut s: template.Store, extra: Option<toml.Value>) -> template.Ref {
