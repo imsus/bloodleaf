@@ -4,6 +4,9 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 
 ## Unreleased
 
+- The build stops at text that programs can read but people can't see: invisible characters, table cells outside the
+  table, and unused `[name]: address` lines when pages are also published as Markdown.
+- Comments in Markdown, with `unsafe_html = true`, no longer end up in the page.
 - `trace` shows which file and line a text on a page comes from, also through layouts, components and Markdown.
 - `build` writes `sitemap.xml` when `site.toml` has an `address`.
 - `copies = true` under `[markdown]` also publishes each page as Markdown, for AI agents. New sites start with

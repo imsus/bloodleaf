@@ -139,7 +139,7 @@ priv fn folder_of(dir: str) -> str needs { std.sys.Fs } {
 /// Everything a build does before it writes.
 priv fn planned(dir: str, drafts: bool) -> (Site, Vec<Output>) needs { std.sys.Fs } {
     let (site, outputs) = printed(dir, drafts)
-    if site.problems.is_empty() { site.problems = check_links(site, outputs) }
+    if site.problems.is_empty() { site.problems = check_finished(site, outputs) }
     let folder = if site.config is .Some(c) { c.folder() } else { "" }
     if !folder.is_empty() {
         for i in 0..outputs.len() {

@@ -59,15 +59,15 @@ pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems:
         catch { e => { problems.push(template_problem(e)); return out } }
     let needle = one_line(wanted)
     let shown = shown_text(traced.html, .Shown)
-    for spot in spots(shown, needle) { out.found.push(found_at(site, shared, traced, shown, spot, needle.len)) }
+    for spot in spots(shown, needle) { out.found.push(found_at(site, shared, traced, config.unsafe_html, shown, spot, needle.len)) }
     let said = shown_text(traced.html, .Said)
-    for spot in spots(said, needle) { out.found.push(found_at(site, shared, traced, said, spot, needle.len)) }
+    for spot in spots(said, needle) { out.found.push(found_at(site, shared, traced, config.unsafe_html, said, spot, needle.len)) }
     if out.found.is_empty() {
         // Such as the address of a link. The folder of the site isn't in it yet.
         let rest = shown_text(traced.html, .Attributes)
         let folder = config.folder()
         if !folder.is_empty() && needle.starts_with("$folder/") { needle = needle[folder.len..needle.len].clone() }
-        for spot in spots(rest, needle) { out.found.push(found_at(site, shared, traced, rest, spot, needle.len)) }
+        for spot in spots(rest, needle) { out.found.push(found_at(site, shared, traced, config.unsafe_html, rest, spot, needle.len)) }
     }
     if out.found.is_empty() {
         problems.push(Problem {
@@ -259,7 +259,7 @@ priv fn spots(s: PageText, needle: str) -> Vec<u64> {
 }
 
 /// What is behind `len` bytes from `spot`.
-priv fn found_at(site: Site, shared: Shared, t: template.Traced, s: PageText, spot: u64, len: u64) -> Finding needs { std.sys.Fs } {
+priv fn found_at(site: Site, shared: Shared, t: template.Traced, unsafe_html: bool, s: PageText, spot: u64, len: u64) -> Finding needs { std.sys.Fs } {
     let sources: Vec<SourceLine> = []
     let text: [u8] = s.text
     let last = t.parts.len()
@@ -277,7 +277,7 @@ priv fn found_at(site: Site, shared: Shared, t: template.Traced, s: PageText, sp
         for o in origins {
             if o.path.len() == 1 && o.path[0] == "content" {
                 let page = site.pages[o.page ?? 0]
-                let line = markdown_line(page.body, solid_before(t.html[t.parts[part].start..t.parts[part].end], at - t.parts[part].start))
+                let line = markdown_line(page.body, solid_before(t.html[t.parts[part].start..t.parts[part].end], at - t.parts[part].start), unsafe_html)
                 add_source(mut sources, .Some(page.body_line + line), o.file)
             } else { add_source(mut sources, o.line(), o.file) }
         }
@@ -351,6 +351,7 @@ priv fn solid_before(html: str, end: u64) -> u64 {
         let from = at
         if starts_tag(b, at) {
             at = tag_end(html, at)
+            if is_shown_tag(html[from..at]) { all.push("<"); at = from + 1; continue }
             if at <= end && tag_name(html[from..at]) == "img" { all.push(attribute(html[from..at], "alt") ?? "") }
             continue
         }

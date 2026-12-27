@@ -113,7 +113,7 @@ priv fn escaped(text: str) -> str { text.replace("&", "&amp;").replace("<", "&lt
 priv fn rebuild(dir: str, drafts: bool) needs { std.sys.Fs, std.sys.Stdio, Live } {
     let (site, outputs) = printed(dir, drafts)
     if site.problems.is_empty() {
-        site.problems = check_links(site, outputs)
+        site.problems = check_finished(site, outputs)
         Live.show(outputs)
         std.sys.Stdio.eprintln("Built ${counted(site.pages.len(), "page")}.")
         if site.problems.is_empty() { return }

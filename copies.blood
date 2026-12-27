@@ -24,13 +24,16 @@ priv fn markdown_copy(p: Page, config: Config, urls: Map<str, str>) -> str {
     // Empty lines between the settings and the text.
     let bytes: [u8] = p.body
     let done = 0u64
+    let comment = 0u64
     while done < bytes.len && bytes[done] == '\n' { done += 1 }
     for l in places {
+        while comment < p.comments.len() && p.comments[comment].0 < l.offset { leave_out(mut out, p.body, mut done, p.comments[comment]); comment += 1 }
         if l.offset < done { continue }
         out.push(p.body[done..l.offset])
         out.push(full_address(l.dest, p.path, address, urls))
         done = l.offset + l.dest.len
     }
+    while comment < p.comments.len() { leave_out(mut out, p.body, mut done, p.comments[comment]); comment += 1 }
     out.push(p.body[done..p.body.len])
     out
 }
@@ -40,4 +43,11 @@ priv fn full_address(dest: str, path: str, address: str, urls: Map<str, str>) ->
         if urls.get_view(source) is .Some(url) { return "$address$url${after_path(dest)}" }
     }
     if dest.starts_with("/") { "$address$dest" } else { dest.clone() }
+}
+
+/// Adds the text up to a comment, and steps over it.
+priv fn leave_out(mut out: str, body: str, mut done: u64, comment: (u64, u64)) {
+    if comment.0 < done { return }
+    out.push(body[done..comment.0])
+    done = comment.1
 }

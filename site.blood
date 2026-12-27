@@ -64,7 +64,7 @@ priv fn page_value(mut s: template.Store, p: Page, config: Config, urls: Map<str
     let path = s.text(p.path.clone())
     let date = if p.date is .Some(d) { s.text(d.clone()) } else { s.null() }
     let draft = s.bool(p.draft)
-    let content = s.html(resolve_links(render_markdown(p.body, config.unsafe_html).text, p.path, urls))
+    let content = s.html(resolve_links(content_html(p, config), p.path, urls))
     let extra = extra_value(mut s, p.extra)
     let pages = s.list(listed)
     s.dict(["title", "url", "address", "markdown", "path", "date", "draft", "content", "extra", "pages"], [title, url, address, markdown, path, date, draft, content, extra, pages])
@@ -93,4 +93,10 @@ priv fn toml_value(mut s: template.Store, v: toml.Value) -> template.Ref {
             s.dict(keys, refs)
         }
     }
+}
+
+/// Comments don't go along: readers can't see them, and agents can.
+priv fn content_html(p: Page, config: Config) -> str {
+    let html = render_markdown(p.body, config.unsafe_html).text
+    if config.unsafe_html { without(html, comment_spans(html)) } else { html }
 }

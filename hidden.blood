@@ -1,0 +1,153 @@
+/// Finds what a program reads in a page but a person can't see. It could tell an AI agent anything.
+namespace bloodleaf
+
+/// What is wrong with a site that can be shown all the same: hidden text, and links that lead nowhere.
+pub fn check_finished(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
+    let out = site.hidden.clone()
+    for p in check_links(site, outputs) { out.push(p.clone()) }
+    out
+}
+
+/// More places than this in one file need no line each.
+priv const MOST_PLACES: u64 = 10
+
+/// Reports invisible characters in a source file. Before `body` it has settings, in TOML.
+priv fn hidden_characters(file: str, text: str, body: u64, mut problems: Vec<Problem>) {
+    let b: [u8] = text
+    let at = bom_len(text)
+    let before: u32 = 0
+    let places = 0u64
+    let last = problems.len()
+    while at < b.len {
+        // Nearly all text is this, so it has to be quick.
+        if b[at] >= 0x20 && b[at] < 0x7F { before = b[at].to_u32(); at += 1; continue }
+        let c = char_at(b, at)
+        let flag = if c == BLACK_FLAG { flag_len(b, at + 4) } else { 0 }
+        if flag > 0 { at += 4 + flag; before = c; continue }
+        if !is_hidden(before, c, if at + char_len(b[at]) < b.len { char_at(b, at + char_len(b[at])) } else { 0 }) { before = c; at += char_len(b[at]); continue }
+        let start = at
+        let count = 0u64
+        let kinds: Vec<u32> = []
+        while at < b.len {
+            let x = char_at(b, at)
+            let next = at + char_len(b[at])
+            if !is_hidden(before, x, if next < b.len { char_at(b, next) } else { 0 }) { break }
+            if !kinds.contains(x) { kinds.push(x) }
+            count += 1
+            before = x
+            at = next
+        }
+        places += 1
+        if places > MOST_PLACES { continue }
+        let names: Vec<str> = []
+        for k in kinds { if names.len() < 3 { names.push("U+${hex(k, 4)}") } }
+        let list = "${std.text.join(names, ", ")}${if kinds.len() > 3 { " and others" } else { "" }}"
+        let turns = kinds.any({ k => is_turning(k) })
+        problems.push(Problem {
+            code: "hidden-character", file: file.clone(), at: .Some(position(text, start)),
+            message: "${if count == 1 { "a character" } else { "$count characters" }} here that nobody can see: $list${if turns { ", which can show text in another order than it has" } else { "" }}",
+            fix: .Some("delete ${if count == 1 { "it" } else { "them" }}, or write ${if start < body { escaped_in_toml(kinds[0]) } else { "&#x${hex(kinds[0], 1)};" }} where you need it, so that people see it in the source"),
+        })
+    }
+    if places > MOST_PLACES { problems[last + MOST_PLACES - 1].message.push(". There are ${places - MOST_PLACES} more places in this file") }
+}
+
+priv const BLACK_FLAG: u32 = 0x1F3F4
+
+/// `before` and `after` are the characters around `c`, or 0.
+priv fn is_hidden(before: u32, c: u32, after: u32) -> bool {
+    if c < 0x20 { return c != 9 && c != 10 && c != 13 }
+    if c < 0x7F { return false }
+    if c < 0xA0 { return true }
+    // Joiners shape letters in Persian and Indian scripts, and make one emoji out of several.
+    if c == 0x200C || c == 0x200D { return !is_joinable(before) || !is_joinable(after) }
+    // These choose how the character before them looks.
+    if c >= 0xFE00 && c <= 0xFE0F { return (before >= 0xFE00 && before <= 0xFE0F) || !is_joinable(before) && !(before >= '0' && before <= '9') && before != '#' && before != '*' }
+    if c >= 0xE0100 && c <= 0xE01EF { return !(before >= 0x3400 && before <= 0x9FFF) && !(before >= 0x20000 && before <= 0x3FFFF) }
+    c == 0x200B || (c >= 0x2060 && c <= 0x206F) || is_turning(c) || c == 0xFEFF || c == 0x3164 || c == 0xFFA0 || (c >= 0xFFF9 && c <= 0xFFFB) || (c >= 0xE0000 && c <= 0xE0FFF)
+}
+
+/// Text in the wrong order can say one thing to people and another to programs.
+priv fn is_turning(c: u32) -> bool { (c >= 0x202A && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069) }
+
+/// A visible character outside ASCII, or a sign such as an emoji's skin or style.
+priv fn is_joinable(c: u32) -> bool {
+    c > 0xA0 && c != 0x200B && c != 0x200C && c != 0x200D && !(c >= 0x2028 && c <= 0x202F) && !(c >= 0x2060 && c <= 0x206F) && c != 0xFEFF && c < 0xE0000
+        && !(c >= 0xFE00 && c <= 0xFE0E)
+}
+
+/// The length of what follows a black flag to make it the flag of a region, such as Scotland. Else 0.
+priv fn flag_len(b: [u8], from: u64) -> u64 {
+    let at = from
+    for n in 0..8u64 {
+        if at >= b.len || b[at] < 0x80 { return 0 }
+        let c = char_at(b, at)
+        at += char_len(b[at])
+        if c == 0xE007F { return if n > 2 { at - from } else { 0 } }
+        if !(c >= 0xE0061 && c <= 0xE007A) && !(c >= 0xE0030 && c <= 0xE0039) { return 0 }
+    }
+    0
+}
+
+/// `b` is known to be UTF-8.
+priv fn char_len(first: u8) -> u64 { if first < 0x80 { 1 } else if first < 0xE0 { 2 } else if first < 0xF0 { 3 } else { 4 } }
+
+priv fn char_at(b: [u8], at: u64) -> u32 {
+    let len = char_len(b[at])
+    if len == 1 { return b[at].to_u32() }
+    let c = b[at].to_u32() % (if len == 2 { 32 } else if len == 3 { 16 } else { 8 })
+    for i in 1..len { c = c * 64 + b[at + i].to_u32() % 64 }
+    c
+}
+
+priv fn hex(c: u32, least: u64) -> str {
+    let digits: str = "0123456789ABCDEF"
+    let out = ""
+    let rest = c.to_u64()
+    while rest > 0 || out.len < least {
+        let d = rest % 16
+        out = "${digits[d..d + 1]}$out"
+        rest = rest / 16
+    }
+    out
+}
+
+priv fn escaped_in_toml(c: u32) -> str { if c > 0xFFFF { "\\U${hex(c, 8)}" } else { "\\u${hex(c, 4)}" } }
+
+/// Tags that `md` always shows as text, so what is inside is no script or style, and a comment is a comment.
+priv const SHOWN_TAGS: [str; 9] = ["title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext"]
+
+priv fn is_shown_tag(tag: str) -> bool {
+    let name = tag_name(tag)
+    SHOWN_TAGS.to_vec().contains(name.strip_prefix("/") ?? name)
+}
+
+/// Where the comments are in Markdown, or in the HTML that `md` makes from it.
+priv fn comment_spans(html: str) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    if !html.contains("<!--") { return out }
+    let b: [u8] = html
+    let at = 0u64
+    while at < b.len {
+        if !starts_tag(b, at) { at += 1; continue }
+        let from = at
+        let rest = html[at..b.len]
+        if rest.starts_with("<!--") {
+            // Browsers take these two for whole comments.
+            at = if rest.starts_with("<!-->") { at + 5 } else if rest.starts_with("<!--->") { at + 6 } else { tag_end(html, at) }
+            out.push((from, at))
+            continue
+        }
+        at = tag_end(html, at)
+        if is_shown_tag(html[from..at]) { at = from + 1 }
+    }
+    out
+}
+
+priv fn without(text: str, spans: Vec<(u64, u64)>) -> str {
+    let out = ""
+    let done = 0u64
+    for s in spans { out.push(text[done..s.0]); done = s.1 }
+    out.push(text[done..text.len])
+    out
+}

@@ -28,26 +28,44 @@ priv struct Checker {
     links: Vec<PageLink>,
     /// Where to look for the next link. Apart from `from`, so a link never hides a footnote.
     link_from: u64,
+    /// Address and title of every link and image.
+    uses: Vec<(str, str)>,
+    /// Comments inside paragraphs.
+    comments: Vec<(u64, u64)>,
+    comment_from: u64,
 }
 
-/// The links in a page that stay inside the site.
-priv struct Found { links: Vec<PageLink>, definitions: Vec<PageLink> }
+/// What the check found besides mistakes. `links` and `definitions` have those that stay inside the site.
+priv struct Found {
+    links: Vec<PageLink>,
+    definitions: Vec<PageLink>,
+    comments: Vec<(u64, u64)>,
+    /// Problems with table cells that HTML leaves out, and with `[name]: address` lines that nothing uses.
+    cells: Vec<Problem>,
+    notes: Vec<Problem>,
+}
 
 /// Reports what `render_markdown` would drop or show wrongly without saying so.
 /// `body_line` is the line of the file where `body` starts. Answers with the links inside the site.
 pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, mut problems: Vec<Problem>) -> Found {
     let code: Vec<md.Span> = []
-    let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [], links: [], link_from: 0 }
+    // What ends up on the page.
+    let shown: Vec<md.Span> = []
+    let comments: Vec<(u64, u64)> = []
+    let cells_lost: Vec<Problem> = []
+    let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [], links: [], link_from: 0, uses: [], comments: [], comment_from: 0 }
     md.parse_events(body, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             let at = batch.sources[i]
             let from = at.start
+            if batch.events[i] is .Para { .. } | .Heading { .. } | .Raw { .. } | .Code { .. } | .Table { .. } | .Rule { shown.push(at) }
             match batch.events[i] {
                 .Para { text, .. } => inlines.parse(text.slice(batch.text), { ev => c.inline(ev, body, at, mut from) })
                 .Heading { text, .. } => inlines.parse(text.slice(batch.text), { ev => c.inline(ev, body, at, mut from) })
                 .Raw { text } => {
                     let html = std.text.from_utf8_slice(text.slice(batch.text)) ?? ""
                     if html.contains("<!--") { c.comment(body, at, mut from) }
+                    for s in comment_spans(body[at.start..at.end]) { comments.push((at.start + s.0, at.start + s.1)) }
                 }
                 .Table { text, layout } => {
                     let table = text.slice(batch.text)
@@ -55,8 +73,17 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
                         inlines.parse_cell(batch.columns[n].cell.slice(table), { ev => c.inline(ev, body, at, mut from) })
                     }
                     let cells: Vec<md.Span> = []
+                    let row_at = text.start + layout.body
                     for row in std.text.lines(std.text.from_utf8_slice(table[layout.body..table.len]) ?? "") {
                         md.split_table_row(row, mut cells)
+                        for n in layout.end - layout.start..cells.len() {
+                            let lost = std.text.from_utf8_slice(cells[n].slice(row)) ?? ""
+                            if lost.trim().is_empty() { continue }
+                            let place = batch.source_span(md.Span { start: row_at + cells[n].start, end: row_at + cells[n].end })
+                            cells_lost.push(c.hidden(body, place.start, "this cell is outside the table, so readers don't see it", "give the table one more column, or write \\| for a | that is text"))
+                            break
+                        }
+                        row_at += row.len + 1
                         for cell in cells { inlines.parse_cell(cell.slice(row), { ev => c.inline(ev, body, at, mut from) }) }
                     }
                 }
@@ -66,7 +93,13 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
         }
     })
     for p in c.problems { problems.push(p.clone()) }
-    Found { links: c.links, definitions: find_definitions(body, code) }
+    for s in c.comments { comments.push(s) }
+    comments.sort_by({ (a: (u64, u64), b: (u64, u64)) -> Ordering => a.0.cmp(b.0) })
+    let notes: Vec<Problem> = []
+    for at in unused_definitions(body, shown, c.uses) {
+        notes.push(c.hidden(body, at, "nothing on the page uses this line, so only programs that read the Markdown copy see it", "delete it"))
+    }
+    Found { links: c.links, definitions: find_definitions(body, code), comments, cells: cells_lost, notes }
 }
 
 /// The addresses in lines such as `[name]: other.md`. `md` doesn't say where they are.
@@ -97,9 +130,9 @@ priv fn Checker.inline(mut c: Checker, ev: md.Inline, body: str, at: md.Span, mu
     let opened = c.bracket
     c.bracket = false
     match ev {
-        .Link { dest, safe, .. } => { c.bracket = true; c.target(dest, safe, body, at, mut from) }
-        .Image { dest, safe, .. } => c.target(dest, safe, body, at, mut from)
-        .Html { text } => if text.starts_with("<!--") { c.comment(body, at, mut from) }
+        .Link { dest, title, safe } => { c.bracket = true; c.use_of(dest, title); c.target(dest, safe, body, at, mut from) }
+        .Image { dest, title, safe } => { c.use_of(dest, title); c.target(dest, safe, body, at, mut from) }
+        .Html { text } => if text.starts_with("<!--") { c.comment(body, at, mut from); c.inner_comment(text, body, at) }
         .Text { text } => {
             let s = std.text.from_utf8_slice(text) ?? ""
             let split = opened && s.starts_with("^")
@@ -112,6 +145,8 @@ priv fn Checker.inline(mut c: Checker, ev: md.Inline, body: str, at: md.Span, mu
             c.link_from = std.num.max(c.link_from, at.start)
             if s.contains("](") { let _ = find_in(body, s, at, mut c.link_from) }
             for _ in 0..count(s, "[^") { let _ = find_in(body, "[^", at, mut from) }
+            c.comment_from = std.num.max(c.comment_from, at.start)
+            if s.contains("<!--") { let _ = find_in(body, s, at, mut c.comment_from) }
         }
         _ => {}
     }
@@ -164,6 +199,79 @@ priv fn Checker.footnote(mut c: Checker, body: str, at: md.Span, mut from: u64) 
     c.report("footnote-unsupported", body, i, "footnotes aren't supported yet", "write the note in the text, or `\\[^` for the characters themselves")
 }
 
+/// Remembers where a comment in a paragraph is.
+priv fn Checker.inner_comment(mut c: Checker, comment: [u8], body: str, at: md.Span) {
+    let text = std.text.from_utf8_slice(comment) ?? ""
+    let line = line_end(text, 0).0
+    c.comment_from = std.num.max(c.comment_from, at.start)
+    let start = find_in(body, text[0..line], at, mut c.comment_from) ?? return
+    // Inside a quote or a list, its other lines have more before them.
+    if line < text.len { let _ = find_in(body, "-->", at, mut c.comment_from) }
+    c.comments.push((start, c.comment_from))
+}
+
+priv fn Checker.use_of(mut c: Checker, dest: [u8], title: Option<[u8]>) {
+    let name = if title is .Some(t) { std.text.from_utf8_slice(t) ?? "" } else { "" }
+    c.uses.push(((std.text.from_utf8_slice(dest) ?? "").clone(), name.clone()))
+}
+
+priv fn Checker.hidden(c: Checker, body: str, offset: u64, message: str, fix: str) -> Problem {
+    let at = position(body, offset)
+    Problem { code: "hidden-text", file: c.file.clone(), message: message.clone(), fix: .Some(fix.clone()), at: .Some(Position { line: c.above + at.line, column: at.column }) }
+}
+
+/// Where lines such as `[name]: address "title"` start that no link uses. They are the only text in Markdown
+/// that isn't in any block. `[//]: # (text)` is a known way to hide a note.
+priv fn unused_definitions(body: str, shown: Vec<md.Span>, uses: Vec<(str, str)>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let block = 0u64
+    let start = 0u64
+    while start < body.len {
+        let (end, next) = line_end(body, start)
+        let from = start
+        start = next
+        while block < shown.len() && shown[block].end <= from { block += 1 }
+        if block < shown.len() && shown[block].start < end { continue }
+        let line = body[from..end]
+        let bare = without_markers(line)
+        if !bare.starts_with("[") { continue }
+        let parts = bare.split_once("]:") ?? continue
+        // The address and the title can be on the next lines.
+        let rest = parts.after.trim().clone()
+        let at = next
+        while at < body.len && (block >= shown.len() || shown[block].start >= line_end(body, at).0) {
+            let (stop, after) = line_end(body, at)
+            let more = without_markers(body[at..stop]).trim()
+            if more.is_empty() || (more.starts_with("[") && more.contains("]:")) { break }
+            rest.push(" ")
+            rest.push(more)
+            at = after
+        }
+        if !uses.any({ u => is_written_as(rest, u.0, u.1) }) { out.push(end - bare.len) }
+    }
+    out
+}
+
+/// `rest` follows `[name]:`. An address with escapes in it gets the benefit of the doubt.
+priv fn is_written_as(rest: str, dest: str, title: str) -> bool {
+    let b: [u8] = rest
+    let n = 0u64
+    while n < b.len && !is_space(b[n]) { n += 1 }
+    let written = rest[0..n].clone().replace("<", "").replace(">", "")
+    if !written.contains("&") && !written.contains("\\") && written != dest { return false }
+    // A title shows when someone points at the link.
+    let named = rest[n..rest.len].trim()
+    named.is_empty() == title.is_empty()
+}
+
+/// A line without the `>` and `-` of the quotes and lists around it.
+priv fn without_markers(line: str) -> view str from { line } {
+    let b: [u8] = line
+    let i = 0u64
+    while i < b.len && (is_space(b[i]) || b[i] is '>' | '-' | '*' | '+' | '.' | ')' || (b[i] >= '0' && b[i] <= '9')) { i += 1 }
+    line[i..line.len]
+}
+
 priv fn Checker.report(mut c: Checker, code: str, body: str, offset: u64, move message: str, fix: str) {
     let at = position(body, offset)
     c.problems.push(Problem {
@@ -191,8 +299,8 @@ priv fn solid(text: str) -> u64 {
 
 /// Which line of `body`, from 0, has the visible text that comes after `wanted` bytes without blanks. The
 /// events of `md` have the same text in the same order as its HTML, which has no places.
-priv fn markdown_line(body: str, wanted: u64) -> u64 {
-    let w = Walk { wanted, seen: 0, line: 0, raw_at: 0, raw_line: 0, found: .None }
+priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool) -> u64 {
+    let w = Walk { wanted, tags: unsafe_html, seen: 0, line: 0, raw_at: 0, raw_line: 0, found: .None }
     md.parse_events(body, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             if w.found is .Some(_) { break }
@@ -202,6 +310,11 @@ priv fn markdown_line(body: str, wanted: u64) -> u64 {
                     w.raw_at = 0
                     w.raw_line = 0
                     inlines.parse(text.slice(batch.text), { ev => w.inline(ev, text.slice(batch.text)) })
+                    w.settle(batch, body, text, 0)
+                }
+                .Raw { text } if unsafe_html => {
+                    w.line = 0
+                    w.html_words(std.text.from_utf8_slice(text.slice(batch.text)) ?? "")
                     w.settle(batch, body, text, 0)
                 }
                 .Code { text, .. } | .Raw { text } => {
@@ -234,6 +347,8 @@ priv fn markdown_line(body: str, wanted: u64) -> u64 {
 
 @derive(Copy)
 priv struct Walk {
+    /// Tags are tags, and not text that readers see.
+    tags: bool,
     wanted: u64,
     seen: u64,
     /// Lines passed in this block, until the text was found.
@@ -251,10 +366,16 @@ pub fn Walk.inline(mut w: Walk, ev: md.Inline, block: [u8]) {
     if w.seen > w.wanted { return }
     match ev {
         .Text { text } | .Html { text } => {
-            let at = find_bytes(block, text, w.raw_at)
+            // What was written as `&amp;` isn't in the source like this, so its start may have to do.
+            let known = text.len
+            let at = w.place_of(block, text)
+            while at is .None && known > 1 {
+                known = known / 2
+                at = w.place_of(block, text[0..known])
+            }
             if at is .Some(i) { w.go_to(block, i) }
-            w.words(text)
-            if at is .Some(i) { w.pass(block, i + text.len) }
+            if w.tags && ev is .Html { .. } { w.html_words(std.text.from_utf8_slice(text) ?? "") } else { w.words(text) }
+            if at is .Some(i) { w.pass(block, i + known) }
         }
         .Code { text } => {
             // Line ends in it have become spaces, so read it from the source.
@@ -271,6 +392,13 @@ pub fn Walk.inline(mut w: Walk, ev: md.Inline, block: [u8]) {
         }
         _ => {}
     }
+}
+
+/// Where `text` is in the source, if that is sure. After a `&amp;` or `\`, the same text further on could be
+/// taken for it. The next line end moves past those.
+pub fn Walk.place_of(w: Walk, block: [u8], text: [u8]) -> Option<u64> {
+    let i = find_bytes(block, text, w.raw_at) ?? return .None
+    if block[w.raw_at..i + text.len].any({ c => c is '&' | '\\' }) { .None } else { .Some(i) }
 }
 
 pub fn Walk.pass(mut w: Walk, block: [u8], to: u64) {
@@ -291,6 +419,23 @@ priv fn find_bytes(text: [u8], wanted: [u8], from: u64) -> Option<u64> {
         at += 1
     }
     .None
+}
+
+/// Like `words`, but only what readers see of this HTML counts.
+pub fn Walk.html_words(mut w: Walk, html: str) {
+    if w.seen > w.wanted { return }
+    let all = solid_before(html, html.len)
+    let start = 0u64
+    let line = 0u64
+    // The last line that starts at or before the text.
+    while start < html.len && w.seen + solid_before(html, start) <= w.wanted {
+        let (end, next) = line_end(html, start)
+        if next == end || w.seen + solid_before(html, next) > w.wanted { break }
+        line += 1
+        start = next
+    }
+    w.line += line
+    w.seen += all
 }
 
 pub fn Walk.words(mut w: Walk, text: [u8]) {

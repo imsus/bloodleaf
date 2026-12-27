@@ -21,6 +21,8 @@ change, so scripts can rely on them.
 | `frontmatter-missing` | The page doesn't start with a part between two `+++` lines |
 | `frontmatter-unclosed` | The second `+++` line is missing |
 | `frontmatter-yaml` | The page starts with `---`. Only `+++` with TOML works |
+| `hidden-character` | [Since v0.2.0] There is a character here that nobody can see. It can also be in a template or in `site.toml` |
+| `hidden-text` | [Since v0.2.0] Programs read this text, but people don't see it. See [Hidden text](pages.md#hidden-text) |
 | `link-missing` | [Since v0.1.1] A link leads to a page or file that isn't there, or to a draft |
 | `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
 | `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |

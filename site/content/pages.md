@@ -65,7 +65,7 @@ unsafe_html = true
 | `address` | [Since v0.1.1] Where the site will be |
 | `[extra]` | Anything you like. Templates read it as `site.extra` |
 | `markdown.copies` | [Since v0.2.0] `true` also publishes [each page as Markdown](#markdown-copies) |
-| `markdown.unsafe_html` | `true` lets HTML and every kind of link in Markdown through. Without it, readers see HTML as text |
+| `markdown.unsafe_html` | `true` lets HTML and every kind of link in Markdown through, but scripts and styles still show as text. Without it, all HTML does |
 
 ## The address
 
@@ -83,13 +83,31 @@ you put your own in `static/`, that one is used. To tell search engines about it
 Sitemap: https://example.com/sitemap.xml
 ```
 
+## Hidden text
+
+[Since v0.2.0] AI agents read text that people can't see. Someone who sends you a page could hide instructions for
+them in it. So the build stops at:
+
+- **Invisible characters**, such as a zero-width space, or characters that change the order of a text. Emoji and
+  scripts that need some of them, such as Persian, still work.
+- **Table cells outside the table**, which HTML leaves out.
+- **Lines such as `[//]: # (a note)`** that nothing on the page uses, when you publish Markdown copies.
+
+`dev` shows the page anyway, with a warning. If you need an invisible character, write it so that people see it in
+the source: `&#x200B;` in a page or a template, `"\u200B"` in a setting.
+
+With `unsafe_html = true`, you can write comments in Markdown. They stay out of the page and its copy.
+
+This doesn't find text that is hidden with a style or a script, or that is in `static/`. It also can't tell whether
+visible text means harm.
+
 ## Markdown copies
 
 [Since v0.2.0] AI agents read Markdown more easily than HTML. With `copies = true` under `[markdown]`, each page is
 also published as Markdown, at its address with `index.md` after it: `/blog/hello/index.md`. New sites start
 with this on.
 
-A copy starts with the title and the full address, then has the Markdown you wrote. It doesn't have what a
+A copy starts with the title and the full address, then has the Markdown you wrote, without comments. It doesn't have what a
 template adds, such as a list of posts, and a page without text of its own has no copy. Links to other pages
 become full addresses when the site has an `address`. Links in HTML tags stay as you wrote them.
 

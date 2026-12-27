@@ -18,6 +18,8 @@ pub struct Page {
     priv links: Vec<PageLink>,
     /// The lines such as `[name]: other.md`.
     priv definitions: Vec<PageLink>,
+    /// Comments that readers can't see, in `body`.
+    priv comments: Vec<(u64, u64)>,
 }
 
 @derive(Copy)
@@ -43,6 +45,7 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
         body_line: position(text, split.body).line,
         links: [],
         definitions: [],
+        comments: [],
     })
 }
 

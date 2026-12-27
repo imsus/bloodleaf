@@ -13,12 +13,14 @@ pub struct Site {
     pub files: Vec<str>,
     /// Path and address of each draft that isn't published.
     pub left_out: Vec<(str, str)>,
+    /// Text that only programs would read. It doesn't keep pages from being shown.
+    pub hidden: Vec<Problem>,
     pub problems: Vec<Problem>,
 }
 
 /// Reads everything it can, so one run reports every broken file.
 pub fn load(dir: str) -> Site needs { std.sys.Fs } {
-    let site = Site { dir: dir.clone(), config: .None, pages: [], templates: template.Set.new(), files: [], left_out: [], problems: [] }
+    let site = Site { dir: dir.clone(), config: .None, pages: [], templates: template.Set.new(), files: [], left_out: [], hidden: [], problems: [] }
     let config_file = under(dir, "site.toml")
     if !exists(config_file) {
         site.problems.push(Problem {
@@ -30,6 +32,7 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
         return site
     }
     if read(config_file, mut site.problems) is .Some(text) {
+        hidden_characters(config_file, text, text.len, mut site.hidden)
         site.config = Config.parse(config_file, text, mut site.problems)
     }
     load_templates(under(dir, "templates"), mut site)
@@ -53,11 +56,16 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
         let file = std.path.join(root, path)
         if read(file, mut site.problems) is .Some(text) {
             if Page.parse(file, path, text, mut site.problems) is .Some(page) {
+                hidden_characters(file, text, text.len - page.body.len, mut site.hidden)
                 // Without a readable config, what's allowed in Markdown isn't known.
                 if site.config is .Some(c) {
                     let found = check_markdown(file, page.body, page.body_line, c.unsafe_html, mut site.problems)
                     page.links = found.links.clone()
                     page.definitions = found.definitions.clone()
+                    page.comments = found.comments.clone()
+                    for p in found.cells { site.hidden.push(p.clone()) }
+                    // Without copies, nobody gets these.
+                    if c.copies { for p in found.notes { site.hidden.push(p.clone()) } }
                 }
                 site.pages.push(page)
             }
@@ -85,6 +93,7 @@ priv fn load_templates(root: str, mut site: Site) needs { std.sys.Fs } {
             continue
         }
         let .Some(text) = read(file, mut site.problems) else { complete = false; continue }
+        hidden_characters(file, text, 0, mut site.hidden)
         try { site.templates.add(name.replace("/", "."), file, text)? } catch {
             e => { site.problems.push(template_problem(e)); complete = false }
         }

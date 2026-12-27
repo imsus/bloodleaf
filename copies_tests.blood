@@ -22,9 +22,9 @@ test "a copy has the title, the address, and links that work anywhere" {
 
 test "what is only shown as an example stays as written" {
     provide { std.sys.MemFs } {
-        let body = "`[x](b.md)` [y](b.md)\n\n```md\n[x](b.md)\n[r]: b.md\n<a href=\"/x\">\n```\n\n[r] [again][r]\n\n[r]: b.md 'T'\n[s]: </css/a.css>\n"
+        let body = "`[x](b.md)` [y](b.md)\n\n```md\n[x](b.md)\n[r]: b.md\n<a href=\"/x\">\n```\n\n[r] [again][r] ![c][s]\n\n[r]: b.md 'T'\n[s]: </css/a.css>\n"
         std.test.assert_eq("copy", copy_of(body, COPIES)?,
-            "${HEAD}`[x](b.md)` [y](https://e.id/x/blog/b/)\n\n```md\n[x](b.md)\n[r]: b.md\n<a href=\"/x\">\n```\n\n[r] [again][r]\n\n[r]: https://e.id/x/blog/b/ 'T'\n[s]: <https://e.id/x/css/a.css>\n")
+            "${HEAD}`[x](b.md)` [y](https://e.id/x/blog/b/)\n\n```md\n[x](b.md)\n[r]: b.md\n<a href=\"/x\">\n```\n\n[r] [again][r] ![c][s]\n\n[r]: https://e.id/x/blog/b/ 'T'\n[s]: <https://e.id/x/css/a.css>\n")
     }
 }
 

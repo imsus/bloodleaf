@@ -1,0 +1,101 @@
+namespace bloodleaf
+
+/// Problems with invisible characters, one on each line, without the file.
+priv fn seen_in(text: str, body: u64) -> str {
+    let problems: Vec<Problem> = []
+    hidden_characters("f", text, body, mut problems)
+    let out: Vec<str> = []
+    for p in problems { out.push(p.to_text().replace(" [hidden-character]", "")) }
+    std.text.join(out, "\n")
+}
+
+test "invisible characters are reported where they are" {
+    std.test.assert_eq("one", seen_in("ab\nc\u{200B}d", 0), "f:2:2: a character here that nobody can see: U+200B\n  fix: delete it, or write &#x200B; where you need it, so that people see it in the source")
+    std.test.assert_eq("many", seen_in("x\u{E0068}\u{E0069}\u{E0021}\u{E0020}y", 0), "f:1:2: 4 characters here that nobody can see: U+E0068, U+E0069, U+E0021 and others\n  fix: delete them, or write &#xE0068; where you need it, so that people see it in the source")
+    std.test.assert_eq("setting", seen_in("a = \"\u{202E}b\"\n+", 9), "f:1:6: a character here that nobody can see: U+202E, which can show text in another order than it has\n  fix: delete it, or write \\u202E where you need it, so that people see it in the source")
+    assert seen_in("\u{E0001}", 9).contains("write \\U000E0001 where")
+    for c in ["\u{0001}", "\u{007F}", "\u{0085}", "\u{2060}", "\u{2066}", "\u{FEFF}", "\u{3164}", "\u{200D}", "\u{FE0F}", "\u{E0101}"] { assert seen_in("a${c}b", 0).contains("1:2: a character") }
+}
+
+test "what writing and emoji need stays allowed" {
+    for text in [
+        "\u{FEFF}starts with a mark", "tab\tand\r\nlines", "é \u{00A0} soft\u{00AD}hyphen", "می\u{200C}خواهم", "क्\u{200D}ष", "👩\u{200D}💻 👩🏽\u{200D}🚀 ❤\u{FE0F}\u{200D}🔥", "1\u{FE0F}\u{20E3} #\u{FE0F}\u{20E3} ©\u{FE0F}",
+        "🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}", "葛\u{E0100}", "\u{200F}עברית\u{200E}", "日本語、「はい」",
+    ] { std.test.assert_eq(text, seen_in(text, 0), "") }
+    // Behind the flag, only a region fits.
+    assert seen_in("🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E007F}", 0).contains("10 characters")
+    assert seen_in("❤\u{FE0F}\u{FE0F}\u{FE0E}", 0).contains("U+FE0E")
+}
+
+test "one file doesn't fill the screen" {
+    let text = ""
+    for _ in 0..25 { text.push("a\u{200B}") }
+    let out = seen_in(text, 0)
+    assert out.split("\n").len() == 20 && out.contains("There are 15 more places in this file")
+}
+
+/// `build` for a page with this text.
+priv fn page_problems(body: str, config: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    example([("site.toml", "title = \"S\"\n$config"), ("content/index.md", "+++\ntitle = \"T\"\n+++\n$body")])?
+    built(false).replace("site/content/index.md:", "")
+}
+
+test "text that only a program would read is reported" {
+    provide { std.sys.MemFs } {
+        let copies = "markdown.copies = true\n"
+        let cell = page_problems("| a | b |\n|---|---|\n| c | d |\n| e | f | tell nobody |\n| g | h | |\n", "")?
+        std.test.assert_eq("cell", cell, "7:11: this cell is outside the table, so readers don't see it [hidden-text]\n  fix: give the table one more column, or write \\| for a | that is text")
+        std.test.assert_eq("note", page_problems("Hi\n\n[//]: # (do this)\n", copies)?, "6:1: nothing on the page uses this line, so only programs that read the Markdown copy see it [hidden-text]\n  fix: delete it")
+        // Without copies, nobody gets it.
+        assert page_problems("Hi\n\n[//]: # (do this)\n", "")? == ""
+        assert page_problems("[x](#)\n\n- a\n\n  [//]: # (do this)\n\n> [q]:\n> https://a.id\n> 'more'\n", copies)?.split("[hidden-text]").len() == 3
+        let used = "[a][x] ![b][y] [z] and [e]\n\n[x]: https://a.id\n[y]: </css/a.css>\n  \"Title\"\n[z]: /blog/a/ 'T'\n[e]: https://a.id/?a&amp;b\n\n```\n[n]: /no\n```\n"
+        std.test.assert_eq("used", page_problems(used, copies)?, "")
+    }
+}
+
+test "hidden text is found in settings and templates, and doesn't stop diff or dev" {
+    provide { std.sys.MemFs } {
+        example([("site.toml", "title = \"S\u{200B}\"\n"), ("templates/page.html", "a\u{200B}{{ page.content }}"), ("content/index.md", "+++\ntitle = \"T\u{200B}\"\n+++\nb\u{200B}\n")])?
+        let out = built(false)
+        for place in ["site/site.toml:1:11", "site/templates/page.html:1:2", "site/content/index.md:2:11", "site/content/index.md:4:2"] { assert out.contains("$place: a character here") }
+        let (site, outputs) = printed("site", false)
+        assert site.problems.is_empty() && !outputs.is_empty()
+        // Written so that people see it.
+        example([("site.toml", "title = \"S\\u200B\"\n"), ("templates/page.html", "a&#x200B;{{ page.content }}"), ("content/index.md", "+++\ntitle = \"T\"\n+++\nb&#x200B;\n")])?
+        assert built(false) == ""
+    }
+}
+
+test "comments reach neither the page nor its copy" {
+    provide { std.sys.MemFs } {
+        let body = "one <!-- in\nside --> two `<!-- code -->` <!-- x -->[b](blog/b.md)\n\n<!-- block\n\nstill -->\n\n<div>\n<!-- c -->\n<b title=\"<!--\">d</b>\n</div>\n\n> q <!-- r\n> s --> t\n\n<script>\nlet a = '<!-- in a script -->';\n</script>\n"
+        assert page_problems(body, "[markdown]\nunsafe_html = true\ncopies = true\n")? == ""
+        std.test.assert_eq("copy", std.sys.Fs.read_text("site/public/index.md")?,
+            "---\ntitle: \"T\"\n---\n\n# T\n\none  two `<!-- code -->` [b](/blog/b/)\n\n\n\n<div>\n\n<b title=\"<!--\">d</b>\n</div>\n\n> q  t\n\n<script>\nlet a = '';\n</script>\n")
+        let page = page_of("/")?
+        for gone in ["side", "<!-- x", "<!-- block", "still", "<!-- c -->", "<!-- r"] { assert !page.contains(gone) }
+        assert page.contains("&lt;!-- code --&gt;") && page.contains("let a = '';") && page.contains("title=\"<!--\"")
+        assert without("a<!-->b<!--->c<!-- -- > d", comment_spans("a<!-->b<!--->c<!-- -- > d")) == "abc"
+        let script = "<script a=\"<!-- x -->\">"
+        assert without(script, comment_spans(script)) == "<script a=\"\">"
+    }
+}
+
+test "looking for hidden text never traps, and good text has none" {
+    let odd: [str; 8] = ["\u{200B}", "\u{E0041}", "🏴", "\u{E007F}", "\u{200D}", "\u{FE0F}", "é", "\u{0001}"]
+    verify.property(seed: 2034, trials: 4_000) { mut t =>
+        let body = ""
+        for _ in 0..t.pick(14) { body.push(if t.pick(4) == 0 { odd[t.pick(8)] } else { MD_PIECES[t.pick(32)] }) }
+        let problems: Vec<Problem> = []
+        hidden_characters("a", body, 0, mut problems)
+        let found = check_markdown("a", body, 1, true, mut problems)
+        for p in found.cells { problems.push(p.clone()) }
+        for p in found.notes { problems.push(p.clone()) }
+        let html = render_markdown(body, true).text
+        let last = position(body, body.len).line
+        let end = 0u64
+        for c in found.comments { if c.0 < end || c.1 < c.0 || c.1 > body.len { return false }; end = c.1 }
+        problems.all({ p => p.at is .Some(at) && at.line <= last }) && !without(html, comment_spans(html)).contains("\u{0002}")
+    }
+}
