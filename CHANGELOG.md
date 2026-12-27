@@ -5,6 +5,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 ## Unreleased
 
 - `build` writes `sitemap.xml` when `site.toml` has an `address`.
+- `copies = true` under `[markdown]` also publishes each page as Markdown, for AI agents. New sites start with
+  this on. Templates get `page.markdown`.
 
 ## 0.1.1 (2026-12-27)
 

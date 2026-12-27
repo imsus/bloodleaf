@@ -53,6 +53,7 @@ nav ul { margin: 0; padding: 0; list-style: none; }
 .docs nav a:hover { color: var(--accent); }
 .docs nav [aria-current] { color: var(--accent); font-weight: 600; }
 .docs main { max-width: 46rem; }
+.copy { margin-top: 3.5rem; font-size: 0.95rem; }
 
 .lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 3rem; margin: 4rem 0 4.5rem; }
 .lead h1 { font-size: clamp(2.3rem, 5.4vw, 3.5rem); line-height: 1.08; }

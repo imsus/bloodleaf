@@ -2,7 +2,20 @@
 namespace bloodleaf
 
 /// A link or image in Markdown that stays inside the site. `offset` is in the page's body.
-priv struct PageLink { dest: str, offset: u64 }
+priv struct PageLink {
+    dest: str,
+    offset: u64,
+    /// `dest` is written at `offset`. Otherwise that is only near it, such as for `[text][name]`.
+    exact: bool,
+}
+
+/// What follows the file name in a link: `?a` or `#part`.
+priv fn after_path(dest: str) -> str {
+    let b: [u8] = dest
+    let at = 0u64
+    while at < b.len && b[at] != '?' && b[at] != '#' { at += 1 }
+    dest[at..dest.len].clone()
+}
 
 /// The file in `content/` that a link names, such as `blog/b.md` for `b.md` on `blog/a.md`.
 priv fn linked_source(dest: str, path: str) -> Option<str> {
@@ -21,11 +34,7 @@ priv fn resolve_links(html: str, path: str, urls: Map<str, str>) -> str {
         let .Some(url) = urls.get_view(source) else { continue }
         out.push(html[done..p.0])
         out.push(url)
-        // What comes after the file name stays: `?a` or `#part`.
-        let b: [u8] = raw
-        let rest = 0u64
-        while rest < b.len && b[rest] != '?' && b[rest] != '#' { rest += 1 }
-        out.push(raw[rest..raw.len])
+        out.push(after_path(raw))
         done = p.1
     }
     out.push(html[done..html.len])

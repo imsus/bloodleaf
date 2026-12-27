@@ -51,7 +51,7 @@ priv layer DevApp(files: str): http.App needs { std.sys.Fs, Live } {
         let path = if asked.starts_with("/") { asked[1..asked.len].clone() } else { asked.clone() }
         if path.is_empty() || path.ends_with("/") { path.push("index.html") }
         match Live.find(path) {
-            .Some(.Text { text }) => if path == SITEMAP { fresh(http.Response.text(200, text).with_content_type("application/xml")) } else { page(200, text) }
+            .Some(.Text { text }) => if path.ends_with(".html") { page(200, text) } else { fresh(http.Response.text(200, text).with_content_type(if path == SITEMAP { "application/xml" } else { "text/markdown; charset=utf-8" })) }
             .Some(.Copy { .. }) => file(files, raw, req)
             .None => {
                 if Live.find("$path/index.html") is .Some {

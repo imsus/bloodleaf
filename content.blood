@@ -16,6 +16,8 @@ pub struct Page {
     pub body_line: u64,
     /// Found when the Markdown is checked.
     priv links: Vec<PageLink>,
+    /// The lines such as `[name]: other.md`.
+    priv definitions: Vec<PageLink>,
 }
 
 @derive(Copy)
@@ -40,6 +42,7 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
         body: text[split.body..text.len].clone(),
         body_line: position(text, split.body).line,
         links: [],
+        definitions: [],
     })
 }
 

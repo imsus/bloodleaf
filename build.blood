@@ -10,6 +10,9 @@ pub struct Output {
     pub inputs: Vec<str>,
 }
 
+/// Pages, and not what is made besides them: the sitemap and the copies in Markdown.
+pub fn Output.is_page(o: Output) -> bool { o.content is .Text && o.path.ends_with(".html") }
+
 pub enum OutputContent {
     Text { text: str }
     /// A copy of this file.
@@ -71,6 +74,13 @@ pub fn plan(mut site: Site) -> Vec<Output> {
     }
     for f in site.files {
         out.push(Output { path: f.clone(), content: .Copy { from: std.path.join(under(site.dir, "static"), f) }, inputs: [std.path.join(under(site.dir, "static"), f)] })
+    }
+    let urls: Map<str, str> = Map.new()
+    for p in site.pages { urls.insert(p.path.clone(), p.url.clone()) }
+    for p in site.pages {
+        let url = copy_url(p, config) ?? continue
+        let file = std.path.join(under(site.dir, "content"), p.path)
+        out.push(Output { path: url[1..url.len].clone(), content: .Text { text: markdown_copy(p, config, urls) }, inputs: [file, under(site.dir, "site.toml")] })
     }
     if config.address is .Some(address) && !site.files.contains(SITEMAP) {
         out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, site.pages) }, inputs: [under(site.dir, "site.toml")] })

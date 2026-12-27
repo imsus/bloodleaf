@@ -1,6 +1,9 @@
 title = "Bloodleaf"
 address = "https://imsus.github.io/bloodleaf"
 
+[markdown]
+copies = true
+
 [extra]
 description = "A static site generator that shows what a change does to the finished site."
 source = "https://github.com/imsus/bloodleaf"

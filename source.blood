@@ -54,7 +54,11 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
         if read(file, mut site.problems) is .Some(text) {
             if Page.parse(file, path, text, mut site.problems) is .Some(page) {
                 // Without a readable config, what's allowed in Markdown isn't known.
-                if site.config is .Some(c) { page.links = check_markdown(file, page.body, page.body_line, c.unsafe_html, mut site.problems) }
+                if site.config is .Some(c) {
+                    let found = check_markdown(file, page.body, page.body_line, c.unsafe_html, mut site.problems)
+                    page.links = found.links.clone()
+                    page.definitions = found.definitions.clone()
+                }
                 site.pages.push(page)
             }
         }

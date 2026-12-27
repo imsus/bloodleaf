@@ -124,7 +124,7 @@ priv fn planned(dir: str, drafts: bool) -> (Site, Vec<Output>) needs { std.sys.F
     let folder = if site.config is .Some(c) { c.folder() } else { "" }
     if !folder.is_empty() {
         for i in 0..outputs.len() {
-            if outputs[i].content is .Text { text } { outputs[i].content = .Text { text: in_folder(text, folder) } }
+            if outputs[i].is_page() && outputs[i].content is .Text { text } { outputs[i].content = .Text { text: in_folder(text, folder) } }
         }
     }
     (site, outputs)

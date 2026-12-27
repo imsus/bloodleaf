@@ -30,9 +30,13 @@ priv struct Checker {
     link_from: u64,
 }
 
+/// The links in a page that stay inside the site.
+priv struct Found { links: Vec<PageLink>, definitions: Vec<PageLink> }
+
 /// Reports what `render_markdown` would drop or show wrongly without saying so.
 /// `body_line` is the line of the file where `body` starts. Answers with the links inside the site.
-pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, mut problems: Vec<Problem>) -> Vec<PageLink> {
+pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, mut problems: Vec<Problem>) -> Found {
+    let code: Vec<md.Span> = []
     let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [], links: [], link_from: 0 }
     md.parse_events(body, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
@@ -56,12 +60,36 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
                         for cell in cells { inlines.parse_cell(cell.slice(row), { ev => c.inline(ev, body, at, mut from) }) }
                     }
                 }
+                .Code { .. } => code.push(at)
                 _ => {}
             }
         }
     })
     for p in c.problems { problems.push(p.clone()) }
-    c.links
+    Found { links: c.links, definitions: find_definitions(body, code) }
+}
+
+/// The addresses in lines such as `[name]: other.md`. `md` doesn't say where they are.
+priv fn find_definitions(body: str, code: Vec<md.Span>) -> Vec<PageLink> {
+    let out: Vec<PageLink> = []
+    let start = 0u64
+    while start < body.len {
+        let (end, next) = line_end(body, start)
+        let line = body[start..end]
+        let from = start
+        start = next
+        if !line.trim_start().starts_with("[") || code.any({ s => from >= s.start && from < s.end }) { continue }
+        let parts = line.split_once("]:") ?? continue
+        let rest = parts.after.trim_start().clone()
+        let at = end - rest.len
+        if rest.starts_with("<") { rest = rest[1..rest.len].clone(); at += 1 }
+        let b: [u8] = rest
+        let n = 0u64
+        while n < b.len && !is_space(b[n]) && b[n] != '>' { n += 1 }
+        let dest = rest[0..n].clone()
+        if target(dest, "") is .Some(_) { out.push(PageLink { dest, offset: at, exact: true }) }
+    }
+    out
 }
 
 priv fn Checker.inline(mut c: Checker, ev: md.Inline, body: str, at: md.Span, mut from: u64) {
@@ -79,7 +107,12 @@ priv fn Checker.inline(mut c: Checker, ev: md.Inline, body: str, at: md.Span, mu
             c.bracket = s.ends_with("[")
         }
         // Step over these, so the next "[^" in the text is matched to its own place.
-        .Code { text } => for _ in 0..count(std.text.from_utf8_slice(text) ?? "", "[^") { let _ = find_in(body, "[^", at, mut from) }
+        .Code { text } => {
+            let s = std.text.from_utf8_slice(text) ?? ""
+            c.link_from = std.num.max(c.link_from, at.start)
+            if s.contains("](") { let _ = find_in(body, s, at, mut c.link_from) }
+            for _ in 0..count(s, "[^") { let _ = find_in(body, "[^", at, mut from) }
+        }
         _ => {}
     }
 }
@@ -94,9 +127,19 @@ priv fn Checker.target(mut c: Checker, dest: [u8], safe: bool, body: str, at: md
     let url = std.text.from_utf8_slice(dest) ?? ""
     if target(url, "") is .Some(_) {
         c.link_from = std.num.max(c.link_from, at.start)
+        for opening in ["](", "](<"] {
+            if find_in(body, "$opening$url", at, mut c.link_from) is .Some(i) {
+                c.links.push(PageLink { dest: url.clone(), offset: i + opening.len, exact: true })
+                return c.refuse(url, safe, body, at, mut from)
+            }
+        }
         let offset = find_in(body, url, at, mut c.link_from) ?? at.start
-        c.links.push(PageLink { dest: url.clone(), offset })
+        c.links.push(PageLink { dest: url.clone(), offset, exact: false })
     }
+    c.refuse(url, safe, body, at, mut from)
+}
+
+priv fn Checker.refuse(mut c: Checker, url: str, safe: bool, body: str, at: md.Span, mut from: u64) {
     if safe || c.unsafe_html { return }
     c.report(
         "link-refused", body, find_in(body, url, at, mut from) ?? at.start, "`$url` would lose its link",

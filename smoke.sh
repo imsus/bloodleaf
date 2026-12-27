@@ -162,6 +162,10 @@ expect 0 build "$dir/example"
 grep -q '"headline":"Winter birds"' "$dir/example/public/blog/winter-birds/index.html"
 [ ! -e "$dir/example/public/blog/spring-plans" ] || { echo "a draft was published"; exit 1; }
 
+# A new site also has its pages as Markdown.
+grep -q '^# ' "$dir/fresh/public/about/index.md"
+[ ! -e "$dir/fresh/public/index.md" ] || { echo "a page without text must have no copy"; exit 1; }
+
 # In a folder of its host, links lead there, and preview serves it there.
 sed 's|https://example.com|https://example.com/notes|' "$dir/example/site.toml" >"$dir/t"; cp "$dir/t" "$dir/example/site.toml"
 expect 0 build "$dir/example"

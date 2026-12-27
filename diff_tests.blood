@@ -193,3 +193,10 @@ test "a new page isn't reported again through the sitemap" {
         assert std.text.join(c.added, " ") == "/new/" && c.changed == 0
     }
 }
+
+test "an edit isn't reported again through the Markdown copy" {
+    provide { std.sys.MemFs } {
+        let c = after([("site.toml", "title = \"Shop\"\nmarkdown.copies = true\n"), ("content/docs/setup.md", "+++\ntitle = \"Setup\"\n+++\nHello\n")])?
+        assert c.changed == 1 && c.added.is_empty() && c.edits.len() == 1
+    }
+}

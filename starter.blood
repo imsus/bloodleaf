@@ -26,6 +26,10 @@ language = "en"
 # Where the site will be, once you know it. For GitHub Pages it can end in a folder.
 # address = "https://example.com"
 
+[markdown]
+# Each page can also be read as Markdown, at its address with index.md after it. AI agents like that.
+copies = true
+
 # Anything under [extra] is yours. Templates read it as site.extra.
 [extra]
 description = "A site made with Bloodleaf."
@@ -100,6 +104,7 @@ priv const STARTER_LAYOUT: str = """
   <title>{{ page.url == '/' ? site.title : page.title + ' - ' + site.title }}</title>
   <meta name="description" content="{{ page.extra.description ?? site.extra.description }}">
   @isset(page.address)<link rel="canonical" href="{{ page.address }}">@endisset
+  @isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>

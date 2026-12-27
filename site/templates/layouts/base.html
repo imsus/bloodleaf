@@ -6,6 +6,7 @@
   <title>{{ page.url == '/' ? 'Bloodleaf: see what a change does to your site' : page.title + ' - ' + site.title }}</title>
   <meta name="description" content="{{ page.extra.description ?? site.extra.description }}">
   <link rel="canonical" href="{{ page.address }}">
+  @isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
   <link rel="icon" href="/leaf.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>

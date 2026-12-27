@@ -1,0 +1,43 @@
+/// A copy of each page as Markdown, for AI agents and other programs.
+namespace bloodleaf
+
+/// Where the copy of a page is, such as `/blog/a/index.md`. A page without text of its own has none, and
+/// neither has the one for addresses that lead nowhere.
+priv fn copy_url(p: Page, config: Config) -> Option<str> {
+    if !config.copies || !p.url.ends_with("/") || p.body.trim().is_empty() { return .None }
+    .Some("${p.url}index.md")
+}
+
+/// The page's own Markdown, without what its template adds. Links to other pages are full addresses, because
+/// an agent may read this apart from the site. Links in HTML tags stay as they are.
+priv fn markdown_copy(p: Page, config: Config, urls: Map<str, str>) -> str {
+    let address = config.address ?? ""
+    let out = "---\ntitle: ${std.json.encode(p.title)}\n"
+    if p.date is .Some(d) { out.push("date: $d\n") }
+    if !address.is_empty() { out.push("canonical: ${std.json.encode("$address${p.url}")}\n") }
+    out.push("---\n\n")
+    if !p.body.trim_start().starts_with("# ") { out.push("# ${p.title}\n\n") }
+    let places: Vec<PageLink> = []
+    for l in p.links { if l.exact { places.push(l.clone()) } }
+    for l in p.definitions { places.push(l.clone()) }
+    places.sort_by({ (a: PageLink, b: PageLink) -> Ordering => a.offset.cmp(b.offset) })
+    // Empty lines between the settings and the text.
+    let bytes: [u8] = p.body
+    let done = 0u64
+    while done < bytes.len && bytes[done] == '\n' { done += 1 }
+    for l in places {
+        if l.offset < done { continue }
+        out.push(p.body[done..l.offset])
+        out.push(full_address(l.dest, p.path, address, urls))
+        done = l.offset + l.dest.len
+    }
+    out.push(p.body[done..p.body.len])
+    out
+}
+
+priv fn full_address(dest: str, path: str, address: str, urls: Map<str, str>) -> str {
+    if linked_source(dest, path) is .Some(source) {
+        if urls.get_view(source) is .Some(url) { return "$address$url${after_path(dest)}" }
+    }
+    if dest.starts_with("/") { "$address$dest" } else { dest.clone() }
+}

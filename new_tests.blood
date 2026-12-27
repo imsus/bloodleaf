@@ -14,9 +14,10 @@ test "a new site builds, and its links lead somewhere" {
         assert std.text.join(problems, "\n") == ""
         let paths: Vec<str> = []
         for o in outputs { paths.push(o.path.clone()) }
-        assert std.text.join(paths, " ") == "about/index.html blog/hello/index.html blog/index.html index.html style.css"
+        assert std.text.join(paths, " ") == "about/index.html about/index.md blog/hello/index.html blog/hello/index.md blog/index.html index.html index.md style.css"
         for o in outputs {
             let .Text { text } = o.content else { continue }
+            if !o.is_page() { continue }
             let parts = text.split("href=\"/")
             assert parts.len() > 4
             for i in 1..parts.len() {

@@ -54,6 +54,7 @@ address = "https://me.github.io/blog"
 author = "Me"
 
 [markdown]
+copies = true
 unsafe_html = true
 ```
 
@@ -63,6 +64,7 @@ unsafe_html = true
 | `language` | `en`, unless you set it |
 | `address` | Where the site will be |
 | `[extra]` | Anything you like. Templates read it as `site.extra` |
+| `markdown.copies` | *From 0.2:* `true` also publishes [each page as Markdown](#markdown-copies) |
 | `markdown.unsafe_html` | `true` lets HTML and every kind of link in Markdown through. Without it, readers see HTML as text |
 
 ## The address
@@ -80,3 +82,22 @@ you put your own in `static/`, that one is used. To tell search engines about it
 ```text
 Sitemap: https://example.com/sitemap.xml
 ```
+
+## Markdown copies
+
+*From 0.2.* AI agents read Markdown more easily than HTML. With `copies = true` under `[markdown]`, each page is
+also published as Markdown, at its address with `index.md` after it: `/blog/hello/index.md`. New sites start
+with this on.
+
+A copy starts with the title and the full address, then has the Markdown you wrote. It doesn't have what a
+template adds, such as a list of posts, and a page without text of its own has no copy. Links to other pages
+become full addresses when the site has an `address`. Links in HTML tags stay as you wrote them.
+
+So that agents can find the copy, put this in the `<head>` of your layout:
+
+```html
+@isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
+```
+
+Some agents ask for Markdown at the page's own address, with `Accept: text/markdown`. Only your host can answer
+that. GitHub Pages can't.

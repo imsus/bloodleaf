@@ -37,6 +37,7 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 | --- | --- |
 | `page.title`, `page.url`, `page.path`, `page.draft` | From the page and its file |
 | `page.address` | The full address, such as `https://example.com/blog/`, when `site.toml` has an `address` |
+| `page.markdown` | *From 0.2:* the address of the [Markdown copy](pages.md#markdown-copies), when there is one |
 | `page.date` | Text such as `2027-01-31`, or nothing |
 | `page.content` | The page's Markdown as HTML |
 | `page.extra` | What is under `[extra]` in the page |
