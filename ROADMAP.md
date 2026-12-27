@@ -173,7 +173,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | --- | --- |
 | 0.2 | Checked links and links to `.md` files, a base address, a sitemap, a homepage and docs site, Markdown copies, line-level `trace`, hidden-text checks. Released |
 | 0.3 | Tags, pagination, RSS, promises. Released |
-| 0.4 | YAML frontmatter (built), evidence (built), syntax highlighting (built) |
+| 0.4 | YAML frontmatter, evidence, syntax highlighting. Released |
 | Later | Fingerprinted assets, collection schemas, MCP server |
 | Only if needed | Incremental builds, extensions |
 
