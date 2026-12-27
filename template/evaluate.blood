@@ -1,0 +1,268 @@
+/// Works out expressions. Values are never turned into another kind silently.
+namespace template
+
+/// Everything that changes while a page is rendered.
+priv struct State {
+    page: Store,
+    /// Names in reach, innermost last. A component sees only those from `base` on.
+    names: Vec<str>,
+    values: Vec<Ref>,
+    base: u64,
+    out: str,
+    sections: Vec<Filled>,
+    /// Where `@parent` stands in the section being rendered, as offsets in `out`.
+    parents: Vec<u64>,
+    depth: u64,
+    flow: Flow,
+}
+
+@derive(Copy, std.Eq)
+priv enum Flow { Next, Break, Continue }
+
+/// A section that a child template filled.
+priv struct Filled { name: str, content: FilledContent }
+
+priv enum FilledContent {
+    Value { value: Ref }
+    /// `parents` are the offsets where the layout's own content goes.
+    Html { text: str, parents: Vec<u64> }
+}
+
+priv fn bind(mut s: State, name: str, value: Ref) { s.names.push(name.clone()); s.values.push(value) }
+
+priv fn unbind(mut s: State, count: u64) { s.names.truncate(count); s.values.truncate(count) }
+
+priv fn find_name(g: Globals, s: State, name: str) -> Option<Ref> {
+    let i = s.names.len()
+    while i > s.base {
+        i -= 1
+        if s.names[i] == name { return .Some(s.values[i]) }
+    }
+    if find_key(g.names, name) is .Some(at) { .Some(g.values[at]) } else { .None }
+}
+
+/// The value, or nothing when a name, member or entry in it doesn't exist.
+priv fn find(g: Globals, mut s: State, t: Term) -> Option<Ref> fails { Fault } {
+    match t.kind {
+        .Name { name } => find_name(g, s, name)
+        .Member { base, name } => {
+            let .Some(b) = find(g, mut s, base.view())? else { return .None }
+            if look(g.store, s.page, b) is .Null { return .None }
+            member(g, mut s, b, name, t.at)?
+        }
+        .Index { base, key } => {
+            let .Some(b) = find(g, mut s, base.view())? else { return .None }
+            if look(g.store, s.page, b) is .Null { return .None }
+            let k = evaluate(g, mut s, key.view())?
+            entry(g, s, b, k, t.at)?
+        }
+        _ => .Some(evaluate(g, mut s, t)?)
+    }
+}
+
+/// `.None` when a dict lacks `name`. Fails when the value can't have members at all.
+priv fn member(g: Globals, mut s: State, base: Ref, name: str, at: u64) -> Option<Ref> fails { Fault } {
+    match look(g.store, s.page, base) {
+        .Dict { keys, values } | .Attributes { keys, values } => {
+            if find_key(keys, name) is .Some(i) { .Some(values[i]) } else { .None }
+        }
+        other => fail bad_value(at, "`$name` can't be read from ${kind_of(other)}", if method_exists(name) { "write `.$name()`" } else { "" })
+    }
+}
+
+priv fn entry(g: Globals, s: State, base: Ref, key: Ref, at: u64) -> Option<Ref> fails { Fault } {
+    match (look(g.store, s.page, base), look(g.store, s.page, key)) {
+        (.List { items }, .Int { value }) => if value >= 0 && value.to_u64() < items.len() { .Some(items[value.to_u64()]) } else { .None }
+        (.Dict { keys, values }, .Str { text }) => if find_key(keys, text) is .Some(i) { .Some(values[i]) } else { .None }
+        (b, k) => fail bad_value(at, "${kind_of(b)} has no entry for ${kind_of(k)}", "a list takes a number, a dict takes text")
+    }
+}
+
+priv fn evaluate(g: Globals, mut s: State, t: Term) -> Ref fails { Fault } {
+    match t.kind {
+        .Null => s.page.null()
+        .Bool { value } => s.page.bool(value)
+        .Int { value } => s.page.int(value)
+        .Str { text } => s.page.text(text.clone())
+        .Array { keys, values } => {
+            let names: Vec<str> = []
+            let items: Vec<Ref> = []
+            for key in keys {
+                let k = evaluate(g, mut s, key)?
+                let name = match look(g.store, s.page, k) {
+                    .Str { text } => text.clone()
+                    other => fail bad_value(key.at, "a key has to be text, not ${kind_of(other)}")
+                }
+                if names.contains(name) { fail bad_value(key.at, "the key `$name` is given twice") }
+                names.push(name)
+            }
+            for value in values { items.push(evaluate(g, mut s, value)?) }
+            if keys.is_empty() { s.page.list(items) } else { s.page.dict(names, items) }
+        }
+        .Name { name } => {
+            if find_name(g, s, name) is .Some(r) { return r }
+            let known: Vec<str> = []
+            for i in s.base..s.names.len() { known.push(s.names[i].clone()) }
+            for n in g.names { known.push(n.clone()) }
+            let hidden = false
+            for i in 0..s.base { if s.names[i] == name { hidden = true } }
+            let otherwise = if hidden { "a component sees only what it's given: add `:$name=\"$name\"` where it's used, and `$name` to its `@props`" }
+                else { "there are: ${std.text.join(known, ", ")}" }
+            fail bad_name(t.at, "there is no `$name` here", if hidden { otherwise } else { did_you_mean(name, known, otherwise) })
+        }
+        .Member { base, name } => {
+            let b = evaluate(g, mut s, base.view())?
+            if member(g, mut s, b, name, t.at)? is .Some(r) { return r }
+            let keys: Vec<str> = match look(g.store, s.page, b) { .Dict { keys, .. } | .Attributes { keys, .. } => keys.clone(), _ => [] }
+            let otherwise = if keys.is_empty() { "it is empty" } else { "it has: ${std.text.join(keys, ", ")}" }
+            fail bad_name(t.at, "there is no `$name` in this", did_you_mean(name, keys, otherwise))
+        }
+        .Index { base, key } => {
+            let b = evaluate(g, mut s, base.view())?
+            let k = evaluate(g, mut s, key.view())?
+            entry(g, s, b, k, t.at)? ?? fail bad_name(t.at, "there is no such entry", "give a default with `??`")
+        }
+        .Call { base, name, args } => call(g, mut s, base.view(), name, args, t.at)?
+        .Not { value } => { let v = truth(g, mut s, value.view())?; s.page.bool(!v) }
+        .Negative { value } => {
+            let v = evaluate(g, mut s, value.view())?
+            match look(g.store, s.page, v) {
+                .Int { value: n } if n > I64_MIN => { let m = 0 - n; s.page.int(m) }
+                .Float { value: n } => { let m = 0.0 - n; s.page.float(m) }
+                other => fail bad_value(t.at, "`-` needs a number, not ${kind_of(other)}")
+            }
+        }
+        .Fallback { left, right } => {
+            if find(g, mut s, left.view())? is .Some(r) && !(look(g.store, s.page, r) is .Null) { return r }
+            evaluate(g, mut s, right.view())?
+        }
+        .Choose { when, yes, no } => if truth(g, mut s, when.view())? { evaluate(g, mut s, yes.view())? } else { evaluate(g, mut s, no.view())? }
+        .Join { parts } => {
+            let out = ""
+            for part in parts {
+                let r = evaluate(g, mut s, part)?
+                out.push(printable(look(g.store, s.page, r), part.at)?)
+            }
+            s.page.text(out)
+        }
+        .Pair { op, left, right } => pair(g, mut s, op, left.view(), right.view(), t.at)?
+    }
+}
+
+priv fn truth(g: Globals, mut s: State, t: Term) -> bool fails { Fault } {
+    let r = evaluate(g, mut s, t)?
+    is_true(look(g.store, s.page, r))
+}
+
+/// The text of a value that can be printed.
+priv fn printable(d: Data, at: u64) -> str fails { Fault } {
+    match d {
+        .Str { text } => text.clone()
+        .Int { value } => "$value"
+        .Float { value } => "$value"
+        .Null => fail bad_value(at, "this has no value", "give a default with `??`")
+        .Bool { .. } => fail bad_value(at, "true or false can't be printed", "write `x ? 'yes' : 'no'`")
+        .Html { .. } => fail bad_value(at, "HTML can't go here", "use text without tags")
+        .List { .. } => fail bad_value(at, "a list can't be printed", "use `@foreach`, or `.join(', ')`")
+        .Dict { .. } => fail bad_value(at, "a dict can't be printed", "print one of its members")
+        .Attributes { .. } => fail bad_value(at, "`attributes` goes in a tag, after its name")
+    }
+}
+
+priv fn pair(g: Globals, mut s: State, op: Op, left: Term, right: Term, at: u64) -> Ref fails { Fault } {
+    if op == .Or || op == .And {
+        let l = truth(g, mut s, left)?
+        let v = if l == (op == .Or) { l } else { truth(g, mut s, right)? }
+        return s.page.bool(v)
+    }
+    let l = evaluate(g, mut s, left)?
+    let r = evaluate(g, mut s, right)?
+    let a = look(g.store, s.page, l)
+    let b = look(g.store, s.page, r)
+    if op == .Equal || op == .NotEqual {
+        let v = is_equal(a, b, at)? == (op == .Equal)
+        return s.page.bool(v)
+    }
+    if op is .Less | .LessOrEqual | .Greater | .GreaterOrEqual {
+        let v = holds(op, compare(a, b, at)?)
+        return s.page.bool(v)
+    }
+    if op == .Add && (a is .Str { .. } || b is .Str { .. }) {
+        let text = "${printable(a, left.at)?}${printable(b, right.at)?}"
+        return s.page.text(text)
+    }
+    match (a, b) {
+        (.Int { value: x }, .Int { value: y }) => { let v = whole(op, x, y, at)?; s.page.int(v) }
+        (.Int { .. } | .Float { .. }, .Int { .. } | .Float { .. }) => { let v = fraction(op, number(a), number(b), at)?; s.page.float(v) }
+        _ => fail bad_value(at, "this needs numbers, not ${kind_of(a)} and ${kind_of(b)}")
+    }
+}
+
+priv fn number(d: Data) -> f64 { match d { .Int { value } => value.to_f64(), .Float { value } => value, _ => 0.0 } }
+
+priv fn is_equal(a: Data, b: Data, at: u64) -> bool fails { Fault } {
+    match (a, b) {
+        (.Null, .Null) => true
+        (.Null, _) | (_, .Null) => false
+        (.Bool { value: x }, .Bool { value: y }) => x == y
+        (.Str { text: x }, .Str { text: y }) => x == y
+        (.Int { value: x }, .Int { value: y }) => x == y
+        (.Int { .. } | .Float { .. }, .Int { .. } | .Float { .. }) => number(a) == number(b)
+        _ => fail bad_value(at, "${kind_of(a)} and ${kind_of(b)} can't be compared")
+    }
+}
+
+priv fn compare(a: Data, b: Data, at: u64) -> Ordering fails { Fault } {
+    match (a, b) {
+        (.Str { text: x }, .Str { text: y }) => x.cmp(y)
+        (.Int { value: x }, .Int { value: y }) => x.cmp(y)
+        (.Int { .. } | .Float { .. }, .Int { .. } | .Float { .. }) => {
+            let x = number(a)
+            let y = number(b)
+            if x < y { .Less } else if x > y { .Greater } else { .Equal }
+        }
+        _ => fail bad_value(at, "${kind_of(a)} and ${kind_of(b)} can't be put in order")
+    }
+}
+
+priv fn holds(op: Op, o: Ordering) -> bool {
+    match op {
+        .Less => o is .Less
+        .LessOrEqual => !(o is .Greater)
+        .Greater => o is .Greater
+        _ => !(o is .Less)
+    }
+}
+
+priv fn whole(op: Op, x: i64, y: i64, at: u64) -> i64 fails { Fault } {
+    let max = I64_MAX
+    let min = I64_MIN
+    if op == .Divide || op == .Remainder {
+        if y == 0 { fail bad_value(at, "this divides by zero") }
+        if x == min && y == -1 { fail bad_value(at, "this number is too large") }
+        return if op == .Divide { x / y } else { x % y }
+    }
+    let fits = match op {
+        .Add => if y >= 0 { x <= max - y } else { x >= min - y }
+        .Subtract => if y >= 0 { x >= min + y } else { x <= max + y }
+        _ => if x == 0 || y == 0 { true } else if x == min || y == min { x == 1 || y == 1 } else {
+            (if x < 0 { 0 - x } else { x }) <= max / (if y < 0 { 0 - y } else { y })
+        }
+    }
+    if !fits { fail bad_value(at, "this number is too large") }
+    match op { .Add => x + y, .Subtract => x - y, _ => x * y }
+}
+
+priv fn fraction(op: Op, x: f64, y: f64, at: u64) -> f64 fails { Fault } {
+    if y == 0.0 && (op == .Divide || op == .Remainder) { fail bad_value(at, "this divides by zero") }
+    match op {
+        .Add => x + y
+        .Subtract => x - y
+        .Multiply => x * y
+        .Divide => x / y
+        _ => fail bad_value(at, "`%` needs whole numbers")
+    }
+}
+
+priv const I64_MAX: i64 = 9223372036854775807
+priv const I64_MIN: i64 = -9223372036854775807 - 1

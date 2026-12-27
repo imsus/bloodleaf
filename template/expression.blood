@@ -1,0 +1,269 @@
+/// What goes between `{{ }}` and in the brackets of a directive.
+namespace template
+
+@derive(Copy, std.Eq)
+priv enum Op { Or, And, Equal, NotEqual, Less, LessOrEqual, Greater, GreaterOrEqual, Add, Subtract, Multiply, Divide, Remainder }
+
+priv struct Term { at: u64, kind: TermKind }
+
+priv enum TermKind {
+    Null
+    Bool { value: bool }
+    Int { value: i64 }
+    Str { text: str }
+    /// `[a, b]` when no entry has a key, else `['x' => a]`.
+    Array { keys: Vec<Term>, values: Vec<Term> }
+    Name { name: str }
+    Member { base: Box<Term>, name: str }
+    Index { base: Box<Term>, key: Box<Term> }
+    Call { base: Box<Term>, name: str, args: Vec<Term> }
+    Not { value: Box<Term> }
+    Negative { value: Box<Term> }
+    Pair { op: Op, left: Box<Term>, right: Box<Term> }
+    Fallback { left: Box<Term>, right: Box<Term> }
+    /// Text with values in it, from `title="Hi {{ name }}"` on a component.
+    Join { parts: Vec<Term> }
+    Choose { when: Box<Term>, yes: Box<Term>, no: Box<Term> }
+}
+
+/// A place in the source. Shared by the expression and template parsers.
+priv struct Cursor {
+    src: str,
+    at: u64,
+    /// The quote around the expression, in `:post="post"`. It ends the expression.
+    quote: u8,
+    depth: u64,
+}
+
+priv const MAX_NESTING: u64 = 100
+
+priv fn byte_at(src: str, at: u64) -> u8 {
+    let bytes: [u8] = src
+    if at < bytes.len { bytes[at] } else { 0 }
+}
+
+priv fn starts_at(src: str, at: u64, what: str) -> bool {
+    let bytes: [u8] = src
+    let want: [u8] = what
+    if at > bytes.len || bytes.len - at < want.len { return false }
+    for i in 0..want.len { if bytes[at + i] != want[i] { return false } }
+    true
+}
+
+priv fn is_letter(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' }
+priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+priv fn is_blank(b: u8) -> bool { b == ' ' || b == '\t' || b == '\n' || b == '\r' }
+
+priv fn skip_blank(mut c: Cursor) { while is_blank(byte_at(c.src, c.at)) { c.at += 1 } }
+
+/// Takes `what` after any blanks.
+priv fn take(mut c: Cursor, what: str) -> bool {
+    skip_blank(mut c)
+    if !starts_at(c.src, c.at, what) { return false }
+    c.at += what.len
+    true
+}
+
+priv fn expect(mut c: Cursor, what: str) fails { Fault } {
+    if !take(mut c, what) { fail syntax(c.at, "expected `$what`", hint_here(c)) }
+}
+
+/// Help for habits from PHP.
+priv fn hint_here(c: Cursor) -> str {
+    if starts_at(c.src, c.at, "->") { "write `.` instead of `->`" }
+    else if starts_at(c.src, c.at, "=") { "compare with `==`" }
+    else { "" }
+}
+
+priv fn word(mut c: Cursor) -> str {
+    let from = c.at
+    if is_letter(byte_at(c.src, c.at)) {
+        while is_letter(byte_at(c.src, c.at)) || is_digit(byte_at(c.src, c.at)) { c.at += 1 }
+    }
+    c.src[from..c.at].clone()
+}
+
+priv fn expression(mut c: Cursor) -> Term fails { Fault } {
+    c.depth += 1
+    if c.depth > MAX_NESTING { fail syntax(c.at, "this is nested too deeply") }
+    let when = fallback(mut c)?
+    let out = if !starts_at(c.src, blank_end(c), "??") && take(mut c, "?") {
+        let at = when.at
+        let yes = expression(mut c)?
+        expect(mut c, ":")?
+        let no = expression(mut c)?
+        Term { at, kind: .Choose { when: Box.new(when), yes: Box.new(yes), no: Box.new(no) } }
+    } else { when }
+    c.depth -= 1
+    out
+}
+
+priv fn blank_end(c: Cursor) -> u64 {
+    let at = c.at
+    while is_blank(byte_at(c.src, at)) { at += 1 }
+    at
+}
+
+priv fn fallback(mut c: Cursor) -> Term fails { Fault } {
+    let left = binary(mut c, 0)?
+    if !take(mut c, "??") { return left }
+    c.depth += 1
+    if c.depth > MAX_NESTING { fail syntax(c.at, "this is nested too deeply") }
+    let at = left.at
+    let right = fallback(mut c)?
+    c.depth -= 1
+    Term { at, kind: .Fallback { left: Box.new(left), right: Box.new(right) } }
+}
+
+/// The operator at the cursor, when it is of this level. Longer spellings come first.
+priv fn operator(mut c: Cursor, level: u64) -> Option<Op> fails { Fault } {
+    skip_blank(mut c)
+    if starts_at(c.src, c.at, "===") || starts_at(c.src, c.at, "!==") {
+        fail syntax(c.at, "`===` and `!==` don't exist here", "write `==` or `!=`")
+    }
+    let (spellings, ops): (Vec<str>, Vec<Op>) = match level {
+        0 => (["||"], [.Or])
+        1 => (["&&"], [.And])
+        2 => (["==", "!="], [.Equal, .NotEqual])
+        3 => (["<=", ">=", "<", ">"], [.LessOrEqual, .GreaterOrEqual, .Less, .Greater])
+        4 => (["+", "-"], [.Add, .Subtract])
+        _ => (["*", "/", "%"], [.Multiply, .Divide, .Remainder])
+    }
+    if starts_at(c.src, c.at, "->") { return .None }
+    for i in 0..spellings.len() { if take(mut c, spellings[i]) { return .Some(ops[i]) } }
+    .None
+}
+
+priv fn binary(mut c: Cursor, level: u64) -> Term fails { Fault } {
+    if level > 5 { return unary(mut c)? }
+    let left = binary(mut c, level + 1)?
+    while operator(mut c, level)? is .Some(op) {
+        let right = binary(mut c, level + 1)?
+        let at = left.at
+        left = Term { at, kind: .Pair { op, left: Box.new(left), right: Box.new(right) } }
+    }
+    left
+}
+
+priv fn unary(mut c: Cursor) -> Term fails { Fault } {
+    skip_blank(mut c)
+    let at = c.at
+    let not = !starts_at(c.src, at, "!!}") && !starts_at(c.src, at, "!=") && take(mut c, "!")
+    if not || take(mut c, "-") {
+        c.depth += 1
+        if c.depth > MAX_NESTING { fail syntax(at, "this is nested too deeply") }
+        let value = Box.new(unary(mut c)?)
+        c.depth -= 1
+        return Term { at, kind: if not { .Not { value } } else { .Negative { value } } }
+    }
+    let base = primary(mut c)?
+    while true {
+        // No blanks before these, so `a . b` stays an error.
+        if byte_at(c.src, c.at) == '.' {
+            c.at += 1
+            let name_at = c.at
+            let name = word(mut c)
+            if name.is_empty() { fail syntax(name_at, "expected a name after `.`") }
+            if byte_at(c.src, c.at) == '(' {
+                c.at += 1
+                let args = list(mut c, ")")?
+                base = Term { at: name_at, kind: .Call { base: Box.new(base), name, args } }
+            } else { base = Term { at: name_at, kind: .Member { base: Box.new(base), name } } }
+        } else if byte_at(c.src, c.at) == '[' {
+            c.at += 1
+            let key = expression(mut c)?
+            expect(mut c, "]")?
+            base = Term { at: key.at, kind: .Index { base: Box.new(base), key: Box.new(key) } }
+        } else { break }
+    }
+    base
+}
+
+priv fn list(mut c: Cursor, end: str) -> Vec<Term> fails { Fault } {
+    let out: Vec<Term> = []
+    while !take(mut c, end) {
+        out.push(expression(mut c)?)
+        if !take(mut c, ",") { expect(mut c, end)?; break }
+    }
+    out
+}
+
+priv fn primary(mut c: Cursor) -> Term fails { Fault } {
+    skip_blank(mut c)
+    let at = c.at
+    let b = byte_at(c.src, at)
+    if (b == '\'' || b == '"') && b != c.quote { return Term { at, kind: .Str { text: quoted(mut c)? } } }
+    if is_digit(b) {
+        while is_digit(byte_at(c.src, c.at)) { c.at += 1 }
+        let value = std.num.parse_i64(c.src[at..c.at]) ?? fail syntax(at, "this number is too large")
+        return Term { at, kind: .Int { value } }
+    }
+    if b == '(' {
+        c.at += 1
+        let inner = expression(mut c)?
+        expect(mut c, ")")?
+        return inner
+    }
+    if b == '[' { return array(mut c)? }
+    if b == 0x24 { fail syntax(at, "names don't start with `$$`", "write `page.title`, not `$$page->title`") }
+    let name = word(mut c)
+    if name.is_empty() { fail syntax(at, "expected a value") }
+    if name == "true" || name == "false" { return Term { at, kind: .Bool { value: name == "true" } } }
+    if name == "null" { return Term { at, kind: .Null } }
+    if byte_at(c.src, c.at) == '(' { fail syntax(at, "there are no functions here", "write it after the value: `page.title.upper()`") }
+    Term { at, kind: .Name { name } }
+}
+
+priv fn array(mut c: Cursor) -> Term fails { Fault } {
+    let at = c.at
+    expect(mut c, "[")?
+    let keys: Vec<Term> = []
+    let values: Vec<Term> = []
+    while !take(mut c, "]") {
+        let first = expression(mut c)?
+        if take(mut c, "=>") {
+            if keys.len() != values.len() { fail syntax(first.at, "give every entry a key, or none") }
+            keys.push(first)
+            values.push(expression(mut c)?)
+        } else {
+            if !keys.is_empty() { fail syntax(first.at, "give every entry a key, or none") }
+            values.push(first)
+        }
+        if !take(mut c, ",") { expect(mut c, "]")?; break }
+    }
+    Term { at, kind: .Array { keys, values } }
+}
+
+/// Text in single or double quotes. `\'`, `\"` and `\\` give the character itself, `\n` a new line, and
+/// other backslashes stay.
+priv fn quoted(mut c: Cursor) -> str fails { Fault } {
+    let at = c.at
+    let quote = byte_at(c.src, at)
+    c.at += 1
+    let out = ""
+    let from = c.at
+    while true {
+        let b = byte_at(c.src, c.at)
+        if c.at >= c.src.len || (b == c.quote && b != quote) { fail syntax(at, "this text never ends", "add the closing quote") }
+        if b == quote { break }
+        if b == '\\' {
+            out.push(c.src[from..c.at])
+            c.at += 1
+            let next = byte_at(c.src, c.at)
+            if next == 'n' { out.push("\n"); c.at += 1; from = c.at }
+            else if next == '\\' || next == '\'' || next == '"' { from = c.at; c.at += 1 }
+            else { from = c.at - 1 }
+        } else { c.at += 1 }
+    }
+    out.push(c.src[from..c.at])
+    c.at += 1
+    out
+}
+
+/// Text in quotes that has to be written out, such as the name in `@include('nav')`.
+priv fn literal(mut c: Cursor, what: str) -> str fails { Fault } {
+    skip_blank(mut c)
+    let b = byte_at(c.src, c.at)
+    if b != '\'' && b != '"' { fail syntax(c.at, "$what has to be text in quotes") }
+    quoted(mut c)?
+}

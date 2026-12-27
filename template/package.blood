@@ -1,0 +1,7 @@
+/// `template`: Bloodleaf's own Blade-like template language. Text in, HTML out: no files, no network.
+Package {
+    name: "template"
+    version: "0.1.0"
+    caps: []
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

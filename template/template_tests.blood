@@ -1,0 +1,276 @@
+namespace template
+
+/// Renders the first template with a small site, or gives the first error as `file:line:column: message | fix`.
+priv fn show(files: Vec<(str, str)>) -> str { show_with(files, "Ann <b>") }
+
+priv fn show_with(files: Vec<(str, str)>, author: str) -> str {
+    let set = Set.new()
+    try {
+        for f in files { set.add(f.0, f.0, f.1)? }
+        for e in set.check() { return described(e) }
+        let g = Globals.new()
+        let name = g.store.text("My site")
+        let site = g.store.dict(["title"], [name])
+        g.set("site", site)
+        let s = g.page_store()
+        let title = s.text("Tom & \"Jerry\"")
+        let content = s.html("<p>Hi</p>")
+        let date = s.text("2027-01-05")
+        let who = s.text(author.clone())
+        let tag_a = s.text("a")
+        let tag_b = s.text("b")
+        let tags = s.list([tag_a, tag_b])
+        let draft = s.bool(false)
+        let words = s.int(1200)
+        let none = s.null()
+        let empty = s.list([])
+        let page = s.dict(
+            ["title", "content", "date", "author", "tags", "draft", "words", "nothing", "empty"],
+            [title, content, date, who, tags, draft, words, none, empty],
+        )
+        set.render(files[0].0, g, s, ["page"], [page])?
+    } catch { e => described(e) }
+}
+
+priv fn described(e: Error) -> str { "${e.file}:${e.line}:${e.column}: ${e.message}${if e.fix.is_empty() { "" } else { " | ${e.fix}" }}" }
+
+priv fn one(source: str) -> str { show([("t", source.clone())]) }
+
+/// The cases that don't come out as expected, or nothing.
+priv fn wrong(cases: Vec<(str, str)>) -> str {
+    let out = ""
+    for c in cases {
+        let got = one(c.0)
+        if got != c.1 { out.push("\n${c.0}\n  expected ${c.1}\n  got      $got") }
+    }
+    out
+}
+
+test "values are printed and escaped" {
+    assert wrong([
+        ("{{ page.title }}", "Tom &amp; &quot;Jerry&quot;"),
+        ("{{ page.content }}", "<p>Hi</p>"),
+        ("{!! page.author !!}", "Ann <b>"),
+        ("<a title=\"{{ page.title }}\">", "<a title=\"Tom &amp; &quot;Jerry&quot;\">"),
+        ("<title>{{ page.author }}</title>", "<title>Ann &lt;b&gt;</title>"),
+        ("{{ site.title }}", "My site"),
+        ("a{{-- {{ nope }} --}}b", "ab"),
+        ("@{{ page.title }}", "{{ page.title }}"),
+        ("@@if me@example.com @me", "@if me@example.com @me"),
+        ("me@section.com @twitter", "me@section.com @twitter"),
+        ("@verbatim{{ x }} @if@endverbatim!", "{{ x }} @if!"),
+    ]) == ""
+}
+
+test "expressions" {
+    assert wrong([
+        ("{{ 1 + 2 * 3 }} {{ (1 + 2) * 3 }} {{ 7 % 4 }} {{ -2 - -3 }} {{ 7 / 2 }}", "7 9 3 1 3"),
+        ("{{ 'a' + 1 + \"b\" }}", "a1b"),
+        ("{{ page.nope ?? page.nothing ?? 'x' }}", "x"),
+        ("{{ nope.deeper.still ?? 'x' }}", "x"),
+        ("{{ page.draft ? 'd' : 'live' }}", "live"),
+        ("{{ !page.draft && page.words >= 1200 ? 'y' : 'n' }}", "y"),
+        ("{{ page.tags[1] }}{{ page['date'] }}", "b2027-01-05"),
+        ("{{ ['x' => 3].x }}", "3"),
+        ("{{ page.nothing == null ? 1 : 2 }}", "1"),
+        ("{{ 'a\\'b' }}", "a&#39;b"),
+    ]) == ""
+}
+
+test "methods" {
+    assert wrong([
+        ("{{ 'aé'.upper() }}{{ 'AB'.lower() }}", "AÉab"),
+        ("{{ page.date.date('j F Y, D d/m/y \\o\\f') }}", "5 January 2027, Tue 05/01/27 of"),
+        ("{{ page.tags.join(', ') }} {{ page.tags.reverse().first() }} {{ page.tags.take(1).count() }}", "a, b b 1"),
+        ("{{ 'éèà x'.limit(2) }} {{ 'ab'.limit(2) }}", "éè… ab"),
+        ("{{ page.tags.contains('b') ? 1 : 0 }}", "1"),
+    ]) == ""
+}
+
+test "conditions and loops" {
+    assert wrong([
+        ("@if(page.draft)a@elseif(page.words)b@else c@endif", "b"),
+        ("@if(page.draft)a@elseif(page.empty)b@else c@endif", " c"),
+        ("@unless(page.draft)a@endunless", "a"),
+        ("@isset(page.nope)a@else b@endisset", " b"),
+        ("@isset(page.nothing)a@endisset", ""),
+        ("@empty(page.empty)a@endempty@empty(page.nope)b@endempty", "ab"),
+        ("@foreach(page.tags as t){{ loop.iteration }}/{{ loop.count }}{{ t }}@if(!loop.last),@endif@endforeach", "1/2a,2/2b"),
+        ("@foreach(page.tags as i => t){{ i }}{{ t }}@endforeach", "0a1b"),
+        ("@foreach(['x' => 1, 'y' => 2] as k => v){{ k }}{{ v }}@endforeach", "x1y2"),
+        ("@forelse(page.empty as t)x@empty none@endforelse", " none"),
+        ("@foreach(page.tags as t)@continue(t == 'a'){{ t }}@endforeach", "b"),
+        ("@foreach(page.tags as t){{ t }}@if(true)@break@endif!@endforeach.", "a."),
+        ("<ul>\n  @foreach(page.tags as t)\n  <li>{{ t }}</li>\n  @endforeach\n</ul>\n", "<ul>\n  <li>a</li>\n  <li>b</li>\n</ul>\n"),
+        ("<a @class(['x', 'y'])>", "<a class=\"x y\">"),
+        ("<a @class(['x' => true, 'y' => page.draft])>", "<a class=\"x\">"),
+        ("<input\n  @if(page.words)\n  checked\n  @endif\n  name=\"a\">", "<input\n  checked\n  name=\"a\">"),
+    ]) == ""
+}
+
+test "sections and layouts" {
+    let layout = "<title>@yield('title', 'Untitled')</title><main>@yield('body')</main>@section('side')<i>base</i>@show"
+    assert show([
+        ("post", "@extends('layout')\n@section('title', page.title)\n@section('body')\n{{ page.content }}\n@endsection\n@section('side')\n@parent+\n@endsection\n"),
+        ("layout", layout.clone()),
+    ]) == "<title>Tom &amp; &quot;Jerry&quot;</title><main><p>Hi</p>\n</main><i>base</i>+\n"
+    assert show([("post", "@extends('layout')"), ("layout", layout.clone())]) == "<title>Untitled</title><main></main><i>base</i>"
+    // A layout that has a layout.
+    assert show([
+        ("post", "@extends('mid')@section('side')c@parent@endsection"),
+        ("mid", "@extends('layout')@section('side')m@parent@endsection@section('title', 'Mid')"),
+        ("layout", layout.clone()),
+    ]) == "<title>Mid</title><main></main>cm<i>base</i>"
+    assert show([("post", "@extends('l')@section('t')<b>x</b>@endsection"), ("l", "<title>@yield('t')</title>")])
+        == "l:1:8: the section `t` has HTML, which can't go here | fill it with `@section('t', 'text')`"
+}
+
+test "includes" {
+    assert show([("t", "@include('nav', ['here' => 'x']){{ here ?? 'gone' }}"), ("nav", "[{{ here }} {{ page.words }}]")]) == "[x 1200]gone"
+}
+
+test "components" {
+    let card = "@props(['title', 'kind' => 'info'])\n<div {{ attributes.merge(['class' => 'card']) }}>{{ kind }}:{{ title }}:{{ slot }}@isset(footer)<f>{{ footer }}</f>@endisset</div>"
+    assert show([("t", "<x-card :title=\"page.title\" class=\"wide\" id='a'><b>{{ page.words }}</b><x-slot:footer>bye</x-slot:footer></x-card>"), ("components.card", card.clone())])
+        == "<div class=\"card wide\" id=\"a\">info:Tom &amp; &quot;Jerry&quot;:<b>1200</b><f>bye</f></div>"
+    assert show([("t", "<x-card title=\"Hi {{ page.author }}\" kind=\"tip\" hidden/>"), ("components.card", card.clone())])
+        == "<div class=\"card\" hidden>tip:Hi Ann &lt;b&gt;:</div>"
+    // Components see the globals, and nothing else that they were not given.
+    assert show([("t", "<x-a/>"), ("components.a", "{{ site.title }}")]) == "My site"
+    assert show([("t", "<x-a/>"), ("components.a", "{{ page.title }}")])
+        == "components.a:1:4: there is no `page` here | a component sees only what it's given: add `:page=\"page\"` where it's used, and `page` to its `@props`"
+    // Both styles together.
+    assert show([("t", "@extends('l')@section('b')<x-box>{{ page.words }}</x-box>@endsection"), ("l", "<x-box>@yield('b')</x-box>"), ("components.box", "<p>{{ slot }}</p>")])
+        == "<p><p>1200</p></p>"
+}
+
+test "JSON is safe in scripts and attributes" {
+    assert wrong([
+        ("<script>let a = @json(page.author);</script>", "<script>let a = \"Ann \\u003cb\\u003e\";</script>"),
+        ("<a data-x=\"@json([1, 'a'])\">", "<a data-x=\"[1,&quot;a&quot;]\">"),
+        ("<script>x = @json(['k' => null, 'l' => [true]])</script>", "<script>x = {\"k\":null,\"l\":[true]}</script>"),
+        ("<script>x = '@json(1)'</script>", "t:1:14: `@json` can't go inside a string or comment in a script | leave out the quotes: `@json` writes its own"),
+    ]) == ""
+}
+
+test "values are refused where escaping can't help" {
+    assert wrong([
+        ("<script>{{ 1 }}</script>", "t:1:9: a value can't be printed in a script | write `@json(...)`, which is safe here"),
+        ("<style>{{ 1 }}</style>", "t:1:8: a value can't be printed in a style sheet | use a class, or a data- attribute"),
+        ("<!-- {{ 1 }} -->", "t:1:6: a value in an HTML comment is published but never seen | use a template comment: `{{-- --}}`"),
+        ("<a href={{ 1 }}>", "t:1:9: a value in an attribute needs quotes | write href=\"{{ ... }}\""),
+        ("<a onclick=\"{{ 1 }}\">", "t:1:13: a value can't go in `onclick`, because that attribute holds code | put it in a data- attribute and read it from there"),
+        ("<{{ 'a' }}>", "t:1:2: a value can't be part of a tag or attribute name"),
+        ("<a href=\"{{ 'java' }}{{ 'script:x' }}\">", "t:1:22: this value could change where the link leads | put the whole address in one `{{ }}`, or start it with `/` or `https://`"),
+        ("<a href=\"{{ ' JavaScript:x' }}\">", "t:1:13: ` JavaScript:x` is not a safe link | links start with http:, https:, mailto: or tel:, or have no scheme"),
+        ("<a href=\"{{ 'https://x.y/?a=1&b' }}\">", "<a href=\"https://x.y/?a=1&amp;b\">"),
+        ("<a href=\"/tags/{{ 'a:b' }}\">", "<a href=\"/tags/a:b\">"),
+        ("<a @if(true) on@endif click=\"{{ 1 }}\">", "<a  on click=\"1\">"),
+    ]) == ""
+    assert one("<a @if(true) on@endif@if(true)click=\"{{ 1 }}\"@endif>").contains("add a space here")
+    assert one("<a @foreach([1, 2] as x)click=\"{{ x }}\" on@endforeach>").contains("add a space before this")
+    assert one("@if(true)<a title=\"@endif{{ 1 }}").contains("end in different places")
+}
+
+test "mistakes say where they are and what to do" {
+    assert wrong([
+        ("a\n é{{ page.titel }}", "t:2:11: there is no `titel` in this | did you mean `title`?"),
+        ("{{ pag.title }}", "t:1:4: there is no `pag` here | did you mean `page`?"),
+        ("{{ $$page->title }}", "t:1:4: names don't start with `$$` | write `page.title`, not `$$page->title`"),
+        ("{{ page->title }}", "t:1:8: expected `}}` | write `.` instead of `->`"),
+        ("{{ page.nothing }}", "t:1:9: this has no value | give a default with `??`"),
+        ("{{ page.tags }}", "t:1:9: a list can't be printed | use `@foreach`, or `.join(', ')`"),
+        ("{{ page.date.dat('Y') }}", "t:1:14: there is no method `dat` | did you mean `date`?"),
+        ("{{ 'x'.date('Y') }}", "t:1:8: `x` is not a date | dates look like 2027-01-31"),
+        ("{{ 1 / 0 }}", "t:1:4: this divides by zero"),
+        ("{{ 1 == 'a' }}", "t:1:4: a number and text can't be compared"),
+        ("{{ 'a }}", "t:1:4: this text never ends | add the closing quote"),
+        ("x\n@if(true)", "t:2:1: `@if` is never closed | add `@endif`"),
+        ("@if(true)@endforeach", "t:1:10: `@endforeach` comes before the end of `@if` | add `@endif` first"),
+        ("@endif", "t:1:1: `@endif` has nothing to close"),
+        ("@foreech(x as y)", "t:1:1: there is no directive `@foreech` | did you mean `@foreach`?"),
+        ("@php(1)", "t:1:1: there is no `@php` here | templates can't run code; work it out in an expression"),
+        ("@break", "t:1:1: `@break` is not in a loop"),
+        ("@section('a')x@endsection", "t:1:1: the section `a` is never shown | end it with `@show`, or put `@extends` at the top of the file"),
+        ("@include('nav')", "t:1:1: there is no template `nav` | add it"),
+        ("<x-card>", "t:1:1: `<x-card>` is never closed | add `</x-card>`, or write `<x-card />`"),
+        ("<x-card/>", "t:1:1: there is no component `card` | add a template called `components.card`"),
+        ("<p", "t:1:3: the template ends inside a tag, script, style or comment | close it in this file"),
+    ]) == ""
+    assert show([("t", "<x-card/>"), ("components.card", "@props(['title'])")]) == "t:1:1: the component needs `title` | add it here, or give it a default in `@props`"
+    assert show([("t", "@extends('l')\noops"), ("l", "x")]) == "t:2:1: this is never shown, because the template extends `l` | put it in a `@section`"
+    assert show([("t", "\n@include('b')"), ("b", "<x-c/>"), ("components.c", "@include('b')")]) == "components.c:1:1: this goes round in a circle: b → components.c → b | take one of them out"
+}
+
+test "CSS rules and script decorators are not directives" {
+    let css = "<style>@media (min-width: 1px) { a { b: c } } @import url(x);</style><a @click=\"go()\">"
+    assert one(css) == css
+}
+
+priv const HOSTILE: [str; 16] = ["<", ">", "\"", "'", "&", "javascript:", "</script>", "<!--", "-->", "{{ x }}", "@if(1)", "\\", "\n", "é", " onclick=", "x"]
+
+test "page text can't add markup, whatever it holds" {
+    let frame = "<title>{{ page.author }}</title><p title='{{ page.author }}' data-j=\"@json(page.author)\">{{ page.author }}</p><script>a = @json(page.author);</script><x-c :t=\"page.author\" :title=\"page.author\"/>"
+    let component = "@props(['t'])<i {{ attributes }}>{{ t }}</i>"
+    let plain = show_with([("t", frame.clone()), ("components.c", component.clone())], "")
+    let shape = marks(plain)
+    verify.property(seed: 2027, trials: 2_000) { mut t =>
+        let text = ""
+        for _ in 0..t.pick(8) { text.push(HOSTILE[t.pick(16)]) }
+        let out = show_with([("t", frame.clone()), ("components.c", component.clone())], text)
+        marks(out) == shape
+    }
+}
+
+priv const MARKUP: [str; 30] = [
+    "{{ page.author }}", "{{ page.author }}", "{{ page.author }}", "@json(page.author)", "@if(page.author)", "@else", "@endif", "@endif",
+    "@foreach(page.tags as t)", "@endforeach", "<p>", "</p>", "<a href=\"", "<a title='", "<a ", ">", "\"", "'", "\">", " id=\"", "class=", " ",
+    "<script>", "</script>", "<!--", "-->", "<title>", "</title>", "/", "x",
+]
+
+test "wherever a template prints a value, the value can't add markup" {
+    verify.property(seed: 99, trials: 6_000) { mut t =>
+        let source = ""
+        for _ in 0..t.pick(12) { source.push(MARKUP[t.pick(30)]) }
+        // Text without a scheme, because that is an error in a link.
+        let bad = show_with([("t", source.clone())], "/<\"'>&\n onclick=</script>-->")
+        let good = show_with([("t", source.clone())], "/z")
+        marks(bad) == marks(good)
+    }
+}
+
+/// How often each byte that matters for markup occurs, apart from `"` and `\` of JSON in the script.
+priv fn marks(html: str) -> Vec<u64> {
+    let out: Vec<u64> = [0, 0, 0, 0]
+    let b: [u8] = html
+    for i in 0..b.len {
+        match b[i] { '<' => { out[0] += 1 }, '>' => { out[1] += 1 }, '"' => { out[2] += 1 }, '\'' => { out[3] += 1 }, _ => {} }
+    }
+    out
+}
+
+priv const PIECES: [str; 40] = [
+    "{{ ", " }}", "{!! ", " !!}", "{{-- ", " --}}", "@if(", ")", "@else", "@elseif(", "@endif", "@foreach(", " as x", "@endforeach",
+    "@section('a')", "@show", "@endsection", "@yield('a')", "@extends('t')", "@parent", "@json(", "@class([", "])", "@props(['a'])",
+    "<x-a ", "/>", "</x-a>", "<x-slot:b>", "</x-slot:b>", ">", "<a href=\"", "\"", "<script>", "</script>", "page.title", "page", " ?? ", "[1]", "é", "\n",
+]
+
+test "no template traps, and every error is inside the file" {
+    verify.property(seed: 7, trials: 4_000) { mut t =>
+        let source = ""
+        for _ in 0..t.pick(14) { source.push(PIECES[t.pick(40)]) }
+        let set = Set.new()
+        let lines = source.split("\n").len()
+        try {
+            set.add("t", "t", source)?
+            set.add("components.a", "a", "{{ slot }}{{ attributes.x ?? 1 }}")?
+            if !set.check().is_empty() { return true }
+            let g = Globals.new()
+            let s = g.page_store()
+            let title = s.text("<x>")
+            let page = s.dict(["title"], [title])
+            let _ = set.render("t", g, s, ["page"], [page])?
+            true
+        } catch { e => e.line >= 1 && e.line <= lines && e.column <= source.len + 1 && !e.message.is_empty() }
+    }
+}

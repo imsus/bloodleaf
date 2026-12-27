@@ -118,12 +118,31 @@ I read READMEs and listings, not their code. Their performance claims are their 
 | [bloodline](https://github.com/G9Pedro/bloodline) | Docs sites. Dev server, link checker, search |
 | [blood-blog-template](https://github.com/nbellocam/blood-blog-template) | Blog template for GitHub Pages or Firebase |
 | [ichor](https://github.com/bitznbrewz/ichor) | Markdown journal with tags and RSS |
-| [blood-html-template](https://github.com/grierj/blood-html-template) | Go-style, context-aware HTML templates. Worth evaluating before writing our own |
-| [blood-jinja](https://github.com/0xZKnw/blood-jinja) | Bounded Jinja subset over JSON values, written for 0.0.19 |
+| [blood-html-template](https://github.com/grierj/blood-html-template), [Daywalker](https://github.com/knorthfield/daywalker), [blood-jinja](https://github.com/0xZKnw/blood-jinja) | Template engines, see [below](#template-engines) |
 
 "The first SSG in Blood" is taken, and so is "the SSG for coding agents": outside Blood,
 [seite](https://github.com/seite-sh/seite) already does that well. The opening is helping people
 trust what agents changed. See [AGENTIC.md](AGENTIC.md).
+
+## Template engines
+
+Checked on 2026-12-27. The first two pass their own tests on 0.0.24 after raising a version pin
+[ran]. Their speed and output were not compared side by side.
+
+| | blood-html-template | Daywalker | blood-jinja |
+| --- | --- | --- | --- |
+| Syntax | Go | Components, Blood expressions | Jinja |
+| Layouts | Yes | Yes | No |
+| Escaping | For each context, very thorough | Text and quoted attributes | None |
+| Position of a missing value | **Line 0, column 0** [read] | Line, with a suggestion [read] | None [read] |
+| Blocks us | Refuses `<meta name="description" content="{{ }}">` [read] | No columns, and no way to see which templates a page used [read] | No layouts, escaping or positions |
+
+- **blood-html-template** has the best security, but every site needs a description tag, and a
+  misspelt name must say where it is.
+- **Daywalker** is the closest fit, and its messages are the model for ours. It is days old, and
+  replaced its whole syntax on 24 December.
+- **We write our own**, because `trace` and `diff` need to know which template and line produced
+  each value. That has to be built into the engine. It is Blade-like, with sections and components.
 
 ## Lessons from established SSGs
 

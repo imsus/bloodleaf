@@ -1,0 +1,107 @@
+# Templates
+
+Bloodleaf's template language works like Laravel's Blade, without PHP. Templates are `.html` files
+in `templates/`. A dot in a name stands for a folder: `layouts.post` is `templates/layouts/post.html`.
+
+## Values
+
+```html
+{{ page.title }}                      escaped
+{{ page.subtitle ?? 'No subtitle' }}  with a default
+{{ page.draft ? 'Draft' : 'Live' }}
+{!! page.embed !!}                    not escaped: only for HTML you trust
+{{-- a comment, not published --}}
+```
+
+- Names have no `$`, and members use a dot: `page.title`, not `$page->title`.
+- A name that doesn't exist is an error, not an empty space.
+- `+` adds numbers and joins text. Lists are `['a', 'b']`, dicts are `['key' => value]`.
+- Write `@@if` or `@{{ x }}` to print these as they are, or `@verbatim` … `@endverbatim`.
+
+| On | Methods |
+| --- | --- |
+| Text | `upper()` `lower()` `limit(20)` `count()` `contains('x')` `date('j F Y')` |
+| Lists | `count()` `first()` `last()` `take(5)` `reverse()` `join(', ')` `contains(x)` |
+| Dicts | `count()` `contains('key')` |
+
+## Conditions and loops
+
+```html
+@if(page.draft) … @elseif(page.words > 500) … @else … @endif
+@unless(page.draft) … @endunless
+@isset(page.date) … @endisset
+@empty(page.tags) … @endempty
+
+@foreach(posts as post)
+  {{ loop.iteration }} of {{ loop.count }}: {{ post.title }}
+@endforeach
+
+@forelse(posts as post) … @empty Nothing yet. @endforelse
+```
+
+`loop` has `index`, `iteration`, `count`, `first` and `last`. `@break` and `@continue` can take a
+condition: `@continue(post.draft)`.
+
+## Layouts with sections
+
+```html
+{{-- templates/layouts/base.html --}}
+<title>@yield('title', 'My site')</title>
+<main>@yield('body')</main>
+@section('footer')<p>© Me</p>@show
+```
+
+```html
+{{-- templates/post.html --}}
+@extends('layouts.base')
+@section('title', page.title)
+@section('body')
+  <h1>{{ page.title }}</h1>
+@endsection
+@section('footer')
+  @parent
+  <p>Thanks for reading.</p>
+@endsection
+```
+
+`@include('nav', ['here' => 'blog'])` puts in another template, which sees the same values.
+
+## Components
+
+```html
+{{-- templates/components/card.html --}}
+@props(['title', 'kind' => 'info'])
+<div {{ attributes.merge(['class' => 'card']) }}>
+  <h2 @class(['big' => kind == 'hero'])>{{ title }}</h2>
+  {{ slot }}
+  @isset(footer)<footer>{{ footer }}</footer>@endisset
+</div>
+```
+
+```html
+<x-card :title="page.title" class="wide">
+  Any HTML.
+  <x-slot:footer>Bye</x-slot:footer>
+</x-card>
+```
+
+- `:title="page.title"` gives a value, and `title="Hi {{ page.author }}"` gives text.
+- A component sees only its props, its slots and what every template sees. It doesn't see `page`
+  unless you pass it.
+- What isn't in `@props` ends up in `attributes`. `merge` adds classes up.
+
+## What is refused, and why
+
+Escaping makes a value safe in text and in quoted attributes. Elsewhere it is an error:
+
+| Place | Do this |
+| --- | --- |
+| `<script>` | `let title = @json(page.title);` without quotes around it |
+| `onclick`, `style`, and attributes of Alpine, Vue and htmx that hold code | Put it in `data-…` |
+| `<a href={{ x }}>` | Add quotes |
+| A link such as `javascript:…` | Use `http`, `https`, `mailto`, `tel` or a relative link |
+| `<style>` and HTML comments | Use a class, or `{{-- --}}` |
+
+## Not in the language
+
+`@php`, `@for`, `@while`, `@switch`, `@push`, `@stack` and `@once`. The error says what to use instead.

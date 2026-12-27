@@ -1,0 +1,260 @@
+/// Follows the HTML of a template to know where each value goes. Escaping makes a value safe in
+/// text and in quoted attributes. Everywhere else a value is refused, or has its own rule.
+namespace template
+
+@derive(Copy, std.Eq)
+priv enum Spot {
+    Text
+    /// `<title>` and `<textarea>`: no tags inside.
+    PlainText
+    Script
+    Style
+    Comment
+    /// `<!doctype ...>`
+    Declaration
+    TagName
+    /// Between the attributes of a tag.
+    InTag
+    AttributeName
+    /// After `=`, before the value.
+    BeforeValue
+    Quoted
+    Unquoted
+}
+
+/// How far a URL attribute is.
+@derive(Copy, std.Eq)
+priv enum Url { Start, Unsure, Settled }
+
+@derive(std.Eq)
+priv struct Html {
+    spot: Spot,
+    tag: str,
+    closing: bool,
+    attribute: str,
+    quote: u8,
+    url: Url,
+    /// In a script: 0 in code, a quote in a string, `/` or `*` in a comment.
+    script: u8,
+}
+
+priv fn html_start() -> Html {
+    Html { spot: .Text, tag: "", closing: false, attribute: "", quote: 0, url: .Start, script: 0 }
+}
+
+/// Where a value will be printed, and so how.
+@derive(Copy, std.Eq)
+priv enum Place { Text, PlainText, Attribute, Url, InTag }
+
+priv fn is_url_attribute(name: str) -> bool {
+    match name {
+        "href" | "src" | "action" | "formaction" | "poster" | "cite" | "data" | "background" | "ping" | "xlink:href" | "manifest" => true
+        _ => false
+    }
+}
+
+/// Attributes whose text is run as code, by browsers or by common libraries.
+priv fn is_code_attribute(name: str) -> bool {
+    name.starts_with("on") || name.starts_with("@") || name.starts_with(":") || name.starts_with("x-") || name.starts_with("v-")
+        || name.starts_with("hx-on") || name == "srcdoc" || name == "style"
+}
+
+/// Moves over template text.
+priv fn follow(mut h: Html, text: str) {
+    let b: [u8] = text
+    let i = 0u64
+    while i < b.len {
+        match h.spot {
+            .Text => {
+                if b[i] == '<' {
+                    if starts_at(text, i, "<!--") { h.spot = .Comment; i += 4; continue }
+                    let next = byte_at(text, i + 1)
+                    if next == '!' || next == '?' { h.spot = .Declaration }
+                    else if next == '/' || is_letter(next) || next == 0 {
+                        h.spot = .TagName
+                        h.tag = ""
+                        h.closing = next == '/'
+                        if h.closing { i += 1 }
+                    }
+                }
+            }
+            .PlainText | .Style => if closes(text, i, h.tag) { h.spot = .TagName; h.closing = true; h.tag = ""; i += 1 }
+            .Script => {
+                if closes(text, i, "script") { h.spot = .TagName; h.closing = true; h.tag = ""; h.script = 0; i += 1 }
+                else if h.script == 0 {
+                    if b[i] == '\'' || b[i] == '"' || b[i] == '`' { h.script = b[i] }
+                    else if starts_at(text, i, "//") { h.script = '/' }
+                    else if starts_at(text, i, "/*") { h.script = '*'; i += 1 }
+                } else if h.script == '/' { if b[i] == '\n' { h.script = 0 } }
+                else if h.script == '*' { if starts_at(text, i, "*/") { h.script = 0; i += 1 } }
+                else if b[i] == '\\' { i += 1 }
+                // A quoted string can't go past its line, so a quote in a regular expression can't
+                // confuse more than one line.
+                else if b[i] == h.script || (b[i] == '\n' && h.script != '`') { h.script = 0 }
+            }
+            .Comment => if starts_at(text, i, "-->") { h.spot = .Text; i += 2 }
+            .Declaration => if b[i] == '>' { h.spot = .Text }
+            .TagName => {
+                if b[i] == '>' { tag_end(mut h) }
+                else if is_blank(b[i]) || b[i] == '/' { h.spot = .InTag }
+                else { h.tag.push(std.text.lower(text_byte(b[i]))) }
+            }
+            .InTag => {
+                if b[i] == '>' { tag_end(mut h) }
+                else if !is_blank(b[i]) && b[i] != '/' { h.spot = .AttributeName; h.attribute = std.text.lower(text_byte(b[i])) }
+            }
+            .AttributeName => {
+                if b[i] == '>' { tag_end(mut h) }
+                else if b[i] == '=' { h.spot = .BeforeValue }
+                else if is_blank(b[i]) {
+                    // `name = "value"` may have blanks around the sign.
+                    let n = i
+                    while n < b.len && is_blank(b[n]) { n += 1 }
+                    if n < b.len && b[n] == '=' { h.spot = .BeforeValue; i = n } else { h.spot = .InTag }
+                }
+                else if b[i] == '/' { h.spot = .InTag }
+                else { h.attribute.push(std.text.lower(text_byte(b[i]))) }
+            }
+            .BeforeValue => {
+                if b[i] == '"' || b[i] == '\'' { h.spot = .Quoted; h.quote = b[i]; h.url = .Start }
+                else if b[i] == '>' { tag_end(mut h) }
+                else if !is_blank(b[i]) { h.spot = .Unquoted }
+            }
+            .Quoted => {
+                if b[i] == h.quote { h.spot = .InTag }
+                else {
+                    let n = i
+                    while n < b.len && b[n] != h.quote { n += 1 }
+                    h.url = url_after(h.url, b[i..n])
+                    i = n
+                    continue
+                }
+            }
+            .Unquoted => {
+                if b[i] == '>' { tag_end(mut h) } else if is_blank(b[i]) { h.spot = .InTag }
+            }
+        }
+        i += 1
+    }
+}
+
+/// One byte as text. Bytes outside ASCII only matter for not being a delimiter.
+priv fn text_byte(b: u8) -> str {
+    let out = ""
+    std.text.push_byte(mut out, if b < 0x80 { b } else { '?' })
+    out
+}
+
+priv fn closes(text: str, at: u64, tag: str) -> bool {
+    if !starts_at(text, at, "</") { return false }
+    let name: [u8] = tag
+    for i in 0..name.len { if std.text.ascii_lower(byte_at(text, at + 2 + i)) != name[i] { return false } }
+    !is_letter(byte_at(text, at + 2 + name.len))
+}
+
+priv fn tag_end(mut h: Html) {
+    h.spot = if h.closing { .Text } else {
+        match h.tag {
+            "script" => .Script
+            "style" => .Style
+            "title" | "textarea" => .PlainText
+            _ => .Text
+        }
+    }
+    if h.spot == .Text { h.tag = "" }
+    h.closing = false
+    h.script = 0
+}
+
+/// A URL is settled once nothing that follows can change where it leads.
+priv fn url_after(before: Url, text: [u8]) -> Url {
+    if before == .Settled || text.len == 0 { return before }
+    for i in 0..text.len {
+        if text[i] == '/' || text[i] == '?' || text[i] == '#' { return .Settled }
+        if text[i] == ':' {
+            let scheme = std.text.from_utf8_slice(text[0..i]) ?? ""
+            return if before == .Start && is_safe_scheme(scheme) { .Settled } else { .Unsure }
+        }
+    }
+    .Unsure
+}
+
+priv fn is_safe_scheme(scheme: str) -> bool {
+    match scheme.trim().lower() { "http" | "https" | "mailto" | "tel" => true, _ => false }
+}
+
+/// Whether a whole URL is relative or has a safe scheme.
+priv fn is_safe_url(url: str) -> bool {
+    let bytes: [u8] = url
+    for i in 0..bytes.len {
+        if bytes[i] == '/' || bytes[i] == '?' || bytes[i] == '#' { return true }
+        if bytes[i] == ':' { return is_safe_scheme(url[0..i]) }
+    }
+    true
+}
+
+/// Where a value printed here goes. Fails where no escaping can make it safe.
+priv fn place(mut h: Html, at: u64) -> Place fails { Fault } {
+    match h.spot {
+        .Text => .Text
+        .PlainText => .PlainText
+        .InTag => .InTag
+        .Quoted => {
+            if is_code_attribute(h.attribute) {
+                fail bad_place(at, "a value can't go in `${h.attribute}`, because that attribute holds code", "put it in a data- attribute and read it from there")
+            }
+            if !is_url_attribute(h.attribute) { return .Attribute }
+            let was = h.url
+            if was == .Settled { return .Attribute }
+            h.url = .Unsure
+            if was == .Unsure { fail bad_place(at, "this value could change where the link leads", "put the whole address in one `{{ }}`, or start it with `/` or `https://`") }
+            .Url
+        }
+        .Unquoted | .BeforeValue => fail bad_place(at, "a value in an attribute needs quotes", "write ${h.attribute}=\"{{ ... }}\"")
+        .Script => fail bad_place(at, "a value can't be printed in a script", "write `@json(...)`, which is safe here")
+        .Style => fail bad_place(at, "a value can't be printed in a style sheet", "use a class, or a data- attribute")
+        .Comment => fail bad_place(at, "a value in an HTML comment is published but never seen", "use a template comment: `{{-- --}}`")
+        .TagName | .AttributeName => fail bad_place(at, "a value can't be part of a tag or attribute name")
+        .Declaration => fail bad_place(at, "a value can't go here")
+    }
+}
+
+/// Whether JSON can be printed here: in the code of a script, or in a quoted attribute.
+priv fn json_place(mut h: Html, at: u64) -> Place fails { Fault } {
+    if h.spot == .Script {
+        if h.script != 0 { fail bad_place(at, "`@json` can't go inside a string or comment in a script", "leave out the quotes: `@json` writes its own") }
+        return .Text
+    }
+    let where = place(mut h, at)?
+    if where != .Attribute { fail bad_place(at, "`@json` belongs in a script or in a quoted attribute") }
+    where
+}
+
+/// Where a directive that opens or closes a block can stand. Inside a name or before a value, the
+/// parts of the block would join up with what is around it.
+priv fn settle(h: Html, at: u64) fails { Fault } {
+    if h.spot is .TagName | .AttributeName | .BeforeValue | .Unquoted {
+        fail bad_place(at, "a directive can't be part of a name or of a value without quotes", "put a space before and after it, or quotes around the value")
+    }
+}
+
+/// The state after two ways through a template, which have to end in the same kind of place.
+priv fn join_paths(a: Html, b: Html, at: u64) -> Html fails { Fault } {
+    let same = a.spot == b.spot && a.closing == b.closing && a.script == b.script
+        && (a.spot == .Text || a.tag == b.tag)
+        && (a.spot != .Quoted || (a.quote == b.quote && a.attribute == b.attribute))
+    if !same { fail bad_place(at, "the parts of this block end in different places in the HTML", "close the same tags and quotes in each part") }
+    let out = a.clone()
+    if a.url != b.url { out.url = .Unsure }
+    out
+}
+
+priv fn escape_into(mut out: str, text: str) {
+    let b: [u8] = text
+    let from = 0u64
+    for i in 0..b.len {
+        let safe = match b[i] { '&' => "&amp;", '<' => "&lt;", '>' => "&gt;", '"' => "&quot;", '\'' => "&#39;", _ => "" }
+        if !safe.is_empty() { out.push(text[from..i]); out.push(safe); from = i + 1 }
+    }
+    out.push(text[from..text.len])
+}

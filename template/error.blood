@@ -1,0 +1,68 @@
+namespace template
+
+/// Why a template can't be read or rendered, and where. Lines and columns start at 1.
+@derive(std.Eq, std.Show)
+pub struct Error {
+    pub code: str,
+    /// The file, as it was given to `Set.add`.
+    pub file: str,
+    pub line: u64,
+    pub column: u64,
+    pub message: str,
+    /// What to do about it. Can be empty.
+    pub fix: str,
+}
+
+/// An `Error` before the file is known. `at` is a byte offset.
+priv struct Fault { at: u64, code: str, message: str, fix: str }
+
+priv fn syntax(at: u64, move message: str, move fix: str = "") -> Fault { Fault { at, code: "template-syntax", message, fix } }
+
+priv fn bad_name(at: u64, move message: str, move fix: str = "") -> Fault { Fault { at, code: "template-name", message, fix } }
+
+priv fn bad_value(at: u64, move message: str, move fix: str = "") -> Fault { Fault { at, code: "template-value", message, fix } }
+
+/// For a value in a place where escaping can't make it safe.
+priv fn bad_place(at: u64, move message: str, move fix: str = "") -> Fault { Fault { at, code: "template-place", message, fix } }
+
+priv fn locate(file: str, source: str, fault: Fault) -> Error {
+    let bytes: [u8] = source
+    let line = 1u64
+    let column = 1u64
+    let stop = if fault.at < bytes.len { fault.at } else { bytes.len }
+    for i in 0..stop {
+        if bytes[i] == '\n' { line += 1; column = 1 }
+        else if bytes[i] < 0x80 || bytes[i] >= 0xC0 { column += 1 }
+    }
+    Error { code: fault.code.clone(), file: file.clone(), line, column, message: fault.message.clone(), fix: fault.fix.clone() }
+}
+
+/// "did you mean `x`?" for the option closest to `word`, or `otherwise`.
+priv fn did_you_mean(word: str, options: Vec<str>, otherwise: str) -> str {
+    let best = 3u64
+    let found = otherwise.clone()
+    for option in options {
+        let d = distance(word, option)
+        // Short words are close to everything.
+        if d < best && d < option.len { best = d; found = "did you mean `$option`?" }
+    }
+    found
+}
+
+/// Insertions, deletions and replacements between two words, in bytes.
+priv fn distance(a: str, b: str) -> u64 {
+    let x: [u8] = a
+    let y: [u8] = b
+    let row: Vec<u64> = []
+    for j in 0..y.len + 1 { row.push(j) }
+    for i in 0..x.len {
+        let diagonal = row[0]
+        row[0] = i + 1
+        for j in 0..y.len {
+            let replaced = diagonal + (if x[i] == y[j] { 0 } else { 1 })
+            diagonal = row[j + 1]
+            row[j + 1] = std.num.min(replaced, std.num.min(row[j], row[j + 1]) + 1)
+        }
+    }
+    row[y.len]
+}

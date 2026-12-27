@@ -87,3 +87,26 @@ test "settings are checked inside tables too" {
     let _ = Config.parse("s", "title = \"S\"\nmarkdown = true\n", mut problems)
     std.test.assert_eq("problems", listed(problems), "s:3:1 unknown-key\ns:2:12 wrong-type\ns:2:1 unknown-key\ns:2:12 wrong-type")
 }
+
+test "templates are read, and their problems are reported with the rest" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("site/templates/layouts")?
+        std.sys.Fs.make_dir_all("site/templates/components")?
+        let good = site_with([
+            ("site.toml", "title = \"S\"\n"),
+            ("content/index.md", "+++\ntitle = \"Home\"\n+++\n"),
+            ("templates/layouts/base.html", "<title>@yield('title')</title>"),
+            ("templates/components/card.html", "@props(['title'])<b>{{ title }}</b>"),
+            ("templates/page.html", "@extends('layouts.base')\n@section('title', page.title)\n"),
+        ])?
+        assert listed(good.problems) == ""
+        let between = site_with([("templates/page.html", "@extends('layouts.bse')\n@section('a')\n<x-card/>\n@endsection")])?
+        assert listed(between.problems) == "site/templates/page.html:1:10 template-name\nsite/templates/page.html:3:1 template-name"
+        let broken = site_with([
+            ("templates/page.html", "@extends('b.c')\n@if("),
+            ("templates/b.c.html", ""),
+            ("templates/notes.txt", ""),
+        ])?
+        assert listed(broken.problems) == "site/templates/notes.txt template-not-html\nsite/templates/b.c.html template-file-name\nsite/templates/page.html:2:5 template-syntax"
+    }
+}

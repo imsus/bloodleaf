@@ -1,0 +1,454 @@
+/// Holds the templates of a site, and prints pages with them.
+namespace template
+
+/// All templates of a site. Names use dots: `layouts.post`, and `components.card` for `<x-card>`.
+pub struct Set { priv names: Vec<str>, priv templates: Map<str, Template> }
+
+pub fn Set.new() -> Set { Set { names: [], templates: Map.new() } }
+
+/// Reads a template. `file` is only used in errors.
+pub fn Set.add(mut set: Set, name: str, file: str, source: str) fails { Error } {
+    let t = try { parse(file, source)? } catch { fault => fail locate(file, source, fault) }
+    if !set.templates.contains_str(name) { set.names.push(name.clone()) }
+    set.templates.insert(name.clone(), t)
+}
+
+/// Mistakes between templates: names that don't exist, props that are missing, and circles. Call
+/// it after the last `add`.
+pub fn Set.check(set: Set) -> Vec<Error> {
+    let out: Vec<Error> = []
+    let done: Vec<str> = []
+    for name in set.names {
+        let .Some(t) = set.templates.get_view_str(name) else { continue }
+        let uses = uses_of(t)
+        for use in uses {
+            if missing(set, t, use) is .Some(fault) { out.push(locate(t.file, t.source, fault)) }
+        }
+        let path: Vec<str> = []
+        circle(set, name, mut path, mut done, mut out)
+    }
+    out
+}
+
+/// Where a template needs another one.
+priv struct Use { at: u64, name: str, given: Vec<str>, slots: Vec<str>, is_component: bool }
+
+priv fn uses_of(t: Template) -> Vec<Use> {
+    let out: Vec<Use> = []
+    if !t.extends.is_empty() { out.push(Use { at: t.extends_at, name: t.extends.clone(), given: [], slots: [], is_component: false }) }
+    collect(t.nodes, mut out)
+    out
+}
+
+priv fn collect(nodes: Vec<Node>, mut out: Vec<Use>) {
+    for node in nodes {
+        match node.kind {
+            .Include { name, .. } => out.push(Use { at: node.at, name: name.clone(), given: [], slots: [], is_component: false })
+            .Component { name, attributes, slots } => {
+                let given: Vec<str> = []
+                for a in attributes { given.push(a.name.replace("-", "_")) }
+                let names: Vec<str> = []
+                for slot in slots { names.push(slot.name.clone()) }
+                out.push(Use { at: node.at, name: name.clone(), given, slots: names, is_component: true })
+                for slot in slots { collect(slot.body, mut out) }
+            }
+            .If { branches, otherwise } => {
+                for b in branches { collect(b.body, mut out) }
+                collect(otherwise, mut out)
+            }
+            .For { body: inner, otherwise, .. } => { collect(inner, mut out); collect(otherwise, mut out) }
+            .Section { content, .. } => if content is .Body { body: inner } { collect(inner, mut out) }
+            _ => {}
+        }
+    }
+}
+
+priv fn missing(set: Set, t: Template, use: Use) -> Option<Fault> {
+    let .Some(other) = set.templates.get_view_str(use.name) else {
+        if use.is_component {
+            let known: Vec<str> = []
+            for n in set.names { if n.starts_with("components.") { known.push(n["components.".len..n.len].clone()) } }
+            let short = use.name["components.".len..use.name.len].clone()
+            return .Some(bad_name(use.at, "there is no component `$short`", did_you_mean(short, known, "add a template called `${use.name}`")))
+        }
+        return .Some(bad_name(use.at, "there is no template `${use.name}`", did_you_mean(use.name, set.names, "add it")))
+    }
+    if !use.is_component { return .None }
+    for prop in other.props {
+        if prop.otherwise is .None && !use.given.contains(prop.name) && !use.slots.contains(prop.name) {
+            return .Some(bad_name(use.at, "the component needs `${prop.name}`", "add it here, or give it a default in `@props`"))
+        }
+    }
+    .None
+}
+
+/// Follows `name` to everything it uses, and reports a path that comes back to itself.
+priv fn circle(set: Set, name: str, mut path: Vec<str>, mut done: Vec<str>, mut out: Vec<Error>) {
+    if done.contains(name) { return }
+    let .Some(t) = set.templates.get_view_str(name) else { return }
+    path.push(name.clone())
+    for use in uses_of(t) {
+        if find_key(path, use.name) is .Some(from) {
+            let way: Vec<str> = []
+            for i in from..path.len() { way.push(path[i].clone()) }
+            way.push(use.name.clone())
+            let fault = Fault { at: use.at, code: "template-circle", message: "this goes round in a circle: ${std.text.join(way, " → ")}", fix: "take one of them out" }
+            out.push(locate(t.file, t.source, fault))
+        } else { circle(set, use.name, mut path, mut done, mut out) }
+    }
+    path.truncate(path.len() - 1)
+    done.push(name.clone())
+}
+
+/// More templates inside each other than any site needs. `check` finds the endless ones.
+priv const MAX_DEPTH: u64 = 100
+
+/// Prints a page. `store` comes from `g.page_store()`, and `values` go with `names`.
+pub fn Set.render(set: Set, name: str, g: Globals, move store: Store, names: Vec<str>, values: Vec<Ref>) -> str
+    fails { Error } requires names.len() == values.len()
+{
+    let s = State { page: store, names: names.clone(), values: values.clone(), base: 0, out: "", sections: [], parents: [], depth: 0, flow: .Next }
+    let .Some(t) = set.templates.get_view_str(name) else {
+        fail Error { code: "template-name", file: name.clone(), line: 1, column: 1, message: "there is no template `$name`", fix: did_you_mean(name, set.names, "add it") }
+    }
+    run(set, t, g, mut s)?
+    std.mem.take(mut s.out)
+}
+
+/// Prints one template, and then its layout.
+priv fn run(set: Set, t: Template, g: Globals, mut s: State) fails { Error } {
+    s.depth += 1
+    try {
+        if s.depth > MAX_DEPTH { fail bad_value(0, "templates use each other too deeply") }
+        print_nodes(set, t, g, mut s, t.nodes)?
+        if !t.extends.is_empty() {
+            // Only blanks between the sections.
+            s.out = ""
+            let .Some(layout) = set.templates.get_view_str(t.extends) else { fail no_template(t.extends_at, t.extends) }
+            run(set, layout, g, mut s)?
+        }
+    } catch {
+        Fault { at, code, message, fix } => fail locate(t.file, t.source, Fault { at, code, message, fix })
+        _ => ?
+    }
+    s.depth -= 1
+}
+
+priv fn no_template(at: u64, name: str) -> Fault { bad_name(at, "there is no template `$name`") }
+
+priv fn print_nodes(set: Set, t: Template, g: Globals, mut s: State, nodes: Vec<Node>) fails { Error, Fault } {
+    for node in nodes {
+        print_node(set, t, g, mut s, node)?
+        if s.flow != .Next { return }
+    }
+}
+
+priv fn print_node(set: Set, t: Template, g: Globals, mut s: State, node: Node) fails { Error, Fault } {
+    match node.kind {
+        .Text { text } => s.out.push(text)
+        .Print { value, place: where } => { let r = evaluate(g, mut s, value)?; print_value(g, mut s, r, where, value.at)? }
+        .Raw { value } => {
+            let r = evaluate(g, mut s, value)?
+            match look(g.store, s.page, r) {
+                .Str { text } | .Html { text } => s.out.push(text)
+                other => fail bad_value(value.at, "`{!! !!}` needs text or HTML, not ${kind_of(other)}")
+            }
+        }
+        .Json { value, place: where } => {
+            let r = evaluate(g, mut s, value)?
+            let text = ""
+            json_into(mut text, g.store, s.page, r, value.at)?
+            if where == .Attribute { escape_into(mut s.out, text) } else { s.out.push(text) }
+        }
+        .Class { value } => {
+            let text = classes(g, mut s, value)?
+            s.out.push("class=\"")
+            escape_into(mut s.out, text)
+            s.out.push("\"")
+        }
+        .If { branches, otherwise } => {
+            for b in branches {
+                let yes = match b.check {
+                    .True => truth(g, mut s, b.value)?
+                    .Set => if find(g, mut s, b.value)? is .Some(r) { !(look(g.store, s.page, r) is .Null) } else { false }
+                    .Empty => if find(g, mut s, b.value)? is .Some(r) { !is_true(look(g.store, s.page, r)) } else { true }
+                }
+                if yes != b.negate { print_nodes(set, t, g, mut s, b.body)?; return }
+            }
+            print_nodes(set, t, g, mut s, otherwise)?
+        }
+        .For { .. } => print_loop(set, t, g, mut s, node)?
+        .Break { when } => if is_met(g, mut s, when)? { s.flow = .Break }
+        .Continue { when } => if is_met(g, mut s, when)? { s.flow = .Continue }
+        .Include { name, data } => {
+            let count = s.names.len()
+            if data is .Some(d) {
+                let r = evaluate(g, mut s, d)?
+                let (keys, values): (Vec<str>, Vec<Ref>) = match look(g.store, s.page, r) {
+                    .Dict { keys, values } => (keys.clone(), values.clone())
+                    other => fail bad_value(d.at, "`@include` takes names and values, not ${kind_of(other)}", "write `['name' => value]`")
+                }
+                for i in 0..keys.len() { bind(mut s, keys[i], values[i]) }
+            }
+            let .Some(other) = set.templates.get_view_str(name) else { fail no_template(node.at, name) }
+            run(set, other, g, mut s)?
+            unbind(mut s, count)
+        }
+        .Section { name, content, show } => print_section(set, t, g, mut s, name, content, show)?
+        .Parent => s.parents.push(s.out.len)
+        .Yield { name, otherwise, place: where } => {
+            if find_section(s, name) is .Some(i) { print_filled(g, mut s, i, "", where, node.at)?; return }
+            if otherwise is .Some(term) { let r = evaluate(g, mut s, term)?; print_value(g, mut s, r, where, term.at)? }
+        }
+        .Component { name, attributes: given, slots } => print_component(set, t, g, mut s, name, given, slots, node.at)?
+    }
+}
+
+priv fn is_met(g: Globals, mut s: State, when: Option<Term>) -> bool fails { Fault } {
+    if when is .Some(t) { truth(g, mut s, t)? } else { true }
+}
+
+priv fn print_value(g: Globals, mut s: State, r: Ref, where: Place, at: u64) fails { Fault } {
+    let d = look(g.store, s.page, r)
+    match (where, d) {
+        (.Text, .Html { text }) => s.out.push(text)
+        (.InTag, .Attributes { .. }) => print_attributes(g, mut s, r, at)?
+        (.InTag, _) => fail bad_place(at, "only `attributes` can go between attributes", "write name=\"{{ ... }}\"")
+        _ => {
+            let text = printable(d, at)?
+            if where == .Url && !is_safe_url(text) { fail bad_value(at, "`$text` is not a safe link", "links start with http:, https:, mailto: or tel:, or have no scheme") }
+            escape_into(mut s.out, text)
+        }
+    }
+}
+
+priv fn print_attributes(g: Globals, mut s: State, r: Ref, at: u64) fails { Fault } {
+    let .Attributes { keys, values } = look(g.store, s.page, r) else { return }
+    let first = true
+    for i in 0..keys.len() {
+        let d = look(g.store, s.page, values[i])
+        if d is .Null | .Bool { value: false } { continue }
+        if !first || !(byte_at(s.out, s.out.len - 1) is ' ' | '\n' | '\t') { s.out.push(" ") }
+        first = false
+        s.out.push(keys[i])
+        if d is .Bool { .. } { continue }
+        let text = printable(d, at)?
+        if is_url_attribute(keys[i]) && !is_safe_url(text) { fail bad_value(at, "`$text` is not a safe link in `${keys[i]}`") }
+        s.out.push("=\"")
+        escape_into(mut s.out, text)
+        s.out.push("\"")
+    }
+}
+
+/// `['card', 'is-draft' => page.draft]`
+priv fn classes(g: Globals, mut s: State, value: Term) -> str fails { Fault } {
+    let r = evaluate(g, mut s, value)?
+    let out: Vec<str> = []
+    match look(g.store, s.page, r) {
+        .Dict { keys, values } => for i in 0..keys.len() { if is_true(look(g.store, s.page, values[i])) { out.push(keys[i].clone()) } }
+        .List { items } => for item in items { out.push(printable(look(g.store, s.page, item), value.at)?) }
+        other => fail bad_value(value.at, "`@class` takes a list, not ${kind_of(other)}", "write `['card', ...]` or `['is-draft' => page.draft]`")
+    }
+    std.text.join(out, " ")
+}
+
+priv fn print_loop(set: Set, t: Template, g: Globals, mut s: State, node: Node) fails { Error, Fault } {
+    let .For { key, item, items, body: inner, otherwise } = node.kind else { return }
+    let r = evaluate(g, mut s, items)?
+    let (keys, values): (Vec<str>, Vec<Ref>) = match look(g.store, s.page, r) {
+        .List { items: refs } => ([], refs.clone())
+        .Dict { keys, values } => (keys.clone(), values.clone())
+        other => fail bad_value(items.at, "a loop needs a list or a dict, not ${kind_of(other)}")
+    }
+    if values.is_empty() { print_nodes(set, t, g, mut s, otherwise)?; return }
+    let count = s.names.len()
+    let is_dict = !keys.is_empty()
+    for i in 0..values.len() {
+        let at = [s.page.int(i.to_i64()), s.page.int(i.to_i64() + 1), s.page.int(values.len().to_i64()), s.page.bool(i == 0), s.page.bool(i + 1 == values.len())]
+        let about = s.page.dict(["index", "iteration", "count", "first", "last"], [at[0], at[1], at[2], at[3], at[4]])
+        bind(mut s, "loop", about)
+        if !key.is_empty() {
+            let k = if is_dict { s.page.text(keys[i].clone()) } else { at[0] }
+            bind(mut s, key, k)
+        }
+        bind(mut s, item, values[i])
+        print_nodes(set, t, g, mut s, inner)?
+        unbind(mut s, count)
+        let flow = s.flow
+        s.flow = .Next
+        if flow == .Break { break }
+    }
+}
+
+/// Renders `nodes` apart from the page, and gives the HTML with the places of `@parent`.
+priv fn apart(set: Set, t: Template, g: Globals, mut s: State, nodes: Vec<Node>) -> (str, Vec<u64>) fails { Error, Fault } {
+    let out = std.mem.take(mut s.out)
+    let parents = std.mem.take(mut s.parents)
+    print_nodes(set, t, g, mut s, nodes)?
+    (std.mem.replace(mut s.out, out), std.mem.replace(mut s.parents, parents))
+}
+
+priv fn find_section(s: State, name: str) -> Option<u64> {
+    for i in 0..s.sections.len() { if s.sections[i].name == name { return .Some(i) } }
+    .None
+}
+
+priv fn print_section(set: Set, t: Template, g: Globals, mut s: State, name: str, content: SectionContent, show: bool) fails { Error, Fault } {
+    let found = find_section(s, name)
+    match content {
+        .Value { value } => {
+            // The child was first, so what it filled stays.
+            if found is .Some(_) { return }
+            let r = evaluate(g, mut s, value)?
+            s.sections.push(Filled { name: name.clone(), content: .Value { value: r } })
+        }
+        .Body { body: nodes } => {
+            // Skip the work when nothing asks for this one.
+            if found is .Some(i) && !wants_parent(s.sections[i]) {
+                if show { print_filled(g, mut s, i, "", .Text, 0)? }
+                return
+            }
+            let (text, parents) = apart(set, t, g, mut s, nodes)?
+            let .Some(i) = found else {
+                if show { s.out.push(text) } else { s.sections.push(Filled { name: name.clone(), content: .Html { text, parents } }) }
+                return
+            }
+            if show { print_filled(g, mut s, i, text, .Text, 0)?; return }
+            // A layout between the child and the outer layout.
+            let .Html { text: child, parents: holes } = s.sections[i].content else { return }
+            let joined_parents: Vec<u64> = []
+            let filled = fill(child, holes, text, parents, mut joined_parents)
+            s.sections[i].content = .Html { text: filled, parents: joined_parents }
+        }
+    }
+}
+
+priv fn wants_parent(f: Filled) -> bool { if f.content is .Html { parents, .. } { !parents.is_empty() } else { false } }
+
+/// Puts `inner` in each hole of `outer`. The holes of `inner` end up in `places`.
+priv fn fill(outer: str, holes: Vec<u64>, inner: str, inner_holes: Vec<u64>, mut places: Vec<u64>) -> str {
+    let out = ""
+    let from = 0u64
+    for hole in holes {
+        out.push(outer[from..hole])
+        for p in inner_holes { places.push(out.len + p) }
+        out.push(inner)
+        from = hole
+    }
+    out.push(outer[from..outer.len])
+    out
+}
+
+priv fn print_filled(g: Globals, mut s: State, i: u64, parent: str, where: Place, at: u64) fails { Fault } {
+    if s.sections[i].content is .Value { value } { let r = value; print_value(g, mut s, r, where, at)?; return }
+    let name = s.sections[i].name.clone()
+    if where != .Text { fail bad_place(at, "the section `$name` has HTML, which can't go here", "fill it with `@section('$name', 'text')`") }
+    let .Html { text, parents } = s.sections[i].content else { return }
+    let none: Vec<u64> = []
+    let places: Vec<u64> = []
+    s.out.push(fill(text, parents, parent, none, mut places))
+}
+
+priv fn print_component(set: Set, t: Template, g: Globals, mut s: State, name: str, given: Vec<Attribute>, slots: Vec<Slot>, at: u64) fails { Error, Fault } {
+    let .Some(other) = set.templates.get_view_str(name) else { fail no_template(at, name) }
+    // Values and slots belong to the template around the component.
+    let names: Vec<str> = []
+    let values: Vec<Ref> = []
+    let rest_names: Vec<str> = []
+    let rest: Vec<Ref> = []
+    for a in given {
+        let r = evaluate(g, mut s, a.value)?
+        let as_prop = a.name.replace("-", "_")
+        let is_prop = false
+        for prop in other.props { if prop.name == as_prop { is_prop = true } }
+        if is_prop { names.push(as_prop); values.push(r) } else { rest_names.push(a.name.clone()); rest.push(r) }
+    }
+    for slot in slots {
+        let (text, _) = apart(set, t, g, mut s, slot.body)?
+        // Blanks around a slot come from how the tags are laid out.
+        let r = s.page.html(text.trim().clone())
+        if names.contains(slot.name) { fail bad_value(at, "`${slot.name}` is given as an attribute and as a slot") }
+        names.push(slot.name.clone())
+        values.push(r)
+    }
+    let count = s.names.len()
+    let base = s.base
+    s.base = count
+    for i in 0..names.len() { bind(mut s, names[i], values[i]) }
+    let extra = put(mut s.page, .Attributes { keys: rest_names, values: rest })
+    bind(mut s, "attributes", extra)
+    // Sections belong to the page, not to a component.
+    let sections = std.mem.take(mut s.sections)
+    for prop in other.props {
+        if find_key(names, prop.name) is .Some(_) { continue }
+        let r = try {
+            let .Some(term) = prop.otherwise else { fail bad_name(at, "the component needs `${prop.name}`", "add it here, or give it a default in `@props`") }
+            evaluate(g, mut s, term)?
+        } catch {
+            Fault { at: where, code, message, fix } => {
+                let fault = Fault { at: where, code, message, fix }
+                if prop.otherwise is .None { fail fault }
+                fail locate(other.file, other.source, fault)
+            }
+        }
+        bind(mut s, prop.name, r)
+    }
+    run(set, other, g, mut s)?
+    s.sections = sections
+    s.base = base
+    unbind(mut s, count)
+}
+
+/// JSON that is also safe inside a script: `<`, `>`, `&` and quotes in text are written as `\u003c`.
+priv fn json_into(mut out: str, g: Store, page: Store, r: Ref, at: u64) fails { Fault } {
+    match look(g, page, r) {
+        .Null => out.push("null")
+        .Bool { value } => out.push("$value")
+        .Int { value } => out.push("$value")
+        .Float { value } => {
+            if value != value || value - value != 0.0 { fail bad_value(at, "this number can't be written as JSON") }
+            out.push("$value")
+        }
+        .Str { text } | .Html { text } => json_text(mut out, text)
+        .List { items } => {
+            out.push("[")
+            for i in 0..items.len() { if i > 0 { out.push(",") }; json_into(mut out, g, page, items[i], at)? }
+            out.push("]")
+        }
+        .Dict { keys, values } | .Attributes { keys, values } => {
+            out.push("{")
+            for i in 0..keys.len() {
+                if i > 0 { out.push(",") }
+                json_text(mut out, keys[i])
+                out.push(":")
+                json_into(mut out, g, page, values[i], at)?
+            }
+            out.push("}")
+        }
+    }
+}
+
+priv fn json_text(mut out: str, text: str) {
+    let hex: str = "0123456789abcdef"
+    let b: [u8] = text
+    out.push("\"")
+    let from = 0u64
+    for i in 0..b.len {
+        // U+2028 and U+2029 end a line in older scripts.
+        let line = b[i] == 0xE2 && i + 2 < b.len && b[i + 1] == 0x80 && (b[i + 2] == 0xA8 || b[i + 2] == 0xA9)
+        if !line && b[i] >= 0x20 && !(b[i] is '"' | '\\' | '<' | '>' | '&' | '\'') { continue }
+        if i < from { continue }
+        out.push(text[from..i])
+        if line { out.push(if b[i + 2] == 0xA8 { "\\u2028" } else { "\\u2029" }); from = i + 3 }
+        else {
+            out.push("\\u00")
+            let high = (b[i] / 16).to_u64()
+            let low = (b[i] % 16).to_u64()
+            out.push(hex[high..high + 1])
+            out.push(hex[low..low + 1])
+            from = i + 1
+        }
+    }
+    out.push(text[from..text.len])
+    out.push("\"")
+}

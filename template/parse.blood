@@ -1,0 +1,616 @@
+/// Reads a template into a tree of nodes. All mistakes that don't depend on data are found here.
+namespace template
+
+priv struct Node { at: u64, kind: NodeKind }
+
+priv enum NodeKind {
+    Text { text: str }
+    Print { value: Term, place: Place }
+    /// `{!! !!}`
+    Raw { value: Term }
+    Json { value: Term, place: Place }
+    /// `class="..."` from the entries whose value is true.
+    Class { value: Term }
+    If { branches: Vec<Branch>, otherwise: Vec<Node> }
+    For { key: str, item: str, items: Term, body: Vec<Node>, otherwise: Vec<Node> }
+    Break { when: Option<Term> }
+    Continue { when: Option<Term> }
+    Include { name: str, data: Option<Term> }
+    Yield { name: str, otherwise: Option<Term>, place: Place }
+    /// `show` prints the section here, unless a child template has filled it.
+    Section { name: str, content: SectionContent, show: bool }
+    /// `@parent`: what the section has in the layout.
+    Parent
+    Component { name: str, attributes: Vec<Attribute>, slots: Vec<Slot> }
+}
+
+@derive(Copy, std.Eq)
+priv enum Check { True, Set, Empty }
+
+/// `negate` is for `@unless`.
+priv struct Branch { check: Check, negate: bool, value: Term, body: Vec<Node> }
+
+priv enum SectionContent {
+    Value { value: Term }
+    Body { body: Vec<Node> }
+}
+
+priv struct Attribute { at: u64, name: str, value: Term }
+
+/// The default slot is called `slot`.
+priv struct Slot { name: str, body: Vec<Node> }
+
+priv struct Prop { name: str, otherwise: Option<Term> }
+
+priv struct Template {
+    file: str,
+    source: str,
+    nodes: Vec<Node>,
+    /// The layout, or empty.
+    extends: str,
+    extends_at: u64,
+    props: Vec<Prop>,
+}
+
+priv struct Parser {
+    c: Cursor,
+    html: Html,
+    /// The directive or tag that ended the last body. Empty at the end of the file.
+    ended: str,
+    ended_at: u64,
+    /// The condition, when that directive is `@elseif`.
+    condition: Option<Term>,
+    /// True when the text so far ends in an attribute name that a block then ended.
+    glued: bool,
+    /// The state at the start of each loop around the cursor.
+    loops: Vec<Html>,
+    extends: str,
+    extends_at: u64,
+    props: Vec<Prop>,
+    /// Slots of the component being read.
+    slots: Vec<Slot>,
+    in_section: bool,
+}
+
+priv const BLOCK_WORDS: [str; 27] = [
+    "if", "elseif", "else", "endif", "unless", "endunless", "isset", "endisset", "empty", "endempty",
+    "foreach", "endforeach", "forelse", "endforelse", "break", "continue", "extends", "section",
+    "endsection", "show", "parent", "yield", "include", "props", "json", "class", "verbatim",
+]
+
+/// Blade has these, and we don't.
+priv fn why_not(name: str) -> str {
+    match name {
+        "php" | "endphp" => "templates can't run code; work it out in an expression"
+        "for" | "while" => "use `@foreach`"
+        "switch" | "case" => "use `@if` and `@elseif`"
+        "component" | "slot" => "use `<x-name>` and `<x-slot:name>`"
+        "includeIf" | "includeWhen" => "put `@include` in an `@if`"
+        "each" => "use `@foreach` with `@include`"
+        "push" | "stack" | "once" => "use a `@section`"
+        "hasSection" => "give `@yield` a default"
+        _ => ""
+    }
+}
+
+priv fn parse(file: str, source: str) -> Template fails { Fault } {
+    let p = Parser {
+        c: Cursor { src: source.clone(), at: 0, quote: 0, depth: 0 }, html: html_start(), ended: "", ended_at: 0, condition: .None, glued: false,
+        loops: [], extends: "", extends_at: 0, props: [], slots: [], in_section: false,
+    }
+    let nodes = body(mut p)?
+    if !p.ended.is_empty() { fail syntax(p.ended_at, "`${p.ended}` has nothing to close") }
+    if p.html.spot != .Text { fail bad_place(source.len, "the template ends inside a tag, script, style or comment", "close it in this file") }
+    if !p.extends.is_empty() {
+        for node in nodes {
+            match node.kind {
+                .Section { .. } => {}
+                .Text { text } if text.trim().is_empty() => {}
+                _ => fail syntax(node.at, "this is never shown, because the template extends `${p.extends}`", "put it in a `@section`")
+            }
+        }
+    }
+    Template { file: file.clone(), source: source.clone(), nodes, extends: p.extends.clone(), extends_at: p.extends_at, props: std.mem.take(mut p.props) }
+}
+
+/// Adds template text up to the cursor.
+priv fn flush(mut p: Parser, mut out: Vec<Node>, from: u64, to: u64) {
+    if from >= to { return }
+    let text = p.c.src[from..to].clone()
+    p.glued = false
+    follow(mut p.html, text)
+    out.push(Node { at: from, kind: .Text { text } })
+}
+
+/// Nodes up to a directive or tag that ends a block. That one is read too, and put in `p.ended`.
+priv fn body(mut p: Parser) -> Vec<Node> fails { Fault } {
+    p.c.depth += 1
+    if p.c.depth > MAX_NESTING { fail syntax(p.c.at, "blocks are nested too deeply") }
+    let out: Vec<Node> = []
+    let from = p.c.at
+    p.ended = ""
+    while p.c.at < p.c.src.len {
+        let at = p.c.at
+        let b = byte_at(p.c.src, at)
+        if b == '{' && starts_at(p.c.src, at, "{{--") {
+            let start = line_start(p.c.src, at)
+            flush(mut p, mut out, from, start)
+            let end = try { std.text.find_from(p.c.src, "--}}", at + 4)? } catch { std.NotFound => fail syntax(at, "this comment never ends", "add `--}}`") }
+            p.c.at = end + 4
+            from = after_line(mut p, mut out, start, at)
+        } else if b == '{' && (starts_at(p.c.src, at, "{{") || starts_at(p.c.src, at, "{!!")) {
+            flush(mut p, mut out, from, at)
+            let raw = starts_at(p.c.src, at, "{!!")
+            out.push(output(mut p, raw)?)
+            from = p.c.at
+        } else if b == '@' && starts_at(p.c.src, at + 1, "{{") {
+            // `@{{ x }}` prints `{{ x }}`.
+            flush(mut p, mut out, from, at)
+            let end = try { std.text.find_from(p.c.src, "}}", at)? } catch { std.NotFound => at + 1 }
+            from = at + 1
+            p.c.at = if end > at + 1 { end + 2 } else { at + 3 }
+        } else if b == '@' && byte_at(p.c.src, at + 1) == '@' {
+            flush(mut p, mut out, from, at)
+            from = at + 1
+            p.c.at = at + 2
+            let _ = word(mut p.c)
+        } else if b == '@' {
+            let name = directive_at(p, at, from, mut out)?
+            if name.is_empty() { p.c.at = at + 1; continue }
+            let prints = name is "yield" | "json" | "class" | "include" | "parent"
+            let start = if prints { at } else { line_start(p.c.src, at) }
+            // A block could begin on an earlier directive's line.
+            if start < from { start = from }
+            flush(mut p, mut out, from, start)
+            p.c.at = at + 1 + name.len
+            if name == "verbatim" { from = verbatim(mut p, mut out, at)?; continue }
+            if is_end(p.c, name) {
+                if p.html.spot == .AttributeName { p.html.spot = .InTag; p.glued = true }
+                settle(p.html, at)?
+                if name == "elseif" { p.condition = .Some(argument(mut p)?) }
+                let _ = after_line(mut p, mut out, start, at)
+                p.ended = "@$name"
+                p.ended_at = at
+                p.c.depth -= 1
+                return out
+            }
+            from = directive(mut p, mut out, name, at, start)?
+        } else if b == '<' && (starts_at(p.c.src, at, "<x-") || starts_at(p.c.src, at, "</x-")) {
+            flush(mut p, mut out, from, at)
+            from = at
+            if p.html.spot != .Text { p.c.at = at + 1; continue }
+            if byte_at(p.c.src, at + 1) == '/' {
+                p.c.at = at + 2
+                let name = tag_name(mut p.c)
+                expect(mut p.c, ">")?
+                p.ended = "</$name>"
+                p.ended_at = at
+                p.c.depth -= 1
+                return out
+            }
+            component(mut p, mut out)?
+            from = p.c.at
+        } else { p.c.at += 1 }
+    }
+    p.c.at = p.c.src.len
+    flush(mut p, mut out, from, p.c.src.len)
+    p.ended = ""
+    p.ended_at = p.c.src.len
+    p.c.depth -= 1
+    out
+}
+
+/// The start of the line when only blanks come before `at`, else `at`.
+priv fn line_start(src: str, at: u64) -> u64 {
+    let start = at
+    while start > 0 && (byte_at(src, start - 1) == ' ' || byte_at(src, start - 1) == '\t') { start -= 1 }
+    if start == 0 || byte_at(src, start - 1) == '\n' { start } else { at }
+}
+
+/// Leaves out the whole line of a directive that is alone on it, so that it leaves no blank line.
+/// Returns where the text goes on.
+priv fn after_line(mut p: Parser, mut out: Vec<Node>, start: u64, at: u64) -> u64 {
+    let end = p.c.at
+    while byte_at(p.c.src, end) is ' ' | '\t' | '\r' { end += 1 }
+    let whole = (start == 0 || byte_at(p.c.src, start - 1) == '\n') && (end >= p.c.src.len || byte_at(p.c.src, end) == '\n')
+    if whole { p.c.at = if end < p.c.src.len { end + 1 } else { end } }
+    else { flush(mut p, mut out, start, at) }
+    p.c.at
+}
+
+/// The directive at an `@`, or nothing when it is text, such as an address or a CSS rule.
+priv fn directive_at(p: Parser, at: u64, from: u64, mut out: Vec<Node>) -> str fails { Fault } {
+    let end = at + 1
+    while is_letter(byte_at(p.c.src, end)) || is_digit(byte_at(p.c.src, end)) { end += 1 }
+    let name = p.c.src[at + 1..end].clone()
+    let known = false
+    for w in BLOCK_WORDS { if w == name { known = true } }
+    let before = if at > 0 { byte_at(p.c.src, at - 1) } else { 0 }
+    if is_letter(before) || is_digit(before) {
+        // `me@section.com` is an address, but `yes@endif` ends a block.
+        return if known && !(byte_at(p.c.src, end) is '.' | '-') { name } else { "" }
+    }
+    if known { return name }
+    if name.is_empty() { return "" }
+    // The text before this has to count for knowing where we are.
+    let html = p.html.clone()
+    follow(mut html, p.c.src[from..at])
+    if html.spot is .Style | .Script | .Comment | .InTag { return "" }
+    let called = byte_at(p.c.src, end) == '('
+    let why = why_not(name)
+    if !why.is_empty() && (called || name is "php" | "endphp" | "once") { fail syntax(at, "there is no `@$name` here", why) }
+    if called || name.starts_with("end") {
+        let words: Vec<str> = []
+        for w in BLOCK_WORDS { words.push("@$w") }
+        fail syntax(at, "there is no directive `@$name`", did_you_mean("@$name", words, "write `@@$name` to print it as text"))
+    }
+    ""
+}
+
+/// `@empty` ends the first part of a `@forelse`, and `@empty(x)` begins a block.
+priv fn is_end(c: Cursor, name: str) -> bool {
+    match name {
+        "empty" => byte_at(c.src, c.at) != '('
+        "else" | "elseif" | "show" => true
+        _ => name.starts_with("end")
+    }
+}
+
+priv fn output(mut p: Parser, raw: bool) -> Node fails { Fault } {
+    let at = p.c.at
+    let where = if raw {
+        if p.html.spot != .Text { fail bad_place(at, "`{!! !!}` only works between tags") }
+        Place.Text
+    } else { place(mut p.html, at)? }
+    p.c.at += if raw { 3 } else { 2 }
+    let value = expression(mut p.c)?
+    skip_blank(mut p.c)
+    let end = if raw { "!!}" } else { "}}" }
+    if !take(mut p.c, end) { fail syntax(p.c.at, "expected `$end`", hint_here(p.c)) }
+    Node { at: value.at, kind: if raw { .Raw { value } } else { .Print { value, place: where } } }
+}
+
+priv fn verbatim(mut p: Parser, mut out: Vec<Node>, at: u64) -> u64 fails { Fault } {
+    let from = after_line(mut p, mut out, line_start(p.c.src, at), at)
+    let end = try { std.text.find_from(p.c.src, "@endverbatim", from)? } catch { std.NotFound => fail syntax(at, "`@verbatim` is never closed", "add `@endverbatim`") }
+    let start = line_start(p.c.src, end)
+    if start < from { start = from }
+    flush(mut p, mut out, from, start)
+    p.c.at = end + "@endverbatim".len
+    after_line(mut p, mut out, start, end)
+}
+
+priv fn directive(mut p: Parser, mut out: Vec<Node>, name: str, at: u64, start: u64) -> u64 fails { Fault } {
+    match name {
+        "yield" | "json" | "class" | "include" | "parent" => {
+            let kind = printing(mut p, name, at)?
+            out.push(Node { at, kind })
+            return p.c.at
+        }
+        "break" | "continue" => {
+            if p.loops.is_empty() { fail syntax(at, "`@$name` is not in a loop") }
+            settle(p.html, at)?
+            let _ = join_paths(p.loops[p.loops.len() - 1], p.html, at)?
+            let when: Option<Term> = if byte_at(p.c.src, p.c.at) == '(' { .Some(argument(mut p)?) } else { .None }
+            let _ = after_line(mut p, mut out, start, at)
+            out.push(Node { at, kind: if name == "break" { .Break { when } } else { .Continue { when } } })
+            return p.c.at
+        }
+        "extends" => {
+            if !p.extends.is_empty() { fail syntax(at, "a template can extend only one layout") }
+            expect(mut p.c, "(")?
+            skip_blank(mut p.c)
+            p.extends_at = p.c.at
+            p.extends = literal(mut p.c, "the name of the layout")?
+            expect(mut p.c, ")")?
+            return after_line(mut p, mut out, start, at)
+        }
+        "props" => {
+            props(mut p, at)?
+            return after_line(mut p, mut out, start, at)
+        }
+        "section" => return section(mut p, mut out, at, start)?
+        _ => {}
+    }
+    settle(p.html, at)?
+    if name == "foreach" || name == "forelse" { return repeat(mut p, mut out, name, at, start)? }
+    choose(mut p, mut out, name, at, start)?
+}
+
+/// `(expression)`
+priv fn argument(mut p: Parser) -> Term fails { Fault } {
+    expect(mut p.c, "(")?
+    let value = expression(mut p.c)?
+    expect(mut p.c, ")")?
+    value
+}
+
+priv fn printing(mut p: Parser, name: str, at: u64) -> NodeKind fails { Fault } {
+    match name {
+        "json" => {
+            let where = json_place(mut p.html, at)?
+            .Json { value: argument(mut p)?, place: where }
+        }
+        "class" => {
+            if p.html.spot != .InTag { fail bad_place(at, "`@class` goes in a tag, after a space", "write `<a @class([...])>`") }
+            .Class { value: argument(mut p)? }
+        }
+        "parent" => {
+            if !p.in_section || p.html.spot != .Text { fail syntax(at, "`@parent` goes in a `@section`, between tags") }
+            .Parent
+        }
+        "yield" => {
+            let where = place(mut p.html, at)?
+            if where == .InTag { fail bad_place(at, "`@yield` can't go between attributes") }
+            expect(mut p.c, "(")?
+            let section = literal(mut p.c, "the name of the section")?
+            let otherwise: Option<Term> = if take(mut p.c, ",") { .Some(expression(mut p.c)?) } else { .None }
+            expect(mut p.c, ")")?
+            .Yield { name: section, otherwise, place: where }
+        }
+        _ => {
+            if p.html.spot != .Text { fail bad_place(at, "`@include` goes between tags") }
+            expect(mut p.c, "(")?
+            let file = literal(mut p.c, "the name of the template")?
+            let data: Option<Term> = if take(mut p.c, ",") { .Some(expression(mut p.c)?) } else { .None }
+            expect(mut p.c, ")")?
+            .Include { name: file, data }
+        }
+    }
+}
+
+priv fn props(mut p: Parser, at: u64) fails { Fault } {
+    if !p.props.is_empty() { fail syntax(at, "`@props` can be given once") }
+    expect(mut p.c, "(")?
+    expect(mut p.c, "[")?
+    while !take(mut p.c, "]") {
+        skip_blank(mut p.c)
+        let name_at = p.c.at
+        let name = literal(mut p.c, "the name of a prop")?
+        if !is_name(name) { fail syntax(name_at, "`$name` can't be the name of a prop", "use letters, digits and `_`") }
+        for other in p.props { if other.name == name { fail syntax(name_at, "the prop `$name` is given twice") } }
+        let otherwise: Option<Term> = if take(mut p.c, "=>") { .Some(expression(mut p.c)?) } else { .None }
+        p.props.push(Prop { name, otherwise })
+        if !take(mut p.c, ",") { expect(mut p.c, "]")?; break }
+    }
+    expect(mut p.c, ")")?
+}
+
+priv fn is_name(name: str) -> bool {
+    let b: [u8] = name
+    for i in 0..b.len { if !is_letter(b[i]) && (i == 0 || !is_digit(b[i])) { return false } }
+    b.len > 0
+}
+
+priv fn section(mut p: Parser, mut out: Vec<Node>, at: u64, start: u64) -> u64 fails { Fault } {
+    if p.html.spot != .Text { fail bad_place(at, "`@section` goes between tags") }
+    expect(mut p.c, "(")?
+    let name = literal(mut p.c, "the name of the section")?
+    if take(mut p.c, ",") {
+        let value = expression(mut p.c)?
+        expect(mut p.c, ")")?
+        let from = after_line(mut p, mut out, start, at)
+        never_shown(p, at, name)?
+        out.push(Node { at, kind: .Section { name, content: .Value { value }, show: false } })
+        return from
+    }
+    expect(mut p.c, ")")?
+    let _ = after_line(mut p, mut out, start, at)
+    let inside = p.in_section
+    let loops = std.mem.take(mut p.loops)
+    p.in_section = true
+    let nodes = closed(mut p, at, "section", ["@endsection", "@show"])?
+    p.in_section = inside
+    p.loops = loops
+    if p.html.spot != .Text { fail bad_place(p.ended_at, "the section ends inside a tag, script, style or comment") }
+    let show = p.ended == "@show"
+    if !show { never_shown(p, at, name)? }
+    out.push(Node { at, kind: .Section { name, content: .Body { body: nodes }, show } })
+    p.c.at
+}
+
+/// A section without `@show` only fills the layout.
+priv fn never_shown(p: Parser, at: u64, name: str) fails { Fault } {
+    if p.extends.is_empty() || p.in_section || p.c.depth > 1 {
+        fail syntax(at, "the section `$name` is never shown", "end it with `@show`, or put `@extends` at the top of the file")
+    }
+}
+
+/// A body that has to end with one of `ends`.
+priv fn closed(mut p: Parser, at: u64, name: str, ends: Vec<str>) -> Vec<Node> fails { Fault } {
+    let nodes = body(mut p)?
+    if p.ended.is_empty() { fail syntax(at, "`@$name` is never closed", "add `${ends[0]}`") }
+    if !ends.contains(p.ended) { fail syntax(p.ended_at, "`${p.ended}` comes before the end of `@$name`", "add `${ends[0]}` first") }
+    nodes
+}
+
+priv fn choose(mut p: Parser, mut out: Vec<Node>, name: str, at: u64, start: u64) -> u64 fails { Fault } {
+    let check: Check = match name { "isset" => .Set, "empty" => .Empty, _ => .True }
+    let end = "@end$name"
+    let branches: Vec<Branch> = []
+    let otherwise: Vec<Node> = []
+    let value = argument(mut p)?
+    let _ = after_line(mut p, mut out, start, at)
+    let before = p.html.clone()
+    let ends: Vec<str> = if name == "if" { ["@endif", "@else", "@elseif"] } else { [end.clone(), "@else"] }
+    p.glued = false
+    let nodes = closed(mut p, at, name, ends)?
+    let after = p.html.clone()
+    let glued = p.glued
+    branches.push(Branch { check, negate: name == "unless", value, body: nodes })
+    while p.ended == "@elseif" {
+        let .Some(condition) = std.mem.replace(mut p.condition, .None) else { break }
+        p.html = before.clone()
+        p.glued = false
+        let more = closed(mut p, at, name, ["@endif", "@else", "@elseif"])?
+        after = join_paths(after, p.html, p.ended_at)?
+        glued = glued || p.glued
+        branches.push(Branch { check: .True, negate: false, value: condition, body: more })
+    }
+    if p.ended == "@else" {
+        p.html = before.clone()
+        p.glued = false
+        otherwise = closed(mut p, at, name, [end.clone()])?
+        after = join_paths(after, p.html, p.ended_at)?
+        glued = glued || p.glued
+    } else { after = join_paths(after, before, p.ended_at)? }
+    p.html = after
+    let next = byte_at(p.c.src, p.c.at)
+    if glued && !is_blank(next) && next != '/' && next != '>' {
+        fail bad_place(p.c.at, "add a space here, so that this doesn't join the attribute before it")
+    }
+    p.glued = glued
+    out.push(Node { at, kind: .If { branches, otherwise } })
+    p.c.at
+}
+
+priv fn repeat(mut p: Parser, mut out: Vec<Node>, name: str, at: u64, start: u64) -> u64 fails { Fault } {
+    expect(mut p.c, "(")?
+    let items = expression(mut p.c)?
+    expect(mut p.c, "as")?
+    let key = ""
+    let item = loop_name(mut p.c)?
+    if take(mut p.c, "=>") { key = std.mem.replace(mut item, ""); item = loop_name(mut p.c)? }
+    expect(mut p.c, ")")?
+    let _ = after_line(mut p, mut out, start, at)
+    let before = p.html.clone()
+    p.loops.push(before.clone())
+    let end = "@end$name"
+    let ends: Vec<str> = if name == "forelse" { ["@empty", end.clone()] } else { [end.clone()] }
+    p.glued = false
+    let nodes = closed(mut p, at, name, ends)?
+    if p.glued { fail bad_place(p.ended_at, "add a space before this, so that the attributes don't join up") }
+    p.loops.truncate(p.loops.len() - 1)
+    let after = join_paths(before, p.html, p.ended_at)?
+    if before.spot == .Quoted && is_url_attribute(before.attribute) && before.url != p.html.url {
+        fail bad_place(at, "a loop can't build the start of a link", "start the link with `/` or `https://`")
+    }
+    let otherwise: Vec<Node> = []
+    if name == "forelse" {
+        if p.ended != "@empty" { fail syntax(p.ended_at, "`@forelse` needs an `@empty` part", "add `@empty`, or use `@foreach`") }
+        p.html = before.clone()
+        otherwise = closed(mut p, at, name, [end.clone()])?
+        if p.glued { fail bad_place(p.ended_at, "add a space before this, so that the attributes don't join up") }
+        after = join_paths(after, p.html, p.ended_at)?
+    }
+    p.html = after
+    out.push(Node { at, kind: .For { key, item, items, body: nodes, otherwise } })
+    p.c.at
+}
+
+priv fn loop_name(mut c: Cursor) -> str fails { Fault } {
+    skip_blank(mut c)
+    let at = c.at
+    let name = word(mut c)
+    if name.is_empty() { fail syntax(at, "expected a name", if byte_at(c.src, at) == 0x24 { "names don't start with `$$`" } else { "" }) }
+    if name == "loop" { fail syntax(at, "`loop` is taken: it says how far the loop is") }
+    name
+}
+
+/// `x-card` or `x-forms.input`
+priv fn tag_name(mut c: Cursor) -> str {
+    let from = c.at
+    while is_letter(byte_at(c.src, c.at)) || is_digit(byte_at(c.src, c.at)) || byte_at(c.src, c.at) is '-' | '.' | ':' { c.at += 1 }
+    c.src[from..c.at].clone()
+}
+
+priv fn component(mut p: Parser, mut out: Vec<Node>) fails { Fault } {
+    let at = p.c.at
+    p.c.at += 1
+    let tag = tag_name(mut p.c)
+    let is_slot = tag.starts_with("x-slot:")
+    let name = if is_slot { tag["x-slot:".len..tag.len].clone() } else { tag["x-".len..tag.len].clone() }
+    if name.is_empty() || name.contains(":") { fail syntax(at, "`<$tag>` is not a component", "write `<x-name>`, or `<x-slot:name>` in a component") }
+    let (attributes, closed_itself) = attributes(mut p)?
+    if is_slot {
+        if !is_name(name) || name is "slot" | "attributes" { fail syntax(at, "`$name` can't be the name of a slot") }
+        if !attributes.is_empty() { fail syntax(attributes[0].at, "a slot can't have attributes") }
+    }
+    // Directives in here can't end or break blocks outside.
+    let around = std.mem.take(mut p.slots)
+    let loops = std.mem.take(mut p.loops)
+    let nodes: Vec<Node> = []
+    if !closed_itself {
+        nodes = body(mut p)?
+        if p.ended.is_empty() { fail syntax(at, "`<$tag>` is never closed", "add `</$tag>`, or write `<$tag />`") }
+        if p.ended != "</$tag>" { fail syntax(p.ended_at, "`${p.ended}` comes before the end of `<$tag>`", "add `</$tag>` first") }
+        if p.html.spot != .Text { fail bad_place(p.ended_at, "`<$tag>` ends inside a tag, script, style or comment") }
+    }
+    let slots = std.mem.replace(mut p.slots, around)
+    p.loops = loops
+    if is_slot {
+        if !slots.is_empty() { fail syntax(at, "a slot can't have slots of its own") }
+        for other in p.slots { if other.name == name { fail syntax(at, "the slot `$name` is given twice") } }
+        p.slots.push(Slot { name, body: nodes })
+        return
+    }
+    slots.push(Slot { name: "slot", body: nodes })
+    out.push(Node { at, kind: .Component { name: "components.$name", attributes, slots } })
+}
+
+/// The attributes of a component tag, and whether it ends in `/>`.
+priv fn attributes(mut p: Parser) -> (Vec<Attribute>, bool) fails { Fault } {
+    let out: Vec<Attribute> = []
+    while true {
+        skip_blank(mut p.c)
+        if take(mut p.c, "/>") { return (out, true) }
+        if take(mut p.c, ">") { return (out, false) }
+        let at = p.c.at
+        let bound = byte_at(p.c.src, at) == ':'
+        if bound { p.c.at += 1 }
+        let from = p.c.at
+        while byte_at(p.c.src, p.c.at) is '-' | '_' | ':' | '.' | '@' || is_letter(byte_at(p.c.src, p.c.at)) || is_digit(byte_at(p.c.src, p.c.at)) { p.c.at += 1 }
+        let name = p.c.src[from..p.c.at].clone()
+        if name.is_empty() {
+            fail syntax(at, "expected an attribute, `>` or `/>`", if starts_at(p.c.src, at, "{{") { "give values as `:name=\"value\"`" } else { "" })
+        }
+        for other in out { if other.name == name { fail syntax(at, "`$name` is given twice") } }
+        if byte_at(p.c.src, p.c.at) != '=' {
+            if bound { fail syntax(at, "`:$name` needs a value") }
+            out.push(Attribute { at, name, value: Term { at, kind: .Bool { value: true } } })
+            continue
+        }
+        p.c.at += 1
+        let quote = byte_at(p.c.src, p.c.at)
+        if quote != '"' && quote != '\'' { fail syntax(p.c.at, "expected a value in quotes") }
+        p.c.at += 1
+        let value = if bound {
+            p.c.quote = quote
+            let v = expression(mut p.c)?
+            skip_blank(mut p.c)
+            p.c.quote = 0
+            if byte_at(p.c.src, p.c.at) != quote { fail syntax(p.c.at, "expected the closing quote", hint_here(p.c)) }
+            p.c.at += 1
+            v
+        } else { joined(mut p.c, quote, at)? }
+        if is_code_attribute(name) && !(value.kind is .Str { .. }) {
+            fail bad_place(at, "a value can't go in `$name`, because that attribute holds code", "put it in a data- attribute and read it from there")
+        }
+        out.push(Attribute { at, name, value })
+    }
+    (out, false)
+}
+
+/// `Hi {{ name }}`, up to the closing quote.
+priv fn joined(mut c: Cursor, quote: u8, at: u64) -> Term fails { Fault } {
+    let parts: Vec<Term> = []
+    let from = c.at
+    while byte_at(c.src, c.at) != quote {
+        if c.at >= c.src.len { fail syntax(at, "this value never ends", "add the closing quote") }
+        if starts_at(c.src, c.at, "{!!") { fail syntax(c.at, "`{!! !!}` can't go in an attribute", "use `{{ }}`") }
+        if starts_at(c.src, c.at, "{{") {
+            if c.at > from { parts.push(Term { at: from, kind: .Str { text: c.src[from..c.at].clone() } }) }
+            c.at += 2
+            c.quote = quote
+            parts.push(expression(mut c)?)
+            c.quote = 0
+            expect(mut c, "}}")?
+            from = c.at
+        } else { c.at += 1 }
+    }
+    let rest = c.src[from..c.at].clone()
+    c.at += 1
+    if parts.is_empty() { return Term { at, kind: .Str { text: rest } } }
+    if !rest.is_empty() { parts.push(Term { at: from, kind: .Str { text: rest } }) }
+    Term { at, kind: .Join { parts } }
+}

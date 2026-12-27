@@ -6,12 +6,14 @@ pub struct Site {
     pub config: Option<Config>,
     /// Sorted by path, drafts included.
     pub pages: Vec<Page>,
+    /// From `templates/`. Only complete when there are no problems.
+    pub templates: template.Set,
     pub problems: Vec<Problem>,
 }
 
 /// Reads everything it can, so one run reports every broken file.
 pub fn load(dir: str) -> Site needs { std.sys.Fs } {
-    let site = Site { config: .None, pages: [], problems: [] }
+    let site = Site { config: .None, pages: [], templates: template.Set.new(), problems: [] }
     let config_file = under(dir, "site.toml")
     if !exists(config_file) {
         site.problems.push(Problem {
@@ -25,6 +27,7 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
     if read(config_file, mut site.problems) is .Some(text) {
         site.config = Config.parse(config_file, text, mut site.problems)
     }
+    load_templates(under(dir, "templates"), mut site)
     let root = under(dir, "content")
     if !exists(root) {
         site.problems.push(Problem {
@@ -34,7 +37,7 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
         return site
     }
     let paths: Vec<str> = []
-    walk(root, "", mut paths, mut site.problems)
+    walk(root, "", CONTENT, mut paths, mut site.problems)
     paths.sort()
     for path in paths {
         let file = std.path.join(root, path)
@@ -49,6 +52,40 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
     site
 }
 
+/// `templates/layouts/post.html` is called `layouts.post`.
+priv fn load_templates(root: str, mut site: Site) needs { std.sys.Fs } {
+    if !exists(root) { return }
+    let paths: Vec<str> = []
+    walk(root, "", TEMPLATES, mut paths, mut site.problems)
+    paths.sort()
+    let complete = true
+    for path in paths {
+        let file = std.path.join(root, path)
+        let name = path[0..path.len - ".html".len].clone()
+        if name.contains(".") {
+            site.problems.push(Problem {
+                code: "template-file-name", file, message: "a dot in this name would be read as a folder",
+                fix: .Some("use a dash"),
+            })
+            complete = false
+            continue
+        }
+        let .Some(text) = read(file, mut site.problems) else { complete = false; continue }
+        try { site.templates.add(name.replace("/", "."), file, text)? } catch {
+            e => { site.problems.push(template_problem(e)); complete = false }
+        }
+    }
+    // With a file missing, templates that use it would be blamed for it.
+    if complete { for e in site.templates.check() { site.problems.push(template_problem(e)) } }
+}
+
+priv fn template_problem(e: template.Error) -> Problem {
+    Problem {
+        code: e.code.clone(), file: e.file.clone(), at: .Some(Position { line: e.line, column: e.column }),
+        message: e.message.clone(), fix: if e.fix.is_empty() { .None } else { .Some(e.fix.clone()) },
+    }
+}
+
 /// Paths in problems start where the user is, without a needless `./`.
 priv fn under(dir: str, name: str) -> str { if dir == "." { name.clone() } else { std.path.join(dir, name) } }
 
@@ -57,7 +94,13 @@ priv fn exists(path: str) -> bool needs { std.sys.Fs } {
     try { std.sys.Fs.exists(path)? } catch { std.sys.IoError { .. } => true }
 }
 
-priv fn walk(root: str, inside: str, mut out: Vec<str>, mut problems: Vec<Problem>) needs { std.sys.Fs } {
+/// What belongs in a folder of a site.
+priv struct Kind { ending: str, code: str, message: str }
+
+priv const CONTENT: Kind = Kind { ending: ".md", code: "content-not-markdown", message: "only .md files belong in content/" }
+priv const TEMPLATES: Kind = Kind { ending: ".html", code: "template-not-html", message: "only .html files belong in templates/" }
+
+priv fn walk(root: str, inside: str, belongs: Kind, mut out: Vec<str>, mut problems: Vec<Problem>) needs { std.sys.Fs } {
     let folder = if inside.is_empty() { root.clone() } else { std.path.join(root, inside) }
     let entries = try { std.sys.Fs.list(folder)? } catch {
         std.sys.IoError { kind, .. } => {
@@ -69,15 +112,15 @@ priv fn walk(root: str, inside: str, mut out: Vec<str>, mut problems: Vec<Proble
         if e.name.starts_with(".") { continue }
         let path = if inside.is_empty() { e.name.clone() } else { "$inside/${e.name}" }
         if e.kind is .Dir {
-            walk(root, path, mut out, mut problems)
-        } else if e.kind is .File && e.name.ends_with(".md") {
+            walk(root, path, belongs, mut out, mut problems)
+        } else if e.kind is .File && e.name.ends_with(belongs.ending) {
             out.push(path)
         } else {
             let link = e.kind is .Symlink
             problems.push(Problem {
-                code: if link { "content-link" } else { "content-not-markdown" },
+                code: if link { "content-link" } else { belongs.code.clone() },
                 file: std.path.join(root, path),
-                message: if link { "links aren't followed, because they can point outside the site" } else { "only .md files belong in content/" },
+                message: if link { "links aren't followed, because they can point outside the site" } else { belongs.message.clone() },
                 fix: .Some(if link { "copy the file here" } else { "move it to static/" }),
             })
         }

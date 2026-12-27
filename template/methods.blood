@@ -1,0 +1,176 @@
+/// What can be called on a value, as in `page.title.upper()`.
+namespace template
+
+priv const METHODS: [str; 13] = ["upper", "lower", "limit", "count", "first", "last", "take", "reverse", "join", "contains", "date", "merge", "only"]
+
+priv fn method_exists(name: str) -> bool {
+    for m in METHODS { if m == name { return true } }
+    false
+}
+
+priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, at: u64) -> Ref fails { Fault } {
+    if !method_exists(name) {
+        let known: Vec<str> = []
+        for m in METHODS { known.push(m.clone()) }
+        fail bad_name(at, "there is no method `$name`", did_you_mean(name, known, "there are: ${std.text.join(known, ", ")}"))
+    }
+    let wanted = match name { "limit" | "take" | "join" | "contains" | "date" | "merge" | "only" => 1u64, _ => 0u64 }
+    if args.len() != wanted { fail bad_value(at, "`$name` takes ${if wanted == 0 { "nothing" } else { "one value" }} in its brackets") }
+    let v = evaluate(g, mut s, base)?
+    if name == "merge" { return merge(g, mut s, v, args[0], at)? }
+    let arg = if wanted == 1 { evaluate(g, mut s, args[0])? } else { v }
+    let d = look(g.store, s.page, v)
+    let a = look(g.store, s.page, arg)
+    match d {
+        .Str { text } => match name {
+            "upper" => { let out = text.upper(); return s.page.text(out) }
+            "lower" => { let out = text.lower(); return s.page.text(out) }
+            "limit" => { let n = amount(a, at)?; let out = limit(text, n); return s.page.text(out) }
+            "count" => { let n = std.text.char_count(text).to_i64(); return s.page.int(n) }
+            "contains" => if a is .Str { text: part } { let yes = text.contains(part); return s.page.bool(yes) }
+            "date" => if a is .Str { text: format } { let out = date(text, format, at)?; return s.page.text(out) }
+            _ => {}
+        }
+        .List { items } => match name {
+            "count" => { let n = items.len().to_i64(); return s.page.int(n) }
+            "first" | "last" => {
+                if items.is_empty() { return s.page.null() }
+                return if name == "first" { items[0] } else { items[items.len() - 1] }
+            }
+            "take" => {
+                let out: Vec<Ref> = []
+                let n = std.num.min(amount(a, at)?, items.len())
+                for i in 0..n { out.push(items[i]) }
+                return s.page.list(out)
+            }
+            "reverse" => { let out = items.clone(); out.reverse(); return s.page.list(out) }
+            "join" => if a is .Str { text: between } {
+                let out = ""
+                for i in 0..items.len() {
+                    if i > 0 { out.push(between) }
+                    out.push(printable(look(g.store, s.page, items[i]), at)?)
+                }
+                return s.page.text(out)
+            }
+            "contains" => {
+                let yes = false
+                for item in items { if is_equal(look(g.store, s.page, item), a, at)? { yes = true } }
+                return s.page.bool(yes)
+            }
+            _ => {}
+        }
+        .Dict { keys, .. } => match name {
+            "count" => { let n = keys.len().to_i64(); return s.page.int(n) }
+            "contains" => if a is .Str { text } { let yes = keys.contains(text); return s.page.bool(yes) }
+            _ => {}
+        }
+        .Attributes { keys, values } => if name == "only" && a is .List { items } {
+            let names: Vec<str> = []
+            let kept: Vec<Ref> = []
+            for i in 0..keys.len() {
+                for item in items {
+                    if look(g.store, s.page, item) is .Str { text } && text == keys[i] { names.push(keys[i].clone()); kept.push(values[i]) }
+                }
+            }
+            return put(mut s.page, .Attributes { keys: names, values: kept })
+        }
+        _ => {}
+    }
+    let given = if wanted == 1 { " with ${kind_of(a)}" } else { "" }
+    fail bad_value(at, "`$name` doesn't work on ${kind_of(d)}$given")
+}
+
+priv fn amount(d: Data, at: u64) -> u64 fails { Fault } {
+    match d {
+        .Int { value } if value >= 0 => value.to_u64()
+        other => fail bad_value(at, "this needs a number of 0 or more, not ${kind_of(other)}")
+    }
+}
+
+/// The first `count` characters, with `…` when some are left out.
+priv fn limit(text: str, count: u64) -> str {
+    let b: [u8] = text
+    let seen = 0u64
+    let end = b.len
+    for i in 0..b.len {
+        if b[i] >= 0x80 && b[i] < 0xC0 { continue }
+        if seen == count { end = i; break }
+        seen += 1
+    }
+    if end == b.len { "$text" } else { "${text[0..end].trim()}…" }
+}
+
+/// Letters as in PHP: `j F Y` gives `31 January 2027`. A backslash keeps a letter as it is.
+priv fn date(text: str, format: str, at: u64) -> str fails { Fault } {
+    let d = try { std.time.parse_date(text)? } catch { std.Malformed { .. } => fail bad_value(at, "`$text` is not a date", "dates look like 2027-01-31") }
+    let iso: str = std.time.format_date(d)
+    let out = ""
+    let b: [u8] = format
+    let i = 0u64
+    let from = 0u64
+    while i < b.len {
+        let part: str = match b[i] {
+            'Y' => iso[0..4].clone()
+            'y' => iso[2..4].clone()
+            'm' => iso[5..7].clone()
+            'd' => iso[8..10].clone()
+            'n' => if iso[5..6] == "0" { iso[6..7].clone() } else { iso[5..7].clone() }
+            'j' => if iso[8..9] == "0" { iso[9..10].clone() } else { iso[8..10].clone() }
+            'F' => std.time.month_long(d.month)
+            'M' => std.time.month_short(d.month)
+            'l' => std.time.weekday_long(std.time.weekday(d))
+            'D' => std.time.weekday_short(std.time.weekday(d))
+            '\\' => ""
+            other => {
+                if is_letter(other) && other != '_' { fail bad_value(at, "`${text_byte(other)}` is not a part of a date", "use d, j, D, l, m, n, M, F, y or Y, and a backslash before other letters") }
+                i += 1
+                continue
+            }
+        }
+        out.push(format[from..i])
+        out.push(part)
+        if b[i] == '\\' {
+            // Keep the next character, whatever it is.
+            from = i + 1
+            i += 1
+            if i < b.len && b[i] < 0x80 { i += 1 }
+        } else { i += 1; from = i }
+    }
+    out.push(format[from..format.len])
+    out
+}
+
+/// Defaults for attributes. Classes are added up, and for the rest what was given wins.
+priv fn merge(g: Globals, mut s: State, base: Ref, more: Term, at: u64) -> Ref fails { Fault } {
+    if !(look(g.store, s.page, base) is .Attributes { .. }) { fail bad_value(at, "`merge` only works on `attributes`") }
+    let .Array { keys: key_terms, values: value_terms } = more.kind else { fail bad_value(more.at, "write the attributes out: `attributes.merge(['class' => 'card'])`") }
+    let names: Vec<str> = []
+    let given: Vec<Ref> = []
+    for i in 0..value_terms.len() {
+        if i >= key_terms.len() { fail bad_value(more.at, "give every attribute a name: `['class' => 'card']`") }
+        let .Str { text: key } = key_terms[i].kind else { fail bad_value(key_terms[i].at, "write the name of the attribute out") }
+        if is_code_attribute(key) && !(value_terms[i].kind is .Str { .. }) { fail bad_place(value_terms[i].at, "a value can't go in `$key`, because that attribute holds code") }
+        if !is_attribute_name(key) { fail bad_value(key_terms[i].at, "`$key` can't be the name of an attribute") }
+        names.push(key.clone())
+        given.push(evaluate(g, mut s, value_terms[i])?)
+    }
+    let (keys, values): (Vec<str>, Vec<Ref>) = match look(g.store, s.page, base) {
+        .Attributes { keys, values } => (keys.clone(), values.clone())
+        _ => ([], [])
+    }
+    for i in 0..keys.len() {
+        if find_key(names, keys[i]) is .Some(j) {
+            if keys[i] == "class" {
+                let both = "${printable(look(g.store, s.page, given[j]), at)?} ${printable(look(g.store, s.page, values[i]), at)?}"
+                given[j] = s.page.text(both)
+            } else { given[j] = values[i] }
+        } else { names.push(keys[i].clone()); given.push(values[i]) }
+    }
+    put(mut s.page, .Attributes { keys: names, values: given })
+}
+
+priv fn is_attribute_name(name: str) -> bool {
+    let b: [u8] = name
+    for i in 0..b.len { if !is_letter(b[i]) && !is_digit(b[i]) && !(b[i] is '-' | ':' | '.' | '@') { return false } }
+    b.len > 0
+}

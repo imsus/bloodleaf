@@ -59,15 +59,21 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 ## M3: Templates
 
-- **Objective:** variables, `if`, `for`, `include`, `extends`/`block`, filters.
-- **Files:** `template.blood`, `template/`.
+**Built.** All criteria pass on macOS. Decided along the way:
+
+- The language is Blade-like, not Jinja-like, with sections and components.
+- It is a package of its own in this repository. No existing engine fits, see
+  [RESEARCH.md](RESEARCH.md#template-engines).
+- `check` also reads `templates/`. Printing pages with them comes with M4.
+
+- **Objective:** values, conditions, loops, includes, layouts with sections, components with slots.
+- **Files:** `template/`, `source.blood`, [TEMPLATES.md](TEMPLATES.md).
 - **Depends on:** M0. Can be built alongside M1 and M2.
-- **First step:** a short spike on `blood-html-template`, then decide.
 - **Accept when:** an unknown variable names the template, line and column; include cycles are
   errors; text is escaped by default.
-- **Tests:** each construct, each error, and a property test for escaping. Property tests: no template traps,
-  and text from a page is always escaped in the HTML.
-- **Blood risk:** the largest unknown. The evaluator is proven; the parser and inheritance aren't.
+- **Tests:** each construct, most errors, and three property tests: page text never adds markup to a
+  fixed page or to random templates, and no random template traps.
+- **Blood risk:** none left for M4. 5,000 pages with 5,000 shared posts render in about 0.05 s.
 
 ## M4: Build
 

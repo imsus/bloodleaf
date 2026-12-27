@@ -60,29 +60,39 @@ Wrapping `md` and `http` in one file each limits what a Blood upgrade can break.
 
 ## Templates
 
-Runtime templates are the largest custom piece. Syntax follows Jinja, which Zola and Eleventy users
-already know.
+The language works like Laravel's Blade, with both of its styles: sections (`@extends`, `@section`,
+`@yield`) and components (`<x-card>`, slots, `@props`). [TEMPLATES.md](TEMPLATES.md) describes it.
+
+It is our own package, `template/`, in this repository's workspace. It takes text and gives HTML,
+has no capabilities, and knows nothing about sites.
 
 ```mermaid
 flowchart LR
-    S[Template text] --> L[Lexer] --> P[Parser] --> N[Node tree]
-    N --> R[Resolve extends and include<br/>reject cycles]
-    R --> V[Evaluate per page<br/>shared across workers]
+    S[Template text] --> P[Parse<br/>follows the HTML around each value]
+    P --> C[Check all templates together<br/>names, props, circles]
+    C --> R[Render per page<br/>shared globals]
 ```
 
-- **MVP syntax:** `{{ page.title }}`, `if`/`else`, `for`, `include`, `extends`/`block`, and a fixed
-  set of filters.
-- **Values:** one enum: `None`, `Bool`, `Int`, `Str`, `Html`, `List`, `Table`.
-- **Escaping:** `Str` is always HTML-escaped. Only `Html`, which `page.content` has, prints raw. No
-  `safe` filter is needed for the common case.
-- **Limit:** this is safe for text and quoted attributes. It is not context-aware inside
-  `<script>`, `<style>` or URLs, and the docs must say so.
-- **Missing variables are errors** with the template's file and line.
-- **Filters** are an enum matched in one function, because stored closures can't capture.
+| File | Does |
+| --- | --- |
+| `expression.blood` | Reads what is between `{{ }}` and in brackets |
+| `html.blood` | Knows whether a value is in text, an attribute, a link or a script |
+| `parse.blood` | Builds the tree; finds every mistake that doesn't depend on data |
+| `evaluate.blood`, `methods.blood` | Work out values |
+| `render.blood` | `Set`: add, check and render templates |
+| `value.blood` | Data for templates |
 
-Before writing the parser, spend one short spike on `blood-html-template`: it is context-aware,
-which is better than the above. Reject it if it lacks inheritance, gives poor error positions or
-doesn't build on our pinned compiler.
+- **Values are handles into a store.** Blood copies a value when it is kept, so passing a list of all
+  posts to every page would copy it every time. A page's store refers to the shared one instead.
+- **Escaping depends on the place.** Where it can't make a value safe, the template is refused. Each
+  branch of an `@if` has to end in the same kind of place, so this holds whatever the data is.
+- **No silent conversions.** Missing names, printing a list or comparing text with a number are
+  errors with a line, a column and a fix.
+- **Limit:** quotes in a regular expression in a `<script>` can mislead the check on `@json` for the
+  rest of that line.
+
+We looked at three existing engines before deciding to write one. See
+[RESEARCH.md](RESEARCH.md#template-engines).
 
 ## Build graph
 

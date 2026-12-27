@@ -1,0 +1,94 @@
+/// Data for templates. Values live in a `Store` and are passed around as small handles, because
+/// Blood copies a value when it is kept, and a list of all posts is used by every page.
+namespace template
+
+/// A handle to a value in a store.
+@derive(Copy, std.Eq)
+pub struct Ref { priv id: u64 }
+
+priv enum Data {
+    Null
+    Bool { value: bool }
+    Int { value: i64 }
+    Float { value: f64 }
+    Str { text: str }
+    /// Ready-made HTML, printed as it is.
+    Html { text: str }
+    List { items: Vec<Ref> }
+    Dict { keys: Vec<str>, values: Vec<Ref> }
+    /// What a component was given beyond its `@props`.
+    Attributes { keys: Vec<str>, values: Vec<Ref> }
+}
+
+pub struct Store {
+    /// Handles below this belong to the store of globals.
+    priv first: u64,
+    priv items: Vec<Data>,
+}
+
+/// Data that all pages share. Build it once, then render many pages from it at the same time.
+pub struct Globals {
+    pub store: Store,
+    priv names: Vec<str>,
+    priv values: Vec<Ref>,
+}
+
+pub fn Globals.new() -> Globals { Globals { store: Store { first: 0, items: [] }, names: [], values: [] } }
+
+pub fn Globals.set(mut g: Globals, name: str, value: Ref) { g.names.push(name.clone()); g.values.push(value) }
+
+/// The store for one page. It can refer to values in `g`.
+pub fn Globals.page_store(g: Globals) -> Store { Store { first: g.store.items.len(), items: [] } }
+
+priv fn put(mut s: Store, move data: Data) -> Ref {
+    s.items.push(move data)
+    Ref { id: s.first + s.items.len() - 1 }
+}
+
+pub fn Store.null(mut s: Store) -> Ref { put(mut s, .Null) }
+pub fn Store.bool(mut s: Store, value: bool) -> Ref { put(mut s, .Bool { value }) }
+pub fn Store.int(mut s: Store, value: i64) -> Ref { put(mut s, .Int { value }) }
+pub fn Store.float(mut s: Store, value: f64) -> Ref { put(mut s, .Float { value }) }
+/// Text. Always escaped when printed.
+pub fn Store.text(mut s: Store, move text: str) -> Ref { put(mut s, .Str { text }) }
+/// HTML that is safe to print as it is.
+pub fn Store.html(mut s: Store, move text: str) -> Ref { put(mut s, .Html { text }) }
+pub fn Store.list(mut s: Store, move items: Vec<Ref>) -> Ref { put(mut s, .List { items }) }
+pub fn Store.dict(mut s: Store, move keys: Vec<str>, move values: Vec<Ref>) -> Ref requires keys.len() == values.len() {
+    put(mut s, .Dict { keys, values })
+}
+
+/// The value behind a handle, from the page's store or the globals.
+priv fn look(g: Store, page: Store, r: Ref) -> view Data from { g, page } {
+    if r.id < page.first { g.items[r.id] } else { page.items[r.id - page.first] }
+}
+
+priv fn kind_of(d: Data) -> str {
+    match d {
+        .Null => "nothing"
+        .Bool { .. } => "true or false"
+        .Int { .. } | .Float { .. } => "a number"
+        .Str { .. } => "text"
+        .Html { .. } => "HTML"
+        .List { .. } => "a list"
+        .Dict { .. } => "a dict"
+        .Attributes { .. } => "attributes"
+    }
+}
+
+priv fn is_true(d: Data) -> bool {
+    match d {
+        .Null => false
+        .Bool { value } => value
+        .Int { value } => value != 0
+        .Float { value } => value != 0.0
+        .Str { text } | .Html { text } => !text.is_empty()
+        .List { items } => !items.is_empty()
+        .Dict { keys, .. } | .Attributes { keys, .. } => !keys.is_empty()
+    }
+}
+
+priv fn find_key(keys: Vec<str>, key: str) -> Option<u64> {
+    for i in 0..keys.len() { if keys[i] == key { return .Some(i) } }
+    .None
+}
