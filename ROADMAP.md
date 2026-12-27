@@ -117,13 +117,20 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 ## M6: Dev server
 
+**Built.** All criteria pass on macOS. Decided along the way:
+
+- `dev` keeps the site in memory instead of a temporary folder.
+- With 5,000 pages, a save shows up after about a second, and an idle server uses almost no CPU.
+- Linux is untested until CI runs. That matters most here, because watching works differently there.
+
 - **Objective:** `dev` serves, watches and reloads; `preview` serves the built output.
 - **Files:** `dev.blood`.
 - **Depends on:** M4.
 - **Accept when:** saving a file reloads a real browser; a broken file shows its error and the
   server recovers after the fix; a busy port gives a clear message; Ctrl-C exits cleanly.
 - **Tests:** loopback requests, one socket test, and a watch test on macOS and Linux.
-- **Blood risk:** `watch` needs an FFI declaration, and any trap kills the server.
+- **Blood risk:** `watch` needs an FFI declaration, and any trap kills the server. `watch` and `http`
+  also widen what our package may do: network, processes, random numbers and foreign calls.
 
 ## M7: Diff
 

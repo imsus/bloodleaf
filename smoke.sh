@@ -4,7 +4,8 @@
 set -eu
 bin=$1
 dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
+server=
+trap '[ -z "$server" ] || kill "$server" 2>/dev/null; rm -rf "$dir"' EXIT
 
 expect() { # expect STATUS ARGS...
   want=$1; shift
@@ -64,4 +65,53 @@ expect 2 new
 expect 0 new "$dir/a \"b\" \\ c"
 expect 0 build "$dir/a \"b\" \\ c"
 grep -qF '<title>A &quot;b&quot; \ c</title>' "$dir/a \"b\" \\ c/public/index.html"
+
+# The dev server: a real socket, real changes, a busy port and Ctrl-C.
+until_has() { # until_has PATH TEXT: at most 10 seconds
+  i=0
+  until curl -s --max-time 2 "http://127.0.0.1:$port$1" | grep -qF "$2"; do
+    i=$((i + 1))
+    [ "$i" -lt 100 ] || { echo "$1 never had: $2"; cat "$dir/log"; exit 1; }
+    sleep 0.1
+  done
+}
+start() { # start ARGS...: port 0 takes a free one
+  "$bin" "$@" --port 0 2>"$dir/log" &
+  server=$!
+  i=0
+  until port=$(sed -n 's|^Serving http://127.0.0.1:\([0-9]*\)/.*|\1|p' "$dir/log") && [ -n "$port" ]; do
+    i=$((i + 1))
+    [ "$i" -lt 100 ] || { echo "no server"; cat "$dir/log"; exit 1; }
+    sleep 0.1
+  done
+}
+stop() { # stop SIGNAL
+  got=0
+  kill "-$1" "$server"
+  wait "$server" || got=$?
+  server=
+  [ "$got" = 0 ] || { echo "exit $got after $1"; cat "$dir/log"; exit 1; }
+}
+rm -rf "$dir/fresh/public"
+start dev "$dir/fresh"
+until_has / "This is your new site"
+until_has /style.css "color-scheme"
+expect 1 dev "$dir/fresh" --port "$port"
+grep -q "port $port is in use" "$dir/err"
+printf '+++\ntitle = "Changed"\n+++\n' >"$dir/fresh/content/index.md"
+until_has / "<h1>Changed</h1>"
+printf '+++\ntitle = \n+++\n' >"$dir/fresh/content/index.md"
+until_has / 'role="alert"'
+until_has / "<h1>Changed</h1>"
+printf '+++\ntitle = "Fixed"\n+++\n' >"$dir/fresh/content/index.md"
+until_has / "<h1>Fixed</h1>"
+[ ! -e "$dir/fresh/public" ] || { echo "dev wrote to public"; exit 1; }
+stop INT
+expect 1 preview "$dir/fresh"
+expect 0 build "$dir/fresh"
+start preview "$dir/fresh"
+until_has / "<h1>Fixed</h1>"
+! curl -s "http://127.0.0.1:$port/" | grep -q location.reload || { echo "preview must not reload"; exit 1; }
+stop TERM
+
 echo "smoke test passed"

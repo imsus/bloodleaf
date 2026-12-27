@@ -43,7 +43,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `output.blood` | Write the site and swap it in. Only this and `new.blood` write or delete | `Fs` |
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `diff.blood` | Compare two builds and group the changes | none |
-| `dev.blood` | Serve, watch, reload | `Fs`, `Net`, `Poll`, `Clock`, `Libc` |
+| `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
 | `problem.blood` | One error type and how it prints | none |
 
 This drops `src/`, `utils/` and `plugins/` from the original sketch. `blood new` puts sources at
@@ -161,18 +161,22 @@ sequenceDiagram
     S-->>B: HTML and reload script
     W->>S: files changed, seen on the 50 ms tick
     S->>S: full build
-    B->>S: GET /__reload
-    S-->>B: new version number
+    B->>S: GET /__bloodleaf
+    S-->>B: version number
     B->>B: reload
 ```
 
 One thread serves, watches and rebuilds, so there are no locks. Requests wait during a rebuild,
-which is fine while builds take milliseconds. The version lives in a small `Reload` service that
+which is fine while builds take milliseconds. The version and pages live in a small `Live` service that
 tests can call directly.
 
-A failed build keeps the last good site, prints the problem and shows it in the browser. `dev`
-builds into a temporary folder, so the reload script can't end up in a deployed site. Editors
-create temporary files, so dotfiles are ignored. The server listens on `127.0.0.1` only.
+A failed build keeps the last good site, prints the problem and shows it on the page. `dev` builds in
+memory and writes nothing, so the reload script can't end up in a deployed site. Editors create
+temporary files, so dotfiles are ignored, except `.well-known`.
+
+`dev` and `preview` listen on `127.0.0.1` only, and refuse requests that used another name than
+`localhost`, `*.localhost` or `127.0.0.1`. Otherwise a website could point its own name at this machine
+and read drafts through the browser.
 
 ## Errors
 

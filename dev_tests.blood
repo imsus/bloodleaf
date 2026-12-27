@@ -1,0 +1,115 @@
+namespace bloodleaf
+
+priv fn body(r: http.Response) -> str {
+    match r.body { .Text(t) => t.clone(), .Bytes(b) => std.text.from_utf8_slice(b) ?? "", _ => "" }
+}
+
+priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let (folder, _) = split_path(path)
+    std.sys.Fs.make_dir_all(folder)?
+    std.sys.write_text(path, text)?
+}
+
+test "dev serves the pages from memory, with the reload script" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+        assert made_in("s") == "made"
+        put("s/content/blog/caf\u{E9}.md", "+++\ntitle = \"C\"\n+++\n")?
+        rebuild("s", false)
+        assert body(http.call(.Get, "/__bloodleaf")) == "a-1"
+        let home = http.call(.Get, "/")
+        assert home.status == 200 && home.header("Cache-Control") == .Some("no-store")
+        assert body(home).contains("Welcome") && body(home).contains("v=\"a-1\"")
+        assert http.call(.Get, "/blog/hello/index.html").status == 200
+        assert http.call(.Get, "/blog/caf%C3%A9/?q=1").status == 200
+        let moved = http.call(.Get, "/blog/hello")
+        assert moved.status == 302 && moved.header("Location") == .Some("/blog/hello/")
+        let lost = http.call(.Get, "/%3Cb%3E")
+        assert lost.status == 404 && body(lost).contains("&lt;b&gt;") && body(lost).contains("location.reload")
+        assert !std.sys.Fs.exists("s/public")?
+        for bad in ["/../site.toml", "/%2e%2e/site.toml", "/..%2fsite.toml", "/site.toml", "/%zz", "//evil.example/%2e%2e"] {
+            let r = http.call(.Get, bad)
+            assert r.status == 404 || r.status == 400
+        }
+        assert http.call(.Post, "/").status == 405
+    }
+}
+
+test "a broken page keeps the last good site and says what is wrong, until it is fixed" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+        assert made_in("s") == "made"
+        rebuild("s", false)
+        put("s/content/index.md", "+++\ntitle = <b>\n+++\n")?
+        rebuild("s", false)
+        assert Live.version() == "a-2"
+        let r = body(http.call(.Get, "/"))
+        assert r.contains("Welcome") && r.contains("role=\"alert\"") && r.contains("content/index.md:2:")
+        put("s/content/index.md", "+++\ntitle = \"Fixed\"\n+++\n")?
+        rebuild("s", false)
+        let r = body(http.call(.Get, "/"))
+        assert r.contains("Fixed") && !r.contains("role=\"alert\"") && r.contains("a-3")
+    }
+}
+
+test "a site that is broken from the start still shows why" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+        put("s/site.toml", "title = ")?
+        rebuild("s", false)
+        assert body(http.call(.Get, "/")).contains("site.toml:1:")
+    }
+}
+
+test "only this machine's own names are answered" {
+    provide { std.sys.MemFs, LiveMemory("a"), DevApp("s/static") } {
+        for good in ["localhost:4000", "127.0.0.1:4000", "my.LOCALHOST"] { assert http.call(.Get, "/__bloodleaf", "Host: $good").status == 200 }
+        for bad in ["evil.example", "localhost.evil.example", "127.0.0.1.evil.example:4000", "evillocalhost"] {
+            assert http.call(.Get, "/__bloodleaf", "Host: $bad").status == 403
+        }
+    }
+}
+
+test "preview needs a built site" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.SystemProcess, std.sys.Signals.Live } {
+        assert preview("nowhere", 0) == 1
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("run bloodleaf build first")
+    }
+}
+
+/// Real files, because this is about the operating system.
+test "saving a file is noticed, and other files are not" {
+    provide { std.os.Libc, std.sys.Host } {
+        let temp = std.r#test.TempDir.with_prefix("bloodleaf")?
+        defer temp.close() ?? ()
+        let dir = std.path.join(temp.path(), "site")
+        assert made_in(dir) == "made"
+        let w = watch_site(dir)?
+        defer watch.Watch.close(move w)
+        assert w.count() > 0 && w.watch_errors() == 0
+        // Making the site can still be reported.
+        let _ = noticed(mut w, 1000)?
+        for quiet in ["public/index.html", "notes.txt", "content/.index.md.swp", "content/index.md~", ".git/HEAD"] {
+            put(std.path.join(dir, quiet), "x")?
+        }
+        assert !noticed(mut w, 1000)?
+        for loud in ["content/index.md", "content/new/deep.md", "templates/page.html", "static/a.css", "static/.well-known/x", "site.toml"] {
+            put(std.path.join(dir, loud), "x")?
+            assert noticed(mut w, 5000)?
+        }
+        std.sys.Fs.remove(std.path.join(dir, "content/about.md"))?
+        assert noticed(mut w, 5000)?
+    }
+}
+
+/// Waits for a change, at most `ms`, and then until it is quiet.
+priv fn noticed(mut w: watch.Watch, ms: u64) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let waited = 0u64
+    while waited < ms {
+        if changed(mut w)? {
+            std.sys.Clock.sleep(std.time.millis(300))
+            let _ = changed(mut w)?
+            return true
+        }
+        std.sys.Clock.sleep(std.time.millis(20))
+        waited += 20
+    }
+    false
+}

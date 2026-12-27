@@ -1,0 +1,191 @@
+/// `bloodleaf dev` and `bloodleaf preview`. Both only answer this machine.
+///
+/// `dev` builds in memory, so its reload script never gets near a site you publish.
+/// One thread serves, watches and builds, so a request waits while a build runs.
+namespace bloodleaf
+
+/// The latest good build, and what is wrong since then.
+priv shareable service Live {
+    fn show(outputs: Vec<Output>)
+    fn fail_with(problems: str)
+    fn version() -> str
+    fn find(path: str) -> Option<OutputContent>
+    fn trouble() -> str
+}
+
+priv struct Shown { count: u64, outputs: Vec<Output>, trouble: str }
+
+/// `started` differs each time, so a page left open notices a restart.
+priv layer LiveMemory(started: str): Live {
+    let state: std.sync.Mutex<Shown> = std.sync.Mutex.new(Shown { count: 0, outputs: [], trouble: "" })
+
+    fn show(outputs: Vec<Output>) {
+        let latest = outputs.clone()
+        state.with({ mut s => s.count += 1; s.outputs = latest; s.trouble = "" })
+    }
+    fn fail_with(problems: str) {
+        let text = problems.clone()
+        state.with({ mut s => s.count += 1; s.trouble = text })
+    }
+    fn version() -> str { state.with({ mut s => "$started-${s.count}" }) }
+    fn find(path: str) -> Option<OutputContent> {
+        state.with({ mut s =>
+            for o in s.outputs { if o.path == path { return .Some(o.content.clone()) } }
+            .None
+        })
+    }
+    fn trouble() -> str { state.with({ mut s => s.trouble.clone() }) }
+}
+
+priv const VERSION_PATH: str = "/__bloodleaf"
+
+priv layer DevApp(files: str): http.App needs { std.sys.Fs, Live } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } { b.add(.Get, VERSION_PATH, 1)? }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if turned_away(req) is .Some(answer) { return answer }
+        if req.route_id == 1 { return fresh(http.Response.text(200, Live.version())) }
+        let raw = std.text.from_utf8_slice(req.path()) ?? "/"
+        let asked = ""
+        std.enc.push_percent_decode(mut asked, raw) catch { std.Malformed { .. } => return http.Response.status(400) }
+        let path = if asked.starts_with("/") { asked[1..asked.len].clone() } else { asked.clone() }
+        if path.is_empty() || path.ends_with("/") { path.push("index.html") }
+        match Live.find(path) {
+            .Some(.Text { text }) => page(200, text)
+            .Some(.Copy { .. }) => file(files, raw, req)
+            .None => {
+                if Live.find("$path/index.html") is .Some {
+                    return fresh(http.Response.empty(302).with_header("Location", "$raw/"))
+                }
+                page(404, "<!doctype html><title>Not found</title><h1>Not found</h1><p>No page or file has the address <code>${escaped(asked)}</code>.</p>")
+            }
+        }
+    }
+}
+
+priv layer PreviewApp(folder: str): http.App needs { std.sys.Fs } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } { }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if turned_away(req) is .Some(answer) { return answer }
+        file(folder, std.text.from_utf8_slice(req.path()) ?? "/", req)
+    }
+}
+
+/// Another website can point its own name at this machine and read your drafts through the browser.
+/// The name it asked for gives it away.
+priv fn turned_away(req: http.Request) -> Option<http.Response> {
+    if req.head.method != .Get && req.head.method != .Head { return .Some(http.Response.wrong_method("GET, HEAD")) }
+    let host = req.header("host") ?? ""
+    let name = host.split(":")[0].lower()
+    if name == "localhost" || name == "127.0.0.1" || name.ends_with(".localhost") { return .None }
+    .Some(http.Response.text(403, "Bloodleaf only answers to localhost and 127.0.0.1.\n"))
+}
+
+priv fn fresh(move r: http.Response) -> http.Response { r.with_header("Cache-Control", "no-store") }
+
+priv fn file(folder: str, raw: str, req: http.Request) -> http.Response needs { std.sys.Fs } {
+    let options = http.FileOptions { cache_control: .Some("no-cache"), max_buffered_bytes: 1_073_741_824 }
+    http.serve_file(std.path.OsPath.from_str(folder), raw, req, options)
+}
+
+/// Adds what is wrong, and the script that reloads when the version is no longer the one on the page.
+priv fn page(status: u16, html: str) -> http.Response needs { Live } {
+    let out = html.clone()
+    let trouble = Live.trouble()
+    if !trouble.is_empty() {
+        out.push("<div role=\"alert\" style=\"all:initial;position:fixed;inset:auto 0 0 0;max-height:60vh;overflow:auto;box-sizing:border-box;padding:16px 20px;background:#3b0a12;color:#fff;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;z-index:2147483647\">${escaped(trouble)}</div>")
+    }
+    out.push("<script>(()=>{const v=\"${Live.version()}\",f=async()=>{try{if(await(await fetch(\"$VERSION_PATH\")).text()!==v)return location.reload()}catch{}setTimeout(f,300)};f()})()</script>\n")
+    fresh(http.Response.text(status, out).with_content_type("text/html; charset=utf-8"))
+}
+
+priv fn escaped(text: str) -> str { text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") }
+
+/// Builds again. When that fails, the last good site stays.
+priv fn rebuild(dir: str, drafts: bool) needs { std.sys.Fs, std.sys.Stdio, Live } {
+    let (site, outputs) = planned(dir, drafts)
+    if site.problems.is_empty() {
+        Live.show(outputs)
+        std.sys.Stdio.eprintln("Built ${counted(site.pages.len(), "page")}.")
+        return
+    }
+    let texts: Vec<str> = []
+    for p in site.problems { texts.push(p.to_text()) }
+    let text = std.text.join(texts, "\n")
+    std.sys.Stdio.eprintln(text)
+    Live.fail_with(text)
+}
+
+/// Sees only what a site is made of, and not the files that editors make while saving.
+priv fn watch_site(dir: str) -> watch.Watch needs { std.sys.Fs } fails { std.sys.IoError } {
+    let config = watch.Config.new()
+    config.gitignore = false
+    config.ignore = ["/*", "!/content", "!/templates", "!/static", "!/site.toml", ".*", "!.well-known", "*~"]
+    let w = watch.Watch.open(move config)?
+    let _ = w.attach(dir)
+    w
+}
+
+priv fn changed(mut w: watch.Watch) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let events: Vec<watch.Event> = []
+    let missed: Vec<watch.Overflow> = []
+    let seen = w.next_batch(mut events, 0)?
+    seen + w.take_overflow(mut missed) > 0
+}
+
+pub fn dev(dir: str, port: u16, drafts: bool) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } {
+    if !exists(under(dir, "site.toml")) {
+        let (site, _) = planned(dir, drafts)
+        return report(move site.problems, "", false)
+    }
+    provide { LiveMemory("${std.sys.Clock.now()}"), DevApp(under(dir, "static")) } {
+        try {
+            let w = watch_site(dir)?
+            defer watch.Watch.close(move w)
+            if w.count() == 0 || w.watch_errors() > 0 {
+                std.sys.Stdio.eprintln("Some folders can't be watched. After a change there, start again.")
+            }
+            rebuild(dir, drafts)
+            serve(port, { _ =>
+                if changed(mut w) ?? false { rebuild(dir, drafts) }
+                .Continue
+            })
+        } catch {
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("can't watch $dir: ${kind.message()}")
+                1
+            }
+        }
+    }
+}
+
+pub fn preview(folder: str, port: u16) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } {
+    if !exists(std.path.join(folder, MANIFEST)) {
+        return report([Problem { code: "preview-missing", file: folder.clone(), message: "there is no built site here", fix: .Some("run bloodleaf build first") }], "", false)
+    }
+    provide { PreviewApp(folder.clone()) } { serve(port, { _ => .Continue }) }
+}
+
+/// Serves until Ctrl-C.
+priv fn serve(port: u16, on_tick: |u64| -> http.TickAction) -> u8 needs { http.App, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } {
+    try {
+        let listener = http.listen(port)?
+        defer { std.sys.Net.close(move listener) ?? () }
+        let signals = std.sys.Signals.open([.Int, .Term])?
+        defer signals.close() ?? ()
+        std.sys.Stdio.eprintln("Serving http://127.0.0.1:${std.sys.Net.local_port(listener)?}/ until you press Ctrl-C.")
+        http.serve_on_signals(listener, signals, http.ServeOptions { tick_ms: .Some(50), drain_ms: 200 }, on_tick)?
+        0
+    } catch {
+        std.sys.IoError { kind, .. } => {
+            let busy = kind is .Other { code } && code == std.os.EADDRINUSE
+            std.sys.Stdio.eprintln(if busy { "port $port is in use\n  try: --port ${if port == 65535 { 4000 } else { port + 1 }}" } else { "can't serve on port $port: ${kind.message()}" })
+            1
+        }
+        clash => {
+            std.sys.Stdio.eprintln("can't serve: ${std.text.show(clash)}")
+            1
+        }
+    }
+}
