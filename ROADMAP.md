@@ -171,7 +171,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 | Version | Adds |
 | --- | --- |
-| 0.2 | Checked links and links to `.md` files (built), a base address (built), a sitemap, a homepage and docs site (below), line-level `trace`, Markdown copies, hidden-text checks |
+| 0.2 | Checked links and links to `.md` files, a base address (both released in 0.1.1), a sitemap, a homepage and docs site (below), line-level `trace`, Markdown copies, hidden-text checks |
 | 0.3 | Promises, tags, pagination, RSS |
 | 0.4 | Evidence, YAML frontmatter, syntax highlighting |
 | Later | Fingerprinted assets, collection schemas, MCP server |
