@@ -1,0 +1,101 @@
+/// Own names for headings: `## Install {#install}` can always be reached at `#install`, whatever its text.
+/// `md` takes `{#install}` for text, so it is swapped for a mark before `md` sees it, and the mark for an ID after.
+namespace bloodleaf
+
+/// `start` to `end` is `{#install}` in the page, with the spaces before it.
+priv struct HeadingName { name: str, start: u64, end: u64 }
+
+/// The name in one heading, which is the last thing in it.
+priv fn name_in(heading: str) -> Option<HeadingName> {
+    let b: [u8] = heading
+    let from = 0u64
+    let end = heading.trim_end().len
+    if heading.trim_start().starts_with("#") {
+        while from < end && (is_space(b[from]) || b[from] == '#') { from += 1 }
+        // `## Install {#install} ##` is a heading too.
+        let hashes = end
+        while hashes > from && b[hashes - 1] == '#' { hashes -= 1 }
+        if hashes > from && is_space(b[hashes - 1]) { end = hashes }
+    } else {
+        // The line of `---` or `===` below the text.
+        while end > 0 && b[end - 1] != '\n' { end -= 1 }
+    }
+    while end > from && is_space(b[end - 1]) { end -= 1 }
+    if end == from || b[end - 1] != '}' { return .None }
+    let start = end
+    while start > from && b[start - 1] != '{' { start -= 1 }
+    if start == from || b[start] != '#' { return .None }
+    let name = heading[start + 1..end - 1].clone()
+    start -= 1
+    // Before it is a space, so there is no backtick or backslash.
+    let open = start
+    while start > from && is_space(b[start - 1]) { start -= 1 }
+    if start == open || start == from || !is_url_part(name) { return .None }
+    // In `## A ## {#a}`, the last `##` would end the heading once the name is gone.
+    let hash = start
+    while hash > from && b[hash - 1] == '#' { hash -= 1 }
+    if hash < start && is_space(b[hash - 1]) { return .None }
+    .Some(HeadingName { name, start, end })
+}
+
+/// `body` with spaces for the own names, so that every place in it stays the same.
+priv fn without_names(body: str, names: Vec<HeadingName>) -> str { with_names_as(body, names, { i => " ".repeat(names[i].end - names[i].start) }) }
+
+/// For `md`. The letters keep the name that it makes for this heading apart from all others.
+priv fn with_marks(body: str, names: Vec<HeadingName>) -> str { with_names_as(body, names, { i => " $MARK$i\u{FDEF}" }) }
+
+/// The character is one that no text has, because it stands for nothing.
+priv const MARK: str = "\u{FDEF}zq"
+
+priv fn with_names_as(body: str, names: Vec<HeadingName>, other: (u64) -> str) -> str {
+    let out = ""
+    let done = 0u64
+    for i in 0..names.len() {
+        out.push(body[done..names[i].start])
+        out.push(other(i))
+        done = names[i].end
+    }
+    out.push(body[done..body.len])
+    out
+}
+
+/// Gives the headings with a mark their own name.
+priv fn with_ids(html: str, names: Vec<HeadingName>) -> str {
+    let out = ""
+    let rest = html.clone()
+    for i in 0..names.len() {
+        let parts = rest.split_once("$MARK$i\u{FDEF}") ?? continue
+        let before = parts.before.trim_end().clone()
+        let after = parts.after.clone()
+        let open = last_heading(before)
+        out.push(before[0..open.0])
+        out.push("<h${before[open.0 + 2..open.0 + 3]} id=\"${names[i].name}\">")
+        out.push(before[open.1..before.len])
+        rest = after
+    }
+    out.push(rest)
+    out
+}
+
+/// Where the last tag that `md` wrote for a heading starts and ends.
+priv fn last_heading(html: str) -> (u64, u64) {
+    let b: [u8] = html
+    let at = b.len
+    while at > 0 {
+        at -= 1
+        if b[at] == '<' && at + 3 < b.len && b[at + 1] == 'h' && b[at + 2] >= '1' && b[at + 2] <= '6' { return (at, tag_end(html, at)) }
+    }
+    (0, 0)
+}
+
+/// A link can only lead to one place, so each name is there once. `html` is the finished text.
+priv fn check_names(names: Vec<HeadingName>, html: str) -> Vec<HeadingName> {
+    let out: Vec<HeadingName> = []
+    for i in 0..names.len() {
+        let same = 0u64
+        let earlier = false
+        for n in 0..names.len() { if names[n].name == names[i].name { same += 1; if n < i { earlier = true } } }
+        if earlier || count(html, " id=\"${names[i].name}\"") > same { out.push(names[i].clone()) }
+    }
+    out
+}

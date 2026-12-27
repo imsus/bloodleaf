@@ -265,6 +265,23 @@ You can leave out the time zone. The time then counts as GMT.
 The day always stays as you wrote it, wherever the site is built. So `page.date` is the day alone, such as `2027-01-31`.
 Only the order and [the feed](#feeds) use the time.
 
+## Links to a heading
+
+Each heading has a name made from its text, so `## Installing on a Mac` is at `#installing-on-a-mac`. When the text
+changes, the name does too, and links to it lead to the top of the page.
+
+[Since v0.5.0] A heading can have a name of its own, which stays:
+
+```markdown
+## Installing on a Mac {#install}
+```
+
+Readers don't see it. It comes last in the heading, after a space, and has letters, digits, `-`, `_` and `.`. It also
+helps when a heading has no name, because names from the text only keep the letters `a` to `z` and digits. A name that
+something else on the page has too stops the build.
+
+To show `{#install}` in a heading, put it between backticks, or write `\{#install}`.
+
 ## HTML in a page
 
 Without `unsafe_html = true`, readers see HTML in Markdown as text. [Since v0.5.0] The build stops when a page has a tag
@@ -293,7 +310,7 @@ And show it in the template of the page:
 it, so the build stops, and `dev` shows a warning:
 
 - `{% include … %}` and `{{ site.title }}`, in Jekyll, Hugo and others
-- `{: .note }`, and `{#name}` or `{.class}` at the end of a heading
+- `{: .note }`, and `{.class}` at the end of a heading
 
 Each kind is reported once for a page, with how many there are.
 

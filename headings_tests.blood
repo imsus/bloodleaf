@@ -1,0 +1,66 @@
+namespace bloodleaf
+
+priv fn heading_html(body: str) -> str { render_markdown("$body\n", false).text.trim_end().clone() }
+
+test "a heading can have its own name" {
+    for c in [
+        ("## Install {#install}", "<h2 id=\"install\">Install</h2>"), ("## Install   {#a.B-1_c}  ##", "<h2 id=\"a.B-1_c\">Install</h2>"),
+        ("### 日本語 {#日本}", "<h3 id=\"日本\">日本語</h3>"), ("A *b*\nc {#x}\n===", "<h1 id=\"x\">A <em>b</em>\nc</h1>"),
+        ("## 1 {#2027}", "<h2 id=\"2027\">1</h2>"), ("## [a](b) `c` {#_x_}", "<h2 id=\"_x_\"><a href=\"b\">a</a> <code>c</code></h2>"),
+        ("> a\n> {#x}\n> ---", "<blockquote>\n<h2 id=\"x\">a</h2>\n</blockquote>"), ("- ## A {#x}", "<ul>\n<li>\n<h2 id=\"x\">A</h2>\n</li>\n</ul>"),
+        // The others keep the name that they have without it, also when they have the same text.
+        ("## A {#x}\n\n## A\n\n## A\n\n## B {#y}", "<h2 id=\"x\">A</h2>\n<h2 id=\"a\">A</h2>\n<h2 id=\"a-1\">A</h2>\n<h2 id=\"y\">B</h2>"),
+        ("## C# {#csharp}", "<h2 id=\"csharp\">C#</h2>"),
+        // These show it.
+        ("## A ## {#x}", "<h2 id=\"a-x\">A ## {#x}</h2>"),
+        ("## A \\{#x}", "<h2 id=\"a-x\">A {#x}</h2>"), ("## A {#x} `b`", "<h2 id=\"a-x-b\">A {#x} <code>b</code></h2>"), ("## A `{#x}`", "<h2 id=\"a-x\">A <code>{#x}</code></h2>"), ("A {#x}", "<p>A {#x}</p>"),
+        ("## A {#x} b", "<h2 id=\"a-x-b\">A {#x} b</h2>"), ("## {#x}", "<h2 id=\"x\">{#x}</h2>"), ("## A{#x}", "<h2 id=\"ax\">A{#x}</h2>"), ("## A {#x}##", "<h2 id=\"a-x\">A {#x}##</h2>"),
+        ("```\n## A {#x}\n```", "<pre><code>## A {#x}\n</code></pre>"),
+    ] { std.test.assert_eq(c.0, heading_html(c.0), c.1) }
+    assert render_markdown("<h3>raw</h3>\n\n## <b>A</b> {#x}\n", true).text == "<h3>raw</h3>\n<h2 id=\"x\"><b>A</b></h2>\n"
+}
+
+priv fn taken_name(n: str) -> str { "something else on this page has the name `$n` too [heading-name-taken]" }
+
+test "a name is there once on a page" {
+    provide { std.sys.MemFs } {
+        std.test.assert_eq("fine", left_over("## A {#a}\n\n## B {#b}\n\n## A\n\n[x](#b)\n", "")?, "4:6: ${taken_name("a")}")
+        std.test.assert_eq("own", left_over("## A {#x}\n\nB {#x}\n---\n\nid=\"x\"\n", "")?, "6:3: ${taken_name("x")}")
+        std.test.assert_eq("html", left_over("## A {#x}\n\n<p id=\"x\">b</p>\n", HTML_ON)?, "4:6: ${taken_name("x")}")
+        assert left_over("## A {#x}\n\n## B {#X}\n", "")? == ""
+        for bad in ["{#o n}", "{#a\"b}", "{#a<b}"] { assert left_over("## A $bad\n", "")?.contains("[leftover-code]") }
+        assert page_problems("## A\n{: #b}\n", "")?.contains("fix: delete it. To give a heading its own name, end it with one, such as `## Install {#install}`")
+    }
+}
+
+test "copies leave the name out, and trace finds the text after it" {
+    provide { std.sys.MemFs } {
+        example([("site.toml", "title = \"S\"\n[markdown]\ncopies = true\nunsafe_html = true\n"), ("content/index.md", page_text("Home", "## One {#first}\n\n[a](blog/a.md) <!-- -->\n\nTwo {#second}\n---\n\n## Three {#t} ##\n\nlast words"))])?
+        let outputs = printed("site", false).1
+        std.test.assert_eq("copy", planned_text(outputs, "index.md"), "---\ntitle: \"Home\"\n---\n\n# Home\n\n## One\n\n[a](/blog/a/) \n\nTwo\n---\n\n## Three ##\n\nlast words\n")
+    }
+    let body = "## One {#first}\n\nmiddle\n\n## Three {#third} ##\n\nlast words\n"
+    let html = render_markdown(body, false).text
+    let shown = shown_text(html, .Shown)
+    let all = spots(shown, "last words")
+    assert markdown_line(body, solid_before(html, shown.places[all[0]]), false) == 6
+}
+
+test "names never break a page" {
+    let pieces: Vec<str> = ["## ", "# A", " {#x}", "{#", "}", "\n", "\n\n", "---", "`", "\\", "*", "> ", "- ", " ", "é", "<b>", "{#y} ##", "[a](b)", "===\n", "`c`", "\u{FDEF}zq0\u{FDEF}"]
+    verify.property(seed: 2042, trials: 4_000) { mut t =>
+        let body = ""
+        // The mark itself comes last, and texts here leave it out: nobody can type it by mistake.
+        for _ in 0..t.pick(14) { body.push(pieces[t.pick(20)]) }
+        let names = heading_names(body)
+        let open = t.pick(2) == 0
+        let html = render_markdown(body, open).text
+        let good = !html.contains("\u{FDEF}") && without_names(body, names).len == body.len
+        // Everything but the names is still there.
+        // Readers see the same without the names, unless `{#x} {#y}` is there: then the first one becomes the name.
+        let unnamed = without_names(body, names)
+        if heading_names(unnamed).is_empty() && shown_text(html, .Shown).text != shown_text(render_markdown(unnamed, open).text, .Shown).text { good = false }
+        for n in names { if !html.contains(" id=\"${n.name}\"") { good = false } }
+        good
+    }
+}

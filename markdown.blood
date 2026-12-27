@@ -1,7 +1,7 @@
 /// Markdown to HTML. Nothing else in Bloodleaf calls `md`.
 ///
 /// GFM, with an ID on each heading. Limits of `md` 0.0.24: no footnotes, and heading IDs keep only
-/// ASCII letters and digits, so a heading in another script gets no ID.
+/// ASCII letters and digits, so a heading in another script only gets the ID that the page gives it.
 namespace bloodleaf
 
 /// Text that is ready to go into a page without escaping.
@@ -13,7 +13,23 @@ priv fn render_markdown(body: str, unsafe_html: bool) -> Html {
     let options = md.Options.gfm()
     options.heading_ids = true
     options.unsafe_html = unsafe_html
-    Html { text: md.to_html_with(body, options) }
+    let names = heading_names(body)
+    if names.is_empty() { return Html { text: md.to_html_with(body, options) } }
+    Html { text: with_ids(md.to_html_with(with_marks(body, names), options), names) }
+}
+
+/// The own names of headings in `body`, from top to bottom.
+priv fn heading_names(body: str) -> Vec<HeadingName> {
+    let out: Vec<HeadingName> = []
+    if !body.contains("{#") { return out }
+    md.parse_events(body, .Gfm, { batch, mut _ =>
+        for i in 0..batch.events.len {
+            if !(batch.events[i] is .Heading { .. }) { continue }
+            let at = batch.sources[i]
+            if name_in(body[at.start..at.end]) is .Some(n) { out.push(HeadingName { name: n.name.clone(), start: at.start + n.start, end: at.start + n.end }) }
+        }
+    })
+    out
 }
 
 priv struct Checker {
@@ -60,13 +76,15 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
     let comments: Vec<(u64, u64)> = []
     let cells_lost: Vec<Problem> = []
     let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [], links: [], link_from: 0, uses: [], comments: [], comment_from: 0, leftovers: [], tag_from: 0, in_code: false }
+    let names = heading_names(body)
+    let unnamed = without_names(body, names)
     md.parse_events(body, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             let at = batch.sources[i]
             let from = at.start
             if batch.events[i] is .Para { .. } | .Heading { .. } | .Raw { .. } | .Code { .. } | .Table { .. } | .Rule { shown.push(at) }
             if batch.events[i] is .Para { .. } | .Heading { .. } | .Raw { .. } | .Table { .. } {
-                find_leftover_code(body[at.start..at.end], at.start, batch.events[i] is .Heading { .. }, batch.events[i] is .Raw { .. }, mut c.leftovers)
+                find_leftover_code(unnamed[at.start..at.end], at.start, batch.events[i] is .Heading { .. }, batch.events[i] is .Raw { .. }, mut c.leftovers)
             }
             c.in_code = false
             match batch.events[i] {
@@ -104,7 +122,14 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
         }
     })
     for p in c.problems { problems.push(p.clone()) }
+    if !names.is_empty() {
+        for n in check_names(names, render_markdown(body, unsafe_html).text) {
+            problems.push(c.problem("heading-name-taken", body, n.end - n.name.len - 3, "something else on this page has the name `${n.name}` too", "choose another name"))
+        }
+    }
     for s in c.comments { comments.push(s) }
+    // Copies of the page leave these out as well.
+    for n in names { comments.push((n.start, n.end)) }
     comments.sort_by({ (a: (u64, u64), b: (u64, u64)) -> Ordering => a.0.cmp(b.0) })
     let notes: Vec<Problem> = []
     for at in unused_definitions(body, shown, c.uses) {
@@ -325,7 +350,9 @@ priv fn solid(text: str) -> u64 {
 /// events of `md` have the same text in the same order as its HTML, which has no places.
 priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool) -> u64 {
     let w = Walk { wanted, tags: unsafe_html, seen: 0, line: 0, raw_at: 0, raw_line: 0, found: .None }
-    md.parse_events(body, .Gfm, { batch, mut inlines =>
+    // Readers don't see the own names of headings.
+    let unnamed = without_names(body, heading_names(body))
+    md.parse_events(unnamed, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             if w.found is .Some(_) { break }
             match batch.events[i] {
@@ -334,23 +361,23 @@ priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool) -> u64 {
                     w.raw_at = 0
                     w.raw_line = 0
                     inlines.parse(text.slice(batch.text), { ev => w.inline(ev, text.slice(batch.text)) })
-                    w.settle(batch, body, text, 0)
+                    w.settle(batch, unnamed, text, 0)
                 }
                 .Raw { text } if unsafe_html => {
                     w.line = 0
                     w.html_words(std.text.from_utf8_slice(text.slice(batch.text)) ?? "")
-                    w.settle(batch, body, text, 0)
+                    w.settle(batch, unnamed, text, 0)
                 }
                 .Code { text, .. } | .Raw { text } => {
                     w.line = 0
                     w.words(text.slice(batch.text))
-                    w.settle(batch, body, text, 0)
+                    w.settle(batch, unnamed, text, 0)
                 }
                 .Table { text, layout } => {
                     let table = text.slice(batch.text)
                     w.line = 0
                     for n in layout.start..layout.end { inlines.parse_cell(batch.columns[n].cell.slice(table), { ev => w.inline(ev, []) }) }
-                    w.settle(batch, body, text, 0)
+                    w.settle(batch, unnamed, text, 0)
                     let cells: Vec<md.Span> = []
                     let row_at = layout.body
                     for row in std.text.lines(std.text.from_utf8_slice(table[layout.body..table.len]) ?? "") {
@@ -358,7 +385,7 @@ priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool) -> u64 {
                         // More cells than the header has aren't shown.
                         for n in 0..std.num.min(cells.len(), layout.end - layout.start) { inlines.parse_cell(cells[n].slice(row), { ev => w.inline(ev, []) }) }
                         w.line = 0
-                        w.settle(batch, body, text, row_at)
+                        w.settle(batch, unnamed, text, row_at)
                         row_at += row.len + 1
                     }
                 }

@@ -24,6 +24,7 @@ change, so scripts can rely on them.
 | `footnote-unsupported` | Markdown footnotes don't work yet |
 | `frontmatter-missing` | The page doesn't start with a part between two `+++` or two `---` lines |
 | `frontmatter-unclosed` | The second `+++` or `---` line is missing |
+| `heading-name-taken` | [Since v0.5.0] A heading has a name such as `{#install}`, and something else on the page has it too. See [Links to a heading](pages.md#links-to-a-heading) |
 | `hidden-character` | [Since v0.2.0] There is a character here that nobody can see. It can also be in a template or in `site.toml` |
 | `hidden-text` | [Since v0.2.0] Programs read this text, but people don't see it. See [Hidden text](pages.md#hidden-text) |
 | `html-blocked` | [Since v0.5.0] Readers would see this HTML as text. See [HTML in a page](pages.md#html-in-a-page) |

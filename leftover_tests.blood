@@ -14,7 +14,7 @@ test "template code from another generator is reported once for each kind" {
         std.test.assert_eq("whole", page_problems("Hi {% include\n  badge.html %} x {%- if a -%}\n", "")?, "4:4: nothing runs `{% include badge.html %}`, so readers would see it, and 1 more like it [leftover-code]\n  fix: delete it, or write what it stands for. If readers should see it, put it between backticks")
         std.test.assert_eq("value", left_over("é {{ site.title }}\n\n- {{< note >}}\n", "")?, "4:3: nothing runs `{{ site.title }}`, so readers would see it, and 1 more like it [leftover-code]")
         std.test.assert_eq("mark", left_over("Hi\n{: .note .info}\n\n> Hi\n> {: #a}\n\n{:toc}\n", "")?, "5:1: nothing runs `{: .note .info}`, so readers would see it, and 2 more like it [leftover-code]")
-        std.test.assert_eq("heading", left_over("## A {#own}\n\n## B {.x} ##\n", "")?, "4:6: nothing runs `{#own}`, so readers would see it [leftover-code]\n6:6: nothing runs `{.x}`, so readers would see it [leftover-code]")
+        std.test.assert_eq("heading", left_over("## A {#o n}\n\n## B {.x} ##\n", "")?, "4:6: nothing runs `{#o n}`, so readers would see it [leftover-code]\n6:6: nothing runs `{.x}`, so readers would see it [leftover-code]")
         std.test.assert_eq("link", left_over("[x]({% link a.md %})\n", "")?, "4:5: nothing runs `{% link a.md %}`, so readers would see it [leftover-code]")
         std.test.assert_eq("table", left_over("| a |\n|---|\n| `{{ a }}` {{ b }} |\n", "")?, "6:13: nothing runs `{{ b }}`, so readers would see it [leftover-code]")
         std.test.assert_eq("html", left_over("<p class=\"{{ a }}\">`{{ b }}`</p>\n", HTML_ON)?, "4:11: nothing runs `{{ a }}`, so readers would see it, and 1 more like it [leftover-code]")

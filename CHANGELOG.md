@@ -12,6 +12,7 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   right order, and feeds have the real time. The day stays as you wrote it.
 - Pages can end in `.markdown` as well as `.md`.
 - A page can list its old addresses in `aliases`. Bloodleaf makes a tiny page at each of them that sends people on.
+- A heading can have its own name, as in `## Install {#install}`, so links to it keep working when its text changes.
 
 ## 0.4.0 (2026-12-27)
 

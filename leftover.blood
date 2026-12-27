@@ -52,7 +52,7 @@ priv fn leftover_end(text: str, at: u64, heading: bool) -> Option<u64> {
         let known = mark.starts_with(".") || mark.starts_with("#") || mark.contains("=") || mark == "toc"
         return if known { .Some(at + end + 1) } else { .None }
     }
-    // The name or class of a heading comes last on its line.
+    // A class, or a name that can't be one. Names that work are gone from this text.
     if heading && (rest.starts_with("{#") || rest.starts_with("{.")) && starts_with_letter(rest[2..end]) {
         let after = rest[end + 1..line_end(rest, 0).0].clone().replace("#", "")
         if after.trim().is_empty() { return .Some(at + end + 1) }
@@ -147,7 +147,10 @@ priv fn leftover_words(l: Leftover, unsafe_html: bool) -> (str, str, str) {
     let more = if l.count > 1 { ", and ${l.count - 1} more like it" } else { "" }
     if l.kind != "<" {
         let first = short_code(l.text)
-        return ("leftover-code", "nothing runs `$first`, so readers would see it$more", "delete it, or write what it stands for. If readers should see it, put it between backticks")
+        let fix = if l.kind == "{#" { "write a name as in `## Install {#install}`: last in the heading, after a space, with letters, digits, `-`, `_` and `.`" }
+            else if l.kind == "{:" && l.text.contains("#") { "delete it. To give a heading its own name, end it with one, such as `## Install {#install}`" }
+            else { "delete it, or write what it stands for" }
+        return ("leftover-code", "nothing runs `$first`, so readers would see it$more", "$fix. If readers should see it, put it between backticks")
     }
     let fix = if unsafe_html {
         "this tag is never let through in Markdown, so put it in a template. If readers should see it, put it between backticks"
