@@ -171,8 +171,8 @@ real build in memory. The model also has two wrong designs, to show that it noti
 
 ## Assets
 
-The MVP copies `static/` as it is. Next comes an `asset("app.css")` template function that returns
-a fingerprinted name. Bundling and Sass stay out: run another tool before the build.
+`static/` is copied as it is. The [roadmap](ROADMAP.md#changed-css-and-pictures-later) says why links to it have no
+version. Bundling and Sass stay out: run another tool before the build.
 
 ## Dev server
 
