@@ -1,0 +1,105 @@
+namespace bloodleaf
+
+test "golden files" {
+    provide { std.sys.SystemFs } {
+        for name in ["tables", "code", "links", "escaping", "lists"] {
+            let got = render_markdown(std.sys.Fs.read_text("golden/$name.md")?, false).text
+            std.test.assert_eq(name, got, std.sys.Fs.read_text("golden/$name.html")?)
+        }
+    }
+}
+
+test "raw HTML passes only when allowed" {
+    assert render_markdown("<b>x</b>", true).text == "<p><b>x</b></p>\n"
+    assert render_markdown("<b>x</b>", false).text == "<p>&lt;b&gt;x&lt;/b&gt;</p>\n"
+}
+
+/// Known limit of `md`. If this fails after an upgrade, update the docs: it got better.
+test "headings in other scripts get no ID" {
+    assert render_markdown("## 世界", false).text == "<h2>世界</h2>\n"
+    assert render_markdown("## Héllo", false).text == "<h2 id=\"hllo\">Héllo</h2>\n"
+}
+
+priv fn found(body: str, unsafe_html: bool) -> str {
+    let problems: Vec<Problem> = []
+    check_markdown("a.md", body, 4, unsafe_html, mut problems)
+    let out: Vec<str> = []
+    for p in problems { if p.at is .Some(at) { out.push("${p.code}@${at.line}:${at.column}") } }
+    std.text.join(out, " ")
+}
+
+test "links that would be dropped are reported where they are" {
+    assert found("[a](/x) [b](https://x.id) [c](mailto:a@b.c) [d](#e) [f](g.md)", false) == ""
+    assert found("hi\n\né [call](tel:+62) and [again](tel:+62)", false) == "link-refused@6:10 link-refused@6:31"
+    assert found("# [x](ftp://a)\n\n> - ![i](data:image/png,x)", false) == "link-refused@4:7 link-refused@6:10"
+    assert found("| a |\n|---|\n| ok |\n| [t](tel:1) |", false) == "link-refused@7:7"
+    assert found("[x][r]\n\n[r]: tel:1", false) == "link-refused@4:1"
+    assert found("[a](tel:1) `[b](tel:2)`", true) == ""
+}
+
+test "comments readers would see are reported" {
+    assert found("a <!-- b --> c\n\n<!-- d -->\n\n`<!-- fine -->`", false) == "comment-visible@4:3 comment-visible@6:1"
+    assert found("a <!-- b -->", true) == ""
+}
+
+test "footnotes are reported once, in every form" {
+    assert found("x[^1] y[^2]\n\n[^1]: note", false) == "footnote-unsupported@4:2"
+    assert found("x[^1]\n\n[^1]: a longer note", true) == "footnote-unsupported@4:2"
+    assert found("2^3 and `[^a-z]` and \\[^x] and a ^ b", false) == ""
+    assert found("`[^a]` and \\[^b] and c[^1]", false) == "footnote-unsupported@4:23"
+}
+
+/// Answers the first thing in `html` that Markdown on its own should never produce.
+priv fn foreign(html: str) -> Option<str> {
+    let tags: Vec<str> = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "a", "img", "em", "strong", "del", "code", "pre", "br", "hr",
+        "ul", "ol", "li", "blockquote", "input", "table", "thead", "tbody", "tr", "th", "td"]
+    let attrs: Vec<str> = ["id", "href", "src", "alt", "title", "class", "align", "start", "type", "checked", "disabled"]
+    let pieces: Vec<str> = []
+    for piece in html.split("<") { pieces.push(piece.clone()) }
+    for n in 1..pieces.len() {
+        let inside = pieces[n].split_once(">") ?? return .Some("unclosed: ${pieces[n]}")
+        let parts: Vec<str> = []
+        for part in inside.before.split("\"") { parts.push(part.clone()) }
+        // Quotes alternate, so even parts hold names and odd parts hold values.
+        let words: Vec<str> = []
+        for i in 0..parts.len() {
+            if i % 2 == 0 { for w in parts[i].split(" ") { if !w.is_empty() && w != "/" { words.push(w.clone()) } } }
+            else if words.len() > 1 && (words[words.len() - 1] == "href=" || words[words.len() - 1] == "src=") {
+                let url = parts[i].lower()
+                if url.starts_with("javascript:") || url.starts_with("data:") { return .Some(url) }
+            }
+        }
+        if words.is_empty() { return .Some("empty tag") }
+        let tag = words[0].strip_prefix("/") ?? words[0].clone()
+        if !tags.contains(tag) { return .Some("tag $tag") }
+        for i in 1..words.len() {
+            let name = words[i].strip_suffix("=") ?? words[i].clone()
+            if !attrs.contains(name) { return .Some("attribute $name") }
+        }
+    }
+    .None
+}
+
+test "the scanner for foreign HTML works" {
+    assert foreign("<p>a &lt;b&gt; <a href=\"/x\" title=\"y z\">b</a><br /></p>") is .None
+    assert foreign("<script>") is .Some(_)
+    assert foreign("<p onclick=\"x\">") is .Some(_)
+    assert foreign("<a href=\"JavaScript:x\">") is .Some(_)
+}
+
+priv const MD_PIECES: [str; 32] = [
+    "<script>", "</script>", "<img src=x onerror=y>", "<!--", "-->", "\"", "'", "<", ">", "&", "&lt;", "&#106;",
+    "[a](", "![a](", "javascript:x", "java\tscript:x", "data:text/html,x", ")", " \"t\" onclick=\"x\"", "[r]: ", "[r]", "`", "```\n",
+    "| a | b |\n|---|---|\n", "|", "\n", "\n\n", "# ", "- ", "> ", "é😀", "[^",
+]
+
+test "page text never becomes foreign HTML, and checking it never traps" {
+    verify.property(seed: 2027, trials: 5_000) { mut t =>
+        let body = ""
+        for _ in 0..t.pick(16) { body.push(MD_PIECES[t.pick(32)]) }
+        let problems: Vec<Problem> = []
+        check_markdown("a.md", body, 1, false, mut problems)
+        let last = position(body, body.len).line
+        problems.all({ p => p.at is .Some(at) && at.line <= last }) && foreign(render_markdown(body, false).text) is .None
+    }
+}

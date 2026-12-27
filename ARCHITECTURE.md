@@ -54,7 +54,8 @@ Wrapping `md` and `http` in one file each limits what a Blood upgrade can break.
 3. Read known fields into `Page`: `title`, `date`, `draft`, `template`, `slug`. Unknown top-level
    keys are errors, so `titel` is caught. Free-form values go under `[extra]`.
 4. Render Markdown with GFM and heading IDs on. Raw HTML is escaped unless `site.toml` sets
-   `markdown.unsafe_html = true`.
+   `markdown.unsafe_html = true`. That setting also allows any kind of link, so it is only for
+   content you trust.
 5. Index: `blog/hi.md` becomes `/blog/hi/`. Two pages with one URL is an error naming both files.
 
 ## Templates

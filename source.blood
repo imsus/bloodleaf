@@ -39,7 +39,11 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
     for path in paths {
         let file = std.path.join(root, path)
         if read(file, mut site.problems) is .Some(text) {
-            if Page.parse(file, path, text, mut site.problems) is .Some(page) { site.pages.push(page) }
+            if Page.parse(file, path, text, mut site.problems) is .Some(page) {
+                // Without a readable config, what's allowed in Markdown isn't known.
+                if site.config is .Some(c) { check_markdown(file, page.body, page.body_line, c.unsafe_html, mut site.problems) }
+                site.pages.push(page)
+            }
         }
     }
     site

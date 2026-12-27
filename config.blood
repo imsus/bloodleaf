@@ -4,7 +4,7 @@ namespace bloodleaf
 pub struct Config {
     pub title: str,
     pub language: str,
-    /// Lets raw HTML in Markdown through. Off by default.
+    /// Lets raw HTML and every kind of link in Markdown through. Off by default.
     pub unsafe_html: bool,
     pub extra: Option<toml.Value>,
 }

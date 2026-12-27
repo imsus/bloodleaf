@@ -1,0 +1,130 @@
+/// Markdown to HTML. Nothing else in Bloodleaf calls `md`.
+///
+/// GFM, with an ID on each heading. Limits of `md` 0.0.24: no footnotes, and heading IDs keep only
+/// ASCII letters and digits, so a heading in another script gets no ID.
+namespace bloodleaf
+
+/// Text that is ready to go into a page without escaping.
+pub struct Html { pub text: str }
+
+/// Unless `unsafe_html` is set, tags in `body` show up as text, and only relative, `http`, `https`
+/// and `mailto` links work.
+priv fn render_markdown(body: str, unsafe_html: bool) -> Html {
+    let options = md.Options.gfm()
+    options.heading_ids = true
+    options.unsafe_html = unsafe_html
+    Html { text: md.to_html_with(body, options) }
+}
+
+priv struct Checker {
+    file: str,
+    /// Lines of the file above the body.
+    above: u64,
+    unsafe_html: bool,
+    footnote_seen: bool,
+    /// The last inline event opened a bracket or a link.
+    bracket: bool,
+    problems: Vec<Problem>,
+}
+
+/// Reports what `render_markdown` would drop or show wrongly without saying so.
+/// `body_line` is the line of the file where `body` starts.
+pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, mut problems: Vec<Problem>) {
+    let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [] }
+    md.parse_events(body, .Gfm, { batch, mut inlines =>
+        for i in 0..batch.events.len {
+            let at = batch.sources[i]
+            let from = at.start
+            match batch.events[i] {
+                .Para { text, .. } => inlines.parse(text.slice(batch.text), { ev => c.inline(ev, body, at, mut from) })
+                .Heading { text, .. } => inlines.parse(text.slice(batch.text), { ev => c.inline(ev, body, at, mut from) })
+                .Raw { text } => {
+                    let html = std.text.from_utf8_slice(text.slice(batch.text)) ?? ""
+                    if html.contains("<!--") { c.comment(body, at, mut from) }
+                }
+                .Table { text, layout } => {
+                    let table = text.slice(batch.text)
+                    for n in layout.start..layout.end {
+                        inlines.parse_cell(batch.columns[n].cell.slice(table), { ev => c.inline(ev, body, at, mut from) })
+                    }
+                    let cells: Vec<md.Span> = []
+                    for row in std.text.lines(std.text.from_utf8_slice(table[layout.body..table.len]) ?? "") {
+                        md.split_table_row(row, mut cells)
+                        for cell in cells { inlines.parse_cell(cell.slice(row), { ev => c.inline(ev, body, at, mut from) }) }
+                    }
+                }
+                _ => {}
+            }
+        }
+    })
+    for p in c.problems { problems.push(p.clone()) }
+}
+
+priv fn Checker.inline(mut c: Checker, ev: md.Inline, body: str, at: md.Span, mut from: u64) {
+    // `md` splits "[^1]" over events, or takes it for a link named "^1". A lone "^" is just text.
+    let opened = c.bracket
+    c.bracket = false
+    match ev {
+        .Link { dest, safe, .. } => { c.bracket = true; c.target(dest, safe, body, at, mut from) }
+        .Image { dest, safe, .. } => c.target(dest, safe, body, at, mut from)
+        .Html { text } => if text.starts_with("<!--") { c.comment(body, at, mut from) }
+        .Text { text } => {
+            let s = std.text.from_utf8_slice(text) ?? ""
+            let split = opened && s.starts_with("^")
+            for _ in 0..count(s, "[^") + (if split { 1 } else { 0 }) { c.footnote(body, at, mut from) }
+            c.bracket = s.ends_with("[")
+        }
+        // Step over these, so the next "[^" in the text is matched to its own place.
+        .Code { text } => for _ in 0..count(std.text.from_utf8_slice(text) ?? "", "[^") { let _ = find_in(body, "[^", at, mut from) }
+        _ => {}
+    }
+}
+
+priv fn count(s: str, needle: str) -> u64 {
+    let pieces = 0u64
+    for _ in s.split(needle) { pieces += 1 }
+    if pieces == 0 { 0 } else { pieces - 1 }
+}
+
+priv fn Checker.target(mut c: Checker, dest: [u8], safe: bool, body: str, at: md.Span, mut from: u64) {
+    if safe || c.unsafe_html { return }
+    let url = std.text.from_utf8_slice(dest) ?? ""
+    c.report(
+        "link-refused", body, find_in(body, url, at, mut from) ?? at.start, "`$url` would lose its link",
+        "use a relative, http, https or mailto link, or set unsafe_html = true under [markdown] in site.toml",
+    )
+}
+
+priv fn Checker.comment(mut c: Checker, body: str, at: md.Span, mut from: u64) {
+    if c.unsafe_html { return }
+    c.report(
+        "comment-visible", body, find_in(body, "<!--", at, mut from) ?? at.start, "readers would see this comment",
+        "delete it, or set unsafe_html = true under [markdown] in site.toml",
+    )
+}
+
+/// Once per page is enough. `\[^` is how to write the characters themselves.
+priv fn Checker.footnote(mut c: Checker, body: str, at: md.Span, mut from: u64) {
+    let i = find_in(body, "[^", at, mut from) ?? return
+    let bytes: [u8] = body
+    if c.footnote_seen || (i > 0 && bytes[i - 1] == '\\') { return }
+    c.footnote_seen = true
+    c.report("footnote-unsupported", body, i, "footnotes aren't supported yet", "write the note in the text, or `\\[^` for the characters themselves")
+}
+
+priv fn Checker.report(mut c: Checker, code: str, body: str, offset: u64, move message: str, fix: str) {
+    let at = position(body, offset)
+    c.problems.push(Problem {
+        code: code.clone(), file: c.file.clone(), message, fix: .Some(fix.clone()),
+        at: .Some(Position { line: c.above + at.line, column: at.column }),
+    })
+}
+
+/// Finds `needle` in one block's source and moves `from` past it, so a repeat is found next time.
+priv fn find_in(body: str, needle: str, at: md.Span, mut from: u64) -> Option<u64> {
+    if needle.is_empty() || from >= at.end { return .None }
+    let i = try { std.text.find_from(body, needle, from)? } catch { std.NotFound => return .None }
+    if i + needle.len > at.end { return .None }
+    from = i + needle.len
+    .Some(i)
+}

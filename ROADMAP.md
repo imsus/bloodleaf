@@ -43,11 +43,18 @@ flowchart LR
 
 ## M2: Markdown
 
+**Built.** All criteria pass on macOS. `check` also reports three things `md` gets wrong without
+saying so: links it would drop (such as `tel:`), comments readers would see, and footnotes.
+
+Known limit: heading IDs keep only ASCII letters and digits. `## Héllo` gets `hllo`, and `## 世界`
+gets no ID. Our own renderer in 0.2 fixes this.
+
 - **Objective:** page bodies become HTML.
 - **Files:** `markdown.blood`.
 - **Depends on:** M1.
 - **Accept when:** GFM works, headings have IDs, and raw HTML is escaped unless enabled.
-- **Tests:** golden files for tables, code, links and escaping.
+- **Tests:** golden files in `golden/` for tables, code, links and escaping. A property test that page
+  text never becomes a tag or attribute of its own.
 - **Blood risk:** `md` has no footnotes or render hooks. Document it; don't work around it yet.
 
 ## M3: Templates
