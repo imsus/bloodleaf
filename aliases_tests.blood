@@ -1,0 +1,75 @@
+namespace bloodleaf
+
+priv fn moved(aliases: str, more: Vec<(str, str)>) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let files = more.clone()
+    files.push(("content/blog/a.md", "+++\ntitle = \"A & \\\"<b>\\\"\"\ndate = 2027-01-01\naliases = $aliases\n+++\nText\n"))
+    example(files)?
+    built(false)
+}
+
+test "an old address sends people on" {
+    provide { std.sys.MemFs } {
+        let config = ("site.toml", "title = \"S\"\nlanguage = \"nl\"\naddress = \"https://e.id/x\"\nmarkdown.copies = true\n")
+        std.test.assert_eq("problems", moved("[\"/old\", \"/old/\", \"/deep/er/index.html\", \"/a.html\"]", [config])?, "")
+        std.test.assert_eq("page", page_of("/old/")?, "<!doctype html>\n<html lang=\"nl\">\n<head>\n<meta charset=\"utf-8\">\n<title>A &amp; &quot;&lt;b&gt;&quot;</title>\n<link rel=\"canonical\" href=\"https://e.id/x/blog/a/\">\n<meta http-equiv=\"refresh\" content=\"0; url=/x/blog/a/\">\n</head>\n<body><p><a href=\"/x/blog/a/\">A &amp; &quot;&lt;b&gt;&quot;</a></p></body>\n</html>\n")
+        assert page_of("/deep/er/")? == page_of("/old/")? && std.sys.Fs.read_text("site/public/a.html")? == page_of("/old/")?
+        // Nothing but the address itself knows about them.
+        assert !std.sys.Fs.read_text("site/public/sitemap.xml")?.contains("old") && !page_of("/blog/")?.contains("old")
+        assert !std.sys.Fs.exists("site/public/old/index.md")?
+        // Without an address, the short one has to do. Links to an old address still lead somewhere.
+        std.test.assert_eq("no address", moved("[\"/old/\"]", [("site.toml", "title = \"S\"\n"), ("content/index.md", page_text("Home", "[old](/old/)"))])?, "")
+        assert page_of("/old/")?.contains("<link rel=\"canonical\" href=\"/blog/a/\">\n<meta http-equiv=\"refresh\" content=\"0; url=/blog/a/\">")
+        // A draft has none.
+        std.test.assert_eq("draft", moved("[\"/old/\"]\ndraft = true", [("content/index.md", page_text("Home", "x"))])?, "")
+        assert !std.sys.Fs.exists("site/public/old/index.html")?
+    }
+}
+
+test "an old address that is in use stops the build" {
+    provide { std.sys.MemFs } {
+        for c in [
+            ("[\"/blog/b/\"]", "`/blog/b/` is in use by site/content/blog/b.md"), ("[\"/Blog/B\"]", "`/Blog/B/` is in use by site/content/blog/b.md"),
+            ("[\"/blog/a/\"]", "`/blog/a/` is in use by this page itself"), ("[\"/doc.html\"]", "`/doc.html` is in use by site/static/doc.html"),
+            ("[\"/twice/\"]", "`/twice/` is in use by site/content/blog/b.md"),
+            ("[\"/tags/red/\"]\ntags = [\"Red\"]", "`/tags/red/` is in use by the page of the tag `Red`"),
+        ] {
+            let b = "+++\ntitle = \"B\"\n${if c.0.contains("twice") { "aliases = [\"/twice/\"]\n" } else { "" }}+++\n"
+            let out = moved(c.0, [("static/doc.html", "x"), ("templates/tag.html", "t"), ("content/blog/b.md", b)])?
+            // Of two pages with the same old address, the later one is reported.
+            let want = if c.0.contains("twice") { "site/content/blog/b.md:3:11: `/twice/` is in use by site/content/blog/a.md" } else { "site/content/blog/a.md:4:11: ${c.1}" }
+            std.test.assert_eq(c.0, out, "$want [alias-taken]\n  fix: remove it from `aliases`")
+        }
+        assert moved("[\"/doc.html/x/\"]", [("static/doc.html", "x")])?.contains("[output-clash]")
+    }
+}
+
+test "only addresses that a page can be at are taken" {
+    for c in [("/", "/"), ("/index.html", "/"), ("/a", "/a/"), ("/a/", "/a/"), ("/a/index.html", "/a/"), ("/a.html", "/a.html"), ("/v1.2/", "/v1.2/"), ("/café", "/café/"), ("/a/b.html", "/a/b.html")] {
+        std.test.assert_eq(c.0, alias_url(c.0) ?? "none", c.1)
+    }
+    for bad in ["", "a", "//", "//e.id/", "/a//b", "/a.pdf", "/v1.2", "/../a", "/a/./", "/a b", "/a?b", "/a#b", "/a%20b", "https://e.id/a/", "/a\"b"] { std.test.assert_eq(bad, alias_url(bad) ?? "none", "none") }
+    assert problems_in("+++\ntitle = \"T\"\naliases = [\"/a.pdf\"]\n+++\n") == "bad-alias@3:11" && problems_in("+++\ntitle = \"T\"\naliases = \"/a/\"\n+++\n") == "wrong-type@3:11"
+}
+
+test "diff shows a move, and not a page that lost its text" {
+    provide { std.sys.MemFs } {
+        let moved_page = "+++\ntitle = \"Setup\"\naliases = [\"/docs/setup/\"]\n+++\nHi\n"
+        let c = after([("content/docs/setup.md", ""), ("content/docs/install.md", moved_page)])?
+        std.test.assert_eq("move", c.to_text(), "Compared with main (1234567): 0 changed, 1 added, 0 removed\n\nNew: /docs/install/\n\nSends people on: /docs/setup/ to /docs/install/\n")
+    }
+    // An old address that is there in both versions says nothing, wherever its title went.
+    let page = Output { path: "old/index.html", content: .Text { text: "<h1>A</h1>" }, inputs: [] }
+    let sends = Output { path: "old/index.html", content: .Text { text: "a" }, inputs: [], sends_to: .Some("/a/") }
+    let other = Output { path: "old/index.html", content: .Text { text: "b" }, inputs: [], sends_to: .Some("/a/") }
+    let cases: Vec<(Output, Option<Output>, str)> = [(sends.clone(), .Some(other), ""), (sends.clone(), .Some(page.clone()), "added /old/"), (page, .Some(sends.clone()), "sends /old/ /a/"), (sends.clone(), .None, "gone /old/")]
+    for c in cases {
+        let new = Version { outputs: if c.1 is .Some(o) { [o.clone()] } else { [] }, hashes: Map.new(), texts: Map.new() }
+        let d = compare(Version { outputs: [c.0.clone()], hashes: Map.new(), texts: Map.new() }, new)
+        let got: Vec<str> = []
+        for a in d.added { got.push("added $a") }
+        for f in d.forwards { got.push("sends ${f.from} ${f.to}") }
+        for g in d.removed { got.push("gone ${g.url}") }
+        std.test.assert_eq(c.2, std.text.join(got, " "), c.2)
+        assert d.edits.is_empty() && d.lost.is_empty()
+    }
+}

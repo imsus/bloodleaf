@@ -11,6 +11,7 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 - A `date` can have a time and a time zone, such as `2027-01-31 10:00 +0700`. Posts of the same day are then in the
   right order, and feeds have the real time. The day stays as you wrote it.
 - Pages can end in `.markdown` as well as `.md`.
+- A page can list its old addresses in `aliases`. Bloodleaf makes a tiny page at each of them that sends people on.
 
 ## 0.4.0 (2026-12-27)
 

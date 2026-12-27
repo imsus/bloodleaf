@@ -14,6 +14,8 @@ change, so scripts can rely on them.
 | --- | --- |
 | `bad-url` | The name of the file or its `slug` has a character that can't be in an address. Use letters, digits, `-`, `_` and `.` |
 | `bad-tag` | [Since v0.3.0] A tag is empty, or has a character that can't be in an address. Write `cpp` for C++ |
+| `bad-alias` | [Since v0.5.0] An address in `aliases` doesn't start with `/`, doesn't end with `/` or `.html`, or has a character that can't be in an address |
+| `alias-taken` | [Since v0.5.0] A page or file still uses an address in `aliases`. See [Old addresses](pages.md#old-addresses) |
 | `tag-spelling` | [Since v0.3.0] Two pages write the same tag in different ways, such as `Garden` and `garden` |
 | `comment-visible` | Readers would see this HTML comment as text |
 | `content-link` | A link in the file system, which isn't followed because it can lead out of the site |

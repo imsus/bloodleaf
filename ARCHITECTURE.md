@@ -33,6 +33,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | File | Job | Needs |
 | --- | --- | --- |
 | `main.blood` | Commands and exit status | everything, at the root only |
+| `aliases.blood` | Reads the old addresses of a page, and makes the tiny pages there that send people on | none |
 | `feed.blood` | Writes the RSS feed of a list | none |
 | `fields.blood` | TOML with positions: typed lookups and unknown keys | none |
 | `yaml.blood` | The YAML of a page as the same `Fields`. The only file that calls `yaml`, which existing sites need and Blood ships | none |

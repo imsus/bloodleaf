@@ -35,6 +35,7 @@ Text in **Markdown**, with a [link](../about.md).
 | `slug` | Another last part for the address |
 | `draft` | `true` leaves the page out, unless you add `--drafts` |
 | `tags` | [Since v0.3.0] A list such as `["Garden", "Winter birds"]`. See [Tags](#tags) |
+| `aliases` | [Since v0.5.0] Old addresses that send people on to this page. See [Old addresses](#old-addresses) |
 | `per_page` | [Since v0.3.0] On an `index.md`: how many pages to list before the list goes on at another address. See [Long lists](#long-lists) |
 | `feed` | [Since v0.3.0] On an `index.md`: what its feed is about. See [Feeds](#feeds) |
 | `[[evidence]]` | [Since v0.4.0] Where the page has its facts from. See [Evidence](evidence.md) |
@@ -231,6 +232,25 @@ With `unsafe_html = true`, you can write comments in Markdown. They stay out of 
 
 This doesn't find text that is hidden with a style or a script, or that is in `static/`. It also can't tell whether
 visible text means harm.
+
+## Old addresses
+
+[Since v0.5.0] When a page gets another address, links to the old one stop working. List the old addresses, and
+Bloodleaf makes a tiny page at each of them that sends people on:
+
+```toml
+title = "Deployment"
+aliases = ["/docs/deployment-methods/", "/deploy.html"]
+```
+
+An old address starts with `/` and ends with `/` or `.html`. When a page or file still uses it, the build stops. A draft
+has no old addresses until you publish it.
+
+Lists, the sitemap and [promises](promises.md) leave these tiny pages out. They have two limits:
+
+- The part after `#` gets lost, so `/old/#install` leads to the top of the new page.
+- Some programs don't follow them, because only a host can really say that a page has moved. If yours reads a file for
+  that, such as `_redirects`, put the file in `static/`.
 
 ## Dates with a time
 

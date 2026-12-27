@@ -14,6 +14,9 @@ pub struct Page {
     pub tags: Vec<str>,
     /// Where they are written.
     pub tags_at: Option<Position>,
+    /// Old addresses, such as `/old/`, that send people on to this page.
+    pub aliases: Vec<str>,
+    pub aliases_at: Option<Position>,
     pub template: Option<str>,
     /// On an index page: how many pages it lists before the list goes on at another address.
     pub per_page: Option<u64>,
@@ -41,7 +44,7 @@ priv struct Split { start: u64, end: u64, body: u64, yaml: bool }
 pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -> Option<Page> {
     let split = split_frontmatter(file, text, mut problems)?
     let f = page_fields(file, text, split, mut problems)?
-    f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "per_page", "feed", "evidence", "extra"], mut problems)
+    f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "aliases", "per_page", "feed", "evidence", "extra"], mut problems)
     let slug = f.text(["slug"], mut problems)
     let url = page_url(file, path, slug, f.value_at(["slug"]), mut problems)
     let per_page = f.count(["per_page"], mut problems)
@@ -69,6 +72,8 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
         draft: f.flag(["draft"], mut problems),
         tags: page_tags(f, mut problems),
         tags_at: f.value_at(["tags"]),
+        aliases: page_aliases(f, mut problems),
+        aliases_at: f.value_at(["aliases"]),
         template: f.text(["template"], mut problems),
         per_page,
         feed: about,

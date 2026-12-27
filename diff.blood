@@ -51,6 +51,10 @@ pub struct Lost { pub what: str, pub urls: Vec<str> }
 @derive(std.Eq, std.Show, std.Json)
 pub struct Move { pub from: str, pub to: str }
 
+/// An old address that sends people on, and didn't before, or to another page.
+@derive(std.Eq, std.Show, std.Json)
+pub struct Forward { pub from: str, pub to: str }
+
 @derive(std.Eq, std.Show, std.Json)
 pub struct Shift { pub list: str, pub urls: Vec<str> }
 
@@ -65,6 +69,7 @@ pub struct Changes {
     pub lost: Vec<Lost>,
     pub edits: Vec<Edit>,
     pub added: Vec<str>,
+    pub forwards: Vec<Forward> = [],
     /// Pages and files with at least one edit.
     pub changed: u64,
     pub moved: Option<Move> = .None,
@@ -85,7 +90,11 @@ priv fn compare(old: Version, new: Version) -> Changes {
 
     let out = Changes { removed: [], lost: [], edits: [], added: [], changed: 0, shifted: [], promises: compare_promises(old.promises, new.promises), evidence: compare_evidence(old, new) }
     if old.folder != new.folder { out.moved = .Some(Move { from: "${old.folder}/", to: "${new.folder}/" }) }
-    for o in new.outputs { if !was.contains(o.path) { out.added.push(address(o.path)) } }
+    for o in new.outputs {
+        let before: Option<str> = if was.get_view(o.path) is .Some(i) { old.outputs[i].sends_to.clone() } else { .None }
+        if o.sends_to is .Some(to) { if before != o.sends_to { out.forwards.push(Forward { from: address(o.path), to: to.clone() }) } }
+        else if before is .Some(_) || !was.contains(o.path) { out.added.push(address(o.path)) }
+    }
     for o in old.outputs { if !is.contains(o.path) { out.removed.push(Gone { url: address(o.path), linked_from: [] }) } }
     if !out.removed.is_empty() { find_links(new, mut out.removed) }
 
@@ -95,6 +104,7 @@ priv fn compare(old: Version, new: Version) -> Changes {
     for o in new.outputs {
         let Option.Some(i) = was.get_view(o.path) else { continue }
         let before = old.outputs[i]
+        if o.sends_to is .Some(_) || before.sends_to is .Some(_) { continue }
         let url = address(o.path)
         let found = if (if o.part is .Some(_) { o.part.clone() } else { before.part.clone() }) is .Some(part) {
             let beside: Vec<Beside> = []
@@ -511,7 +521,7 @@ priv fn explain(mut e: Edit, sources: Vec<Vec<str>>, touched: Set<str>, users: M
 
 pub fn Changes.to_text(c: Changes) -> str {
     let with = "${c.base} (${c.commit})"
-    if c.changed == 0 && c.shifted.is_empty() && c.added.is_empty() && c.removed.is_empty() && c.moved is .None && c.promises.is_empty() && c.evidence.is_empty() { return "The finished site is the same as in $with.\n" }
+    if c.changed == 0 && c.shifted.is_empty() && c.added.is_empty() && c.forwards.is_empty() && c.removed.is_empty() && c.moved is .None && c.promises.is_empty() && c.evidence.is_empty() { return "The finished site is the same as in $with.\n" }
     let out = "Compared with $with: ${c.changed} changed, ${c.added.len()} added, ${c.removed.len()} removed\n"
     if !c.removed.is_empty() || !c.lost.is_empty() || c.moved is .Some(_) || !c.promises.is_empty() || !c.evidence.is_empty() { out.push("\nLook at these first\n") }
     for e in c.evidence {
@@ -556,6 +566,9 @@ pub fn Changes.to_text(c: Changes) -> str {
     if !c.shifted.is_empty() { out.push("\nEntries moved to another part of a list\n") }
     for s in c.shifted { out.push("  ${s.list} on ${counted(s.urls.len(), "page")}\n") }
     if !c.added.is_empty() { out.push("\nNew: ${some(c.added)}\n") }
+    let forwards: Vec<str> = []
+    for f in c.forwards { forwards.push("${f.from} to ${f.to}") }
+    if !forwards.is_empty() { out.push("\nSends people on: ${some(forwards)}\n") }
     out
 }
 

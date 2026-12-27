@@ -10,6 +10,8 @@ pub struct Output {
     pub inputs: Vec<str>,
     /// For a page whose list is split.
     pub part: Option<Part> = .None,
+    /// For an old address: where it sends people.
+    pub sends_to: Option<str> = .None,
 }
 
 /// Pages, and not what is made besides them: the sitemap and the copies in Markdown.
@@ -87,6 +89,7 @@ pub fn plan(mut site: Site) -> Vec<Output> {
     if config.address is .Some(address) && !site.files.contains(SITEMAP) {
         out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, all) }, inputs: [under(site.dir, "site.toml")] })
     }
+    add_aliases(mut out, site, config, mut site.problems)
     out.sort_by({ (a: Output, b: Output) -> Ordering => a.path.cmp(b.path) })
     find_clashes(out, mut site.problems)
     out
