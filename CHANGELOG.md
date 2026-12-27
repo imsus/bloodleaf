@@ -2,7 +2,7 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
-## Unreleased
+## 0.2.0 (2026-12-27)
 
 - The build stops at text that programs can read but people can't see: invisible characters, table cells outside the
   table, and unused `[name]: address` lines when pages are also published as Markdown.
