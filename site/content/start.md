@@ -11,8 +11,8 @@ Choose your system: `macos-arm64`, `linux-x86_64` or `linux-arm64`. Then downloa
 
 ```sh
 target=macos-arm64
-curl -fL "https://github.com/imsus/bloodleaf/releases/download/v0.2.0/bloodleaf-0.2.0-$target.tar.gz" | tar -xz
-sudo mv "bloodleaf-0.2.0-$target/bloodleaf" /usr/local/bin/
+curl -fL "https://github.com/imsus/bloodleaf/releases/download/v0.3.0/bloodleaf-0.3.0-$target.tar.gz" | tar -xz
+sudo mv "bloodleaf-0.3.0-$target/bloodleaf" /usr/local/bin/
 bloodleaf --version
 ```
 
