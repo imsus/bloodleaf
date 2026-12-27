@@ -92,7 +92,7 @@ pub fn run(command: Command) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdi
             while folder.len > 1 && folder.ends_with("/") { folder = folder[0..folder.len - 1].clone() }
             if site.problems.is_empty() { publish(dir, folder, outputs, mut site.problems) }
             let copied = site.files.len()
-            let pages = counted(outputs.len() - std.num.min(copied, outputs.len()), "page")
+            let pages = counted(site.pages.len(), "page")
             let files = if copied == 0 { "" } else { " and ${counted(copied, "static file")}" }
             report(move site.problems, "Built $pages$files in $folder.\n", json)
         }

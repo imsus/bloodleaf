@@ -43,5 +43,5 @@ planned, and `docs/` why.
   `## Unreleased` at the top.
 - Write docs and messages in plain words, for someone who doesn't know the code.
 - **To release:** set the version in `package.blood` and `main.blood`, give it a part in CHANGELOG.md, and
-  push a signed tag such as `v0.1.1`. That makes a draft release, which a person looks at and publishes. Then change the version in the
-  README's install command.
+  push a signed tag such as `v0.1.1`. That makes a draft release, which a person looks at and publishes.
+  Then change the version in the README's install command.

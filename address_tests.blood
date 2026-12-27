@@ -58,3 +58,37 @@ test "preview answers in the folder only" {
         assert http.call(.Get, "/a/").status == 404 && http.call(.Get, "/xa/").status == 404
     }
 }
+
+priv const SITE_AT_X: str = "title = \"S\"\naddress = \"https://e.id/x\"\n"
+
+test "the sitemap lists every published page, by its full address" {
+    provide { std.sys.MemFs } {
+        example([("site.toml", SITE_AT_X), ("content/404.md", page_text("Gone", "")), ("content/blog/hé世.md", page_text("H", ""))])?
+        assert built(false) == ""
+        std.test.assert_eq("sitemap", std.sys.Fs.read_text("site/public/sitemap.xml")?, std.text.join([
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">",
+            "<url><loc>https://e.id/x/blog/a/</loc></url>", "<url><loc>https://e.id/x/blog/b/</loc></url>",
+            "<url><loc>https://e.id/x/blog/h%C3%A9%E4%B8%96/</loc></url>", "<url><loc>https://e.id/x/blog/</loc></url>",
+            "<url><loc>https://e.id/x/</loc></url>", "</urlset>\n",
+        ], "\n"))
+    }
+}
+
+test "there is no sitemap without an address, and your own one stays" {
+    provide { std.sys.MemFs } {
+        example([])?
+        assert built(false) == "" && !std.sys.Fs.exists("site/public/sitemap.xml")?
+        example([("site.toml", SITE_AT_X), ("static/sitemap.xml", "mine")])?
+        assert built(false) == ""
+        assert std.sys.Fs.read_text("site/public/sitemap.xml")? == "mine"
+    }
+}
+
+test "dev serves the sitemap as it is" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("site/static") } {
+        example([("site.toml", SITE_AT_X)])?
+        rebuild("site", false)
+        let r = http.call(.Get, "/sitemap.xml")
+        assert r.status == 200 && (r.header("content-type") ?? "") == "application/xml" && body(r).ends_with("</urlset>\n")
+    }
+}

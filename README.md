@@ -93,6 +93,10 @@ Keep writing links from the top of your site, such as `/about/`. `build` makes t
 finished pages, and `preview` serves them there too. `dev` leaves the folder out. Addresses in stylesheets
 and scripts aren't changed, so write those without the first `/`, such as `url(photo.jpg)`.
 
+With an `address`, `build` also writes `sitemap.xml`, the list of your pages for search engines. Yours is
+used instead if you put one in `static/`. To tell search engines about it, add this line to
+`static/robots.txt`: `Sitemap: https://example.com/sitemap.xml`.
+
 `content/404.md` is what visitors see at an address that leads nowhere. Lists leave it out.
 
 HTML in Markdown is shown as text, unless you add this:
@@ -154,7 +158,7 @@ when the site has problems and 2 when the command is wrong. `diff` also gives 0 
 ## Not there yet
 
 - The part of a link after `#` isn't checked, and neither are links to other sites.
-- No RSS, sitemap, tags, pages of a long list, or colours in code.
+- No RSS, tags, pages of a long list, or colours in code.
 - No footnotes in Markdown.
 
 The [roadmap](ROADMAP.md) says what comes when. [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works.

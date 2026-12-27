@@ -72,8 +72,28 @@ pub fn plan(mut site: Site) -> Vec<Output> {
     for f in site.files {
         out.push(Output { path: f.clone(), content: .Copy { from: std.path.join(under(site.dir, "static"), f) }, inputs: [std.path.join(under(site.dir, "static"), f)] })
     }
+    if config.address is .Some(address) && !site.files.contains(SITEMAP) {
+        out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, site.pages) }, inputs: [under(site.dir, "site.toml")] })
+    }
     out.sort_by({ (a: Output, b: Output) -> Ordering => a.path.cmp(b.path) })
     find_clashes(out, mut site.problems)
+    out
+}
+
+priv const SITEMAP: str = "sitemap.xml"
+
+/// The list of pages for search engines. It has no dates, because `date` isn't when a page last changed.
+/// The format allows 50,000 pages.
+priv fn sitemap(address: str, pages: Vec<Page>) -> str {
+    let out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+    for p in pages {
+        if p.path == NOT_FOUND { continue }
+        // Addresses hold nothing that XML gives a meaning to, but they can hold `é`.
+        out.push("<url><loc>")
+        std.enc.push_percent(mut out, "$address${p.url}", .Path)
+        out.push("</loc></url>\n")
+    }
+    out.push("</urlset>\n")
     out
 }
 

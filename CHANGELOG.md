@@ -2,6 +2,10 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
+## Unreleased
+
+- `build` writes `sitemap.xml` when `site.toml` has an `address`.
+
 ## 0.1.1 (2026-12-27)
 
 - A link to a page, an image or a file that isn't there stops the build. `dev` shows the page with a warning.

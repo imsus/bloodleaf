@@ -92,6 +92,8 @@ priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs
     let start = under(dir, "x").len - 1
     let sources: Set<str> = Set.new()
     for o in outputs {
+        // It only repeats which pages were added and removed.
+        if o.path == SITEMAP && o.content is .Text { continue }
         let copy = o.clone()
         copy.inputs = []
         for f in o.inputs {

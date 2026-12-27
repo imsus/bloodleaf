@@ -165,6 +165,8 @@ grep -q '"headline":"Winter birds"' "$dir/example/public/blog/winter-birds/index
 # In a folder of its host, links lead there, and preview serves it there.
 sed 's|https://example.com|https://example.com/notes|' "$dir/example/site.toml" >"$dir/t"; cp "$dir/t" "$dir/example/site.toml"
 expect 0 build "$dir/example"
+grep -q '<loc>https://example.com/notes/blog/winter-birds/</loc>' "$dir/example/public/sitemap.xml"
+! grep -q '404\|spring-plans' "$dir/example/public/sitemap.xml" || { echo "the sitemap lists too much"; exit 1; }
 grep -q 'href="/notes/style.css"' "$dir/example/public/404.html"
 grep -q 'href="https://example.com/notes/blog/"' "$dir/example/public/blog/index.html"
 start preview "$dir/example"

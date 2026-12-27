@@ -186,3 +186,10 @@ test "a move to another folder is one line, and not an edit on every page" {
         assert c.changed == 0 && c.to_text().contains("the site moves from / to /x/ on its host, and every link with it")
     }
 }
+
+test "a new page isn't reported again through the sitemap" {
+    provide { std.sys.MemFs } {
+        let c = after([("site.toml", "title = \"Shop\"\naddress = \"https://e.id\"\n"), ("content/new.md", "+++\ntitle = \"New\"\n+++\n")])?
+        assert std.text.join(c.added, " ") == "/new/" && c.changed == 0
+    }
+}
