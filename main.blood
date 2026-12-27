@@ -9,6 +9,11 @@ pub const VERSION: str = "0.1.0"
 /// A static site generator.
 @derive(cli.Command)
 pub enum Command {
+    /// Make a new site.
+    New {
+        @cli.Command(positional: true, help: "Folder to make, or an empty one", value_name: "DIR")
+        dir: str,
+    },
     /// Look for problems without writing anything.
     Check {
         @cli.Command(positional: true, help: "Site folder", default: ".", value_name: "DIR")
@@ -33,6 +38,12 @@ pub enum Command {
 
 pub fn run(command: Command) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     match command {
+        .New { dir } => {
+            let problems: Vec<Problem> = []
+            if create(dir) is .Some(p) { problems.push(p) }
+            let next = if dir == "." { "" } else { "  cd ${for_shell(dir)}\n" }
+            report(move problems, "Made a new site in $dir. To build it:\n\n$next  bloodleaf build\n", false)
+        }
         .Check { dir, json, drafts } => {
             let (site, _) = planned(dir, drafts)
             report(move site.problems, "No problems found in ${counted(site.pages.len(), "page")}.\n", json)
@@ -49,6 +60,15 @@ pub fn run(command: Command) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
             report(move site.problems, "Built $pages$files in $folder.\n", json)
         }
     }
+}
+
+/// A path that can be pasted into a shell.
+priv fn for_shell(path: str) -> str {
+    let bytes: [u8] = path
+    for b in bytes {
+        if !(is_url_byte(b) || b == '/') { return "'${path.replace("'", "'\\''")}'" }
+    }
+    if path.starts_with("-") { "./$path" } else { path.clone() }
 }
 
 /// Everything a build does before it writes. Pages are only printed when all files could be read.

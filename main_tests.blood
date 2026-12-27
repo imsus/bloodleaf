@@ -44,6 +44,15 @@ test "a good site has no problems" {
     }
 }
 
+test "new says what to do next" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        assert ran("new my-site")?.out == "Made a new site in my-site. To build it:\n\n  cd my-site\n  bloodleaf build\n"
+        assert ran("new my-site")?.status == 1
+        assert ran("build my-site")?.status == 0
+    }
+    assert for_shell("it's here") == "'it'\\''s here'" && for_shell("-x") == "./-x" && for_shell("a/b") == "a/b"
+}
+
 test "a missing site.toml is reported on stderr" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         let r = ran("check site")?

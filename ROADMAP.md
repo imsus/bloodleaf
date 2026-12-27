@@ -100,12 +100,20 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 ## M5: New site
 
+**Built.** All criteria pass on macOS. Decided along the way:
+
+- The starter is a small blog that shows a layout, a component, a listing and a menu.
+- The title comes from the folder's name. The first post has no date, so the same version always makes
+  the same site.
+- Only `.git` and `.DS_Store` may already be in the folder. If something fails, what was made is
+  deleted again.
+
 - **Objective:** `new my-site` creates a site that builds.
-- **Files:** `new.blood`, embedded starter files.
+- **Files:** `new.blood`, `starter.blood`.
 - **Depends on:** M4.
 - **Accept when:** `new` then `build` succeeds, and an existing non-empty folder is refused.
 - **Tests:** scaffold and build in one test.
-- **Blood risk:** how to embed files in a binary is unchecked. String constants are the fallback.
+- **Blood risk:** none left. Blood 0.0.24 has no way to embed files, so they are string constants.
 
 ## M6: Dev server
 

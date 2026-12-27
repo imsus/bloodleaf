@@ -53,4 +53,15 @@ echo mine >"$dir/site/public/CNAME"
 expect 1 build "$dir/site"
 grep -q output-foreign "$dir/err"
 [ "$(cat "$dir/site/public/CNAME")" = mine ]
+
+# A new site builds, and is never made over something else.
+expect 0 new "$dir/fresh"
+expect 0 build "$dir/fresh"
+[ -f "$dir/fresh/public/blog/hello/index.html" ]
+[ -z "$(find "$dir/fresh" -type f ! -perm 644)" ] || { echo "files must be 0644"; ls -lR "$dir/fresh"; exit 1; }
+expect 1 new "$dir/fresh"
+expect 2 new
+expect 0 new "$dir/a \"b\" \\ c"
+expect 0 build "$dir/a \"b\" \\ c"
+grep -qF '<title>A &quot;b&quot; \ c</title>' "$dir/a \"b\" \\ c/public/index.html"
 echo "smoke test passed"

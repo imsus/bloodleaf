@@ -1,0 +1,78 @@
+namespace bloodleaf
+
+/// The code of the problem, or `made`.
+priv fn made_in(dir: str) -> str needs { std.sys.Fs } {
+    if create(dir) is .Some(p) { p.code.clone() } else { "made" }
+}
+
+test "a new site builds, and its links lead somewhere" {
+    provide { std.sys.MemFs } {
+        assert made_in("work/my-site") == "made"
+        let (site, outputs) = planned("work/my-site", false)
+        let problems: Vec<str> = []
+        for p in site.problems { problems.push(p.to_text()) }
+        assert std.text.join(problems, "\n") == ""
+        let paths: Vec<str> = []
+        for o in outputs { paths.push(o.path.clone()) }
+        assert std.text.join(paths, " ") == "about/index.html blog/hello/index.html blog/index.html index.html style.css"
+        for o in outputs {
+            let .Text { text } = o.content else { continue }
+            let parts = text.split("href=\"/")
+            assert parts.len() > 4
+            for i in 1..parts.len() {
+                let link = parts[i].split("\"")[0].clone()
+                assert paths.contains(if link.is_empty() || link.ends_with("/") { "${link}index.html" } else { link })
+            }
+            assert text.contains("My site") && !text.contains("TITLE")
+        }
+        publish("work/my-site", "work/my-site/public", outputs, mut site.problems)
+        assert site.problems.is_empty()
+        let blog = std.sys.Fs.read_text("work/my-site/public/blog/index.html")?
+        assert blog.contains("<a href=\"/blog/hello/\">Hello</a>") && blog.contains("<title>Blog - My site</title>")
+        assert blog.split("aria-current").len() == 2
+    }
+}
+
+test "only a new or empty folder will do" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("full/content")?
+        assert made_in("full") == "new-not-empty"
+        assert std.sys.Fs.list("full")?.len() == 1
+        std.sys.write_text("file", "x")?
+        assert made_in("file") == "new-not-folder"
+        std.sys.Fs.make_dir_all("cloned/.git")?
+        assert made_in("cloned") == "made"
+        assert made_in("cloned") == "new-not-empty"
+        std.sys.Fs.make_dir_all("empty")?
+        assert made_in("empty/") == "made"
+    }
+}
+
+test "the title comes from the folder" {
+    assert title_for("/a/my-first_site") == "My first site"
+    assert title_for("/a/été") == "Été"
+    assert title_for("/a/--") == "My site"
+    assert title_for("/a/x\ny") == "X y"
+    provide { std.sys.MemFs } {
+        assert made_in("a \"b\" TITLE") == "made"
+        assert load("a \"b\" TITLE").config is .Some(c) && c.title == "A \"b\" TITLE"
+    }
+}
+
+test "when making a site fails, nothing stays behind" {
+    let steps = 0u64
+    let done = false
+    while !done {
+        provide { std.sys.MemFs, TroubleLive, TroubledFs } {
+            std.sys.Fs.make_dir_all("home/.git")?
+            Trouble.after(steps, false)
+            let code = made_in("home")
+            Trouble.after(1_000_000, false)
+            done = code == "made"
+            if !done { assert code == "new-write" && std.sys.Fs.list("home")?.len() == 1 && made_in("home") == "made" }
+        }
+        steps += 1
+        assert steps < 200
+    }
+    assert steps > 20
+}

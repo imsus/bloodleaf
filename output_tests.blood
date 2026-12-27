@@ -90,6 +90,7 @@ priv fn strike(path: str) needs { Trouble } fails { std.sys.IoError } {
 
 priv layer TroubledFs: std.sys.Fs needs { std.sys.Fs, Trouble } {
     fn make_dir_all(path: str) fails { std.sys.IoError } { strike(path)?; std.sys.Fs.make_dir_all(path)? }
+    fn create_dir_mode(path: str, mode: u32) fails { std.sys.IoError } { strike(path)?; std.sys.Fs.create_dir_mode(path, mode)? }
     fn open(path: str, how: std.sys.OpenHow) -> std.os.Fd fails { std.sys.IoError } { strike(path)?; std.sys.Fs.open(path, how)? }
     fn write_all(fd: std.os.Fd, bytes: [u8]) fails { std.sys.IoError } {
         // Half of the bytes get there.

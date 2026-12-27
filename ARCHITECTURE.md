@@ -40,7 +40,8 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `template/` | The template language, a package of its own | none |
 | `site.blood` | What templates see: `site`, `page` and listings | none |
 | `build.blood` | Print all pages, list their inputs, find clashes | none |
-| `output.blood` | Write the site and swap it in. The only code that writes or deletes | `Fs` |
+| `output.blood` | Write the site and swap it in. Only this and `new.blood` write or delete | `Fs` |
+| `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `diff.blood` | Compare two builds and group the changes | none |
 | `dev.blood` | Serve, watch, reload | `Fs`, `Net`, `Poll`, `Clock`, `Libc` |
 | `problem.blood` | One error type and how it prints | none |

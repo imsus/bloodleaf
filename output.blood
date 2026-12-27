@@ -1,4 +1,4 @@
-/// Puts a finished site in its folder. This is the only code that writes or deletes.
+/// Puts a finished site in its folder. Only this file and `new.blood` write or delete.
 ///
 /// The new site is written to a folder beside the old one, and then both trade places in one step.
 /// So at every moment the output folder holds the complete old site or the complete new one.

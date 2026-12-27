@@ -1,0 +1,219 @@
+/// The files of a new site. They are text here because Blood can't put files in a program.
+/// A test builds them, so they can't fall behind the rest.
+namespace bloodleaf
+
+priv struct Starter { path: str, text: str }
+
+priv const STARTER: [Starter; 11] = [
+    Starter { path: ".gitignore", text: "/public/\n" },
+    Starter { path: "content/index.md", text: STARTER_HOME },
+    Starter { path: "content/about.md", text: STARTER_ABOUT },
+    Starter { path: "content/blog/index.md", text: STARTER_BLOG },
+    Starter { path: "content/blog/hello.md", text: STARTER_POST },
+    Starter { path: "templates/layouts/base.html", text: STARTER_LAYOUT },
+    Starter { path: "templates/components/post-link.html", text: STARTER_LINK },
+    Starter { path: "templates/page.html", text: STARTER_PAGE },
+    Starter { path: "templates/post.html", text: STARTER_POST_PAGE },
+    Starter { path: "static/style.css", text: STARTER_CSS },
+    // Last, because this is what makes the folder a site.
+    Starter { path: "site.toml", text: STARTER_CONFIG },
+]
+
+/// `TITLE` is replaced.
+priv const STARTER_CONFIG: str = """
+title = "TITLE"
+language = "en"
+
+# Anything under [extra] is yours. Templates read it as site.extra.
+[extra]
+description = "A site made with Bloodleaf."
+
+[[extra.menu]]
+name = "Home"
+url = "/"
+
+[[extra.menu]]
+name = "Blog"
+url = "/blog/"
+
+[[extra.menu]]
+name = "About"
+url = "/about/"
+
+"""
+
+priv const STARTER_HOME: str = """
++++
+title = "Welcome"
++++
+
+This is your new site. Its pages are Markdown files in `content/`, and this one is
+`content/index.md`.
+
+- Change how pages look in `templates/`.
+- Change the name of the site and its menu in `site.toml`.
+- Put images and other files in `static/`.
+
+"""
+
+priv const STARTER_ABOUT: str = """
++++
+title = "About"
++++
+
+Say who you are and what this site is for.
+
+"""
+
+priv const STARTER_BLOG: str = """
++++
+title = "Blog"
++++
+
+"""
+
+priv const STARTER_POST: str = """
++++
+title = "Hello"
+template = "post"
+
+[extra]
+description = "The first post."
++++
+
+Each post is a file in `content/blog/`. This one uses `templates/post.html`, because of the line
+`template = "post"` at its top.
+
+Give a post a date with a line such as `date = 2027-01-31` below its title. The blog lists the
+newest post first. A post with `draft = true` is only built when you add `--drafts`.
+
+"""
+
+priv const STARTER_LAYOUT: str = """
+<!doctype html>
+<html lang="{{ site.language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.url == '/' ? site.title : page.title + ' - ' + site.title }}</title>
+  <meta name="description" content="{{ page.extra.description ?? site.extra.description }}">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <a class="name" href="/">{{ site.title }}</a>
+    <nav aria-label="Main">
+      @foreach(site.extra.menu as item)
+      <a href="{{ item.url }}"@if(item.url == page.url) aria-current="page"@endif>{{ item.name }}</a>
+      @endforeach
+    </nav>
+  </header>
+  <main>
+    @yield('main')
+  </main>
+  <footer>
+    <p>{{ site.title }}</p>
+  </footer>
+</body>
+</html>
+
+"""
+
+priv const STARTER_LINK: str = """
+@props(['post'])
+<li>
+  <a href="{{ post.url }}">{{ post.title }}</a>
+  @isset(post.date)
+  <time datetime="{{ post.date }}">{{ post.date.date('j F Y') }}</time>
+  @endisset
+</li>
+
+"""
+
+priv const STARTER_PAGE: str = """
+{{-- Every page without a template of its own uses this one. --}}
+@extends('layouts.base')
+
+@section('main')
+<h1>{{ page.title }}</h1>
+{{ page.content }}
+@if(page.pages && page.url != '/')
+<ul class="posts">
+  @foreach(page.pages as post)
+  <x-post-link :post="post" />
+  @endforeach
+</ul>
+@endif
+@endsection
+
+"""
+
+priv const STARTER_POST_PAGE: str = """
+@extends('layouts.base')
+
+@section('main')
+<article>
+  <h1>{{ page.title }}</h1>
+  @isset(page.date)
+  <p><time datetime="{{ page.date }}">{{ page.date.date('j F Y') }}</time></p>
+  @endisset
+  {{ page.content }}
+</article>
+@endsection
+
+"""
+
+priv const STARTER_CSS: str = """
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#1f1a1a, #ece6e4);
+  --quiet: light-dark(#6b5f5d, #a89d9a);
+  --back: light-dark(#fffdfb, #181414);
+  --line: light-dark(#e6dedb, #382f2e);
+  --accent: light-dark(#a3182b, #ff8a94);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem;
+  background: var(--back);
+  color: var(--text);
+  font: 1.0625rem/1.65 system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+
+a { color: var(--accent); text-underline-offset: 0.2em; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 3rem;
+}
+
+header a { color: inherit; text-decoration: none; }
+header a:hover { text-decoration: underline; }
+.name { font-weight: 700; }
+nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+nav [aria-current] { color: var(--accent); }
+
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h1 { margin-top: 0; font-size: 2rem; }
+
+img { max-width: 100%; height: auto; }
+code { font-size: 0.9em; }
+:not(pre) > code { display: inline-block; max-width: 100%; }
+pre { overflow-x: auto; padding: 1rem; border: 1px solid var(--line); border-radius: 6px; }
+
+time, footer { color: var(--quiet); font-size: 0.9rem; }
+.posts { padding: 0; list-style: none; }
+.posts li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+footer { margin-top: 4rem; border-top: 1px solid var(--line); }
+
+"""
