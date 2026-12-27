@@ -68,7 +68,7 @@ Wrapping `md` and `http` in one file each limits what a Blood upgrade can break.
 ## Templates
 
 The language works like Laravel's Blade, with both of its styles: sections (`@extends`, `@section`,
-`@yield`) and components (`<x-card>`, slots, `@props`). [TEMPLATES.md](TEMPLATES.md) describes it.
+`@yield`) and components (`<x-card>`, slots, `@props`). [The documentation](site/content/templates.md) describes it.
 
 It is our own package, `template/`, in this repository's workspace. It takes text and gives HTML,
 has no capabilities, and knows nothing about sites.

@@ -1,0 +1,11 @@
+@extends('layouts.base')
+
+@section('body')
+<div class="docs">
+  <x-menu :here="page.url" />
+  <main id="main">
+    <h1>{{ page.title }}</h1>
+    {{ page.content }}
+  </main>
+</div>
+@endsection

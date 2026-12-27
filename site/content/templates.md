@@ -1,4 +1,9 @@
-# Templates
++++
+title = "Templates"
+
+[extra]
+description = "The template language: values, conditions, loops, layouts and components."
++++
 
 Bloodleaf's template language works like Laravel's Blade, without PHP. Templates are `.html` files
 in `templates/`. A dot in a name stands for a folder: `layouts.post` is `templates/layouts/post.html`.

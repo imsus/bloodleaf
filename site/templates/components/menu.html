@@ -1,0 +1,8 @@
+@props(['here'])
+<nav aria-label="Documentation">
+  <ul>
+    @foreach(site.extra.menu as item)
+    <li><a href="{{ item.url }}"@if(item.url == here) aria-current="page"@endif>{{ item.name }}</a></li>
+    @endforeach
+  </ul>
+</nav>

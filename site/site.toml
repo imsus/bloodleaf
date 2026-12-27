@@ -1,0 +1,26 @@
+title = "Bloodleaf"
+address = "https://imsus.github.io/bloodleaf"
+
+[extra]
+description = "A static site generator that shows what a change does to the finished site."
+source = "https://github.com/imsus/bloodleaf"
+
+[[extra.menu]]
+name = "Get started"
+url = "/start/"
+
+[[extra.menu]]
+name = "Pages and settings"
+url = "/pages/"
+
+[[extra.menu]]
+name = "Templates"
+url = "/templates/"
+
+[[extra.menu]]
+name = "Commands"
+url = "/commands/"
+
+[[extra.menu]]
+name = "Error codes"
+url = "/errors/"

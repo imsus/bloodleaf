@@ -1,0 +1,91 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#fcfafb, #170f13);
+  --text: light-dark(#261a20, #ece2e6);
+  --quiet: light-dark(#6d5a63, #b09da6);
+  --line: light-dark(#e8dde2, #3a2a32);
+  --accent: light-dark(#9c1233, #ff8fa6);
+  --code: light-dark(#f4ecef, #251820);
+  --leaf: #2a0f1a;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", serif;
+}
+
+* { box-sizing: border-box; }
+html { scroll-padding-top: 1rem; }
+
+body {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.25rem clamp(1rem, 4vw, 2rem);
+  background: var(--back);
+  color: var(--text);
+  font: 1.0625rem/1.65 system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+
+a { color: var(--accent); text-underline-offset: 0.2em; }
+a:focus-visible, pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.skip { position: absolute; left: -99rem; }
+.skip:focus { left: 1rem; top: 0.5rem; padding: 0.25rem 0.75rem; background: var(--back); }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; }
+.name { display: flex; align-items: center; gap: 0.5rem; color: inherit; font: 600 1.3rem var(--serif); text-decoration: none; }
+
+h1, h2 { font-family: var(--serif); font-weight: 600; line-height: 1.2; text-wrap: balance; }
+h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.6rem); }
+h2 { margin: 2.75rem 0 0.75rem; font-size: 1.55rem; }
+
+code, pre { font: 0.9em/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+:not(pre) > code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--code); }
+pre { margin: 1.25rem 0; padding: 1rem 1.15rem; border-radius: 8px; background: var(--code); overflow-x: auto; }
+pre code { font-size: 1em; }
+
+table { margin: 1.25rem 0; border-collapse: collapse; }
+th, td { padding: 0.5rem 1.25rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--quiet); font-size: 0.9rem; font-weight: 600; }
+td:first-child code { white-space: nowrap; }
+
+nav ul { margin: 0; padding: 0; list-style: none; }
+
+.docs { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 3.5rem; margin-top: 3rem; }
+.docs nav { position: sticky; top: 1.5rem; align-self: start; }
+.docs nav a { display: block; padding: 0.3rem 0; color: var(--quiet); text-decoration: none; }
+.docs nav a:hover { color: var(--accent); }
+.docs nav [aria-current] { color: var(--accent); font-weight: 600; }
+.docs main { max-width: 46rem; }
+
+.lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 3rem; margin: 4rem 0 4.5rem; }
+.lead h1 { font-size: clamp(2.3rem, 5.4vw, 3.5rem); line-height: 1.08; }
+.lead p { font-size: 1.15rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.75rem; }
+.button { padding: 0.6rem 1.25rem; border-radius: 6px; background: #9c1233; color: #fff; font-weight: 600; text-decoration: none; }
+.button:hover { background: #7d0d28; }
+
+figure { margin: 0; }
+figure pre { margin: 0; padding: 1.4rem 1.5rem; background: var(--leaf); color: #e6d2da; font-size: 0.92rem; }
+figure b { color: #fff; }
+figure .typed { color: #fff; }
+figure .typed::before { content: "$ "; color: #c08a9d; }
+figure mark { background: #ff8fa6; color: #2a0f1a; }
+figure del { color: #ff9fb2; text-decoration: none; }
+figure ins { color: #a8e0b0; text-decoration: none; }
+figcaption { margin-top: 0.75rem; color: var(--quiet); font-size: 0.95rem; }
+.home .text { max-width: 44rem; }
+
+footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet); font-size: 0.95rem; }
+
+@media (max-width: 52rem) {
+  .docs { grid-template-columns: minmax(0, 1fr); gap: 2rem; margin-top: 1.5rem; }
+  .docs nav { position: static; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+  .docs nav ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+  .lead { grid-template-columns: minmax(0, 1fr); gap: 2rem; margin: 2.5rem 0 3rem; }
+}
+
+/* A row becomes a small block, because two columns don't fit. */
+@media (max-width: 36rem) {
+  table, tbody, tr, td { display: block; }
+  thead { display: none; }
+  tr { padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+  td { padding: 0.1rem 0; border: 0; }
+  td:first-child { font-weight: 600; }
+}

@@ -17,7 +17,8 @@ Run `check.sh` before you say that something works. If you change the release bu
 
 [ARCHITECTURE.md](ARCHITECTURE.md) has a table of all files and what each may touch. In short: Load, Parse,
 Index, Render, Write. Tests for `x.blood` are in `x_tests.blood`. [ROADMAP.md](ROADMAP.md) says what is
-planned, and `docs/` why.
+planned, and `docs/` why. `site/` is the homepage and the documentation. Change it together with the code,
+and mark what isn't released yet, such as "*From 0.2:*".
 
 ## Rules
 
@@ -44,4 +45,5 @@ planned, and `docs/` why.
 - Write docs and messages in plain words, for someone who doesn't know the code.
 - **To release:** set the version in `package.blood` and `main.blood`, give it a part in CHANGELOG.md, and
   push a signed tag such as `v0.1.1`. That makes a draft release, which a person looks at and publishes.
-  Then change the version in the README's install command.
+  Then change the version in the install command in
+  `site/content/start.md`.

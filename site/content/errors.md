@@ -1,0 +1,83 @@
++++
+title = "Error codes"
+
+[extra]
+description = "Every code that Bloodleaf can give, what it means and what to do."
++++
+
+Each problem names a file, says how to fix it where it can, and ends with a code in brackets. The codes never
+change, so scripts can rely on them.
+
+## Pages
+
+| Code | Means |
+| --- | --- |
+| `bad-url` | The name of the file or its `slug` has a character that can't be in an address. Use letters, digits, `-`, `_` and `.` |
+| `comment-visible` | Readers would see this HTML comment as text |
+| `content-link` | A link in the file system, which isn't followed because it can lead out of the site |
+| `content-missing` | There is no `content/` folder |
+| `content-not-markdown` | Only `.md` files belong in `content/`. Others go in `static/` |
+| `footnote-unsupported` | Markdown footnotes don't work yet |
+| `frontmatter-missing` | The page doesn't start with a part between two `+++` lines |
+| `frontmatter-unclosed` | The second `+++` line is missing |
+| `frontmatter-yaml` | The page starts with `---`. Only `+++` with TOML works |
+| `link-missing` | A link leads to a page or file that isn't there, or to a draft |
+| `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
+| `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |
+
+## Settings
+
+These are about `site.toml`, and about the part between the `+++` lines of a page.
+
+| Code | Means |
+| --- | --- |
+| `bad-address` | `address` isn't a whole address, such as `https://example.com` |
+| `config-missing` | There is no `site.toml` in this folder |
+| `empty-value` | A setting has no text in it |
+| `missing-key` | A setting that is required isn't there |
+| `toml-syntax` | This isn't correct TOML |
+| `unknown-key` | There is no setting with this name. Your own go under `[extra]` |
+| `wrong-type` | The value is of the wrong kind, such as text where `true` or `false` belongs, or a `date` that isn't a day such as `2027-01-31` |
+
+## Templates
+
+| Code | Means |
+| --- | --- |
+| `template-circle` | Templates that use each other in a circle |
+| `template-file-name` | A dot in the name of a template would be read as a folder |
+| `template-missing` | A page asks for a template that isn't there |
+| `template-name` | A name in a template that doesn't exist |
+| `template-not-html` | Only `.html` files belong in `templates/` |
+| `template-place` | A value in a place where escaping can't make it safe. See [Templates](templates.md) |
+| `template-syntax` | The template can't be read |
+| `template-value` | A value that doesn't fit here, such as text in a loop |
+| `templates-missing` | A site needs at least one template |
+
+## Files and builds
+
+| Code | Means |
+| --- | --- |
+| `build-running` | Another build of this site is busy |
+| `file-unreadable` | The system doesn't let Bloodleaf read this |
+| `not-utf8` | The file isn't UTF-8 text |
+| `output-clash` | Two files would be written to the same place |
+| `output-foreign` | The new site would replace a file that Bloodleaf didn't write |
+| `output-is-source` | The site would be written over its own source |
+| `output-leftover` | A folder left from an earlier build has a file that Bloodleaf didn't write |
+| `output-not-folder` | The place for the site is a file or a link |
+| `output-unknown` | The folder has files, and nothing says that Bloodleaf wrote it |
+| `output-write` | The system doesn't let Bloodleaf write there |
+| `preview-missing` | There is no finished site here. Run `bloodleaf build` first |
+| `static-name` | A file in `static/` has a name that can't be published |
+
+## New sites and diff
+
+| Code | Means |
+| --- | --- |
+| `diff-git` | This Git repository can't be read |
+| `diff-no-commit` | Git has no branch, tag or commit with this name |
+| `diff-no-git` | The site isn't in a Git repository |
+| `diff-no-site` | There was no site here yet in that commit |
+| `new-not-empty` | The folder for the new site isn't empty |
+| `new-not-folder` | There is a file or a link with this name |
+| `new-write` | The new site can't be written |

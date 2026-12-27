@@ -67,7 +67,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 - `check` also reads `templates/`. Printing pages with them comes with M4.
 
 - **Objective:** values, conditions, loops, includes, layouts with sections, components with slots.
-- **Files:** `template/`, `source.blood`, [TEMPLATES.md](TEMPLATES.md).
+- **Files:** `template/`, `source.blood`, [the documentation](site/content/templates.md).
 - **Depends on:** M0. Can be built alongside M1 and M2.
 - **Accept when:** an unknown variable names the template, line and column; include cycles are
   errors; text is escaped by default.
@@ -171,7 +171,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 | Version | Adds |
 | --- | --- |
-| 0.2 | Checked links and links to `.md` files, a base address (both released in 0.1.1), a sitemap (built), a homepage and docs site (below), line-level `trace`, Markdown copies, hidden-text checks |
+| 0.2 | Checked links and links to `.md` files, a base address (both released in 0.1.1), a sitemap (built), a homepage and docs site (built), line-level `trace`, Markdown copies, hidden-text checks |
 | 0.3 | Promises, tags, pagination, RSS |
 | 0.4 | Evidence, YAML frontmatter, syntax highlighting |
 | Later | Fingerprinted assets, collection schemas, MCP server |
@@ -179,15 +179,9 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 ### Homepage and docs site (0.2)
 
-Built with Bloodleaf itself, in `site/` in this repository. It comes after the base address, because
-GitHub Pages serves it under `/bloodleaf/` unless it has its own domain.
+**Built** with Bloodleaf itself, in [site/](site), for `imsus.github.io/bloodleaf`. Each push to `main` publishes
+it with the Bloodleaf from that same commit, so what isn't released yet is marked "From 0.2".
 
-- **Pages:** a homepage, a guide to getting started, and one page each for templates, settings, commands
-  and error codes. No search at first.
-- **Nothing is written twice:** the README shrinks to a short introduction, and TEMPLATES.md moves into
-  the site.
-- **CI** builds the site with the newest Bloodleaf.
-- **Not decided:** where it is hosted and under which domain, and whether colours in code move forward
-  from 0.4 for it.
+Not decided: its own domain, colours in code (planned for 0.4), and search.
 
 It doesn't replace the open check from 0.1: moving a real site that already exists to Bloodleaf.
