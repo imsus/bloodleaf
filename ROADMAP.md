@@ -121,7 +121,6 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 - `dev` keeps the site in memory instead of a temporary folder.
 - With 5,000 pages, a save shows up after about a second, and an idle server uses almost no CPU.
-- Linux is untested until CI runs. That matters most here, because watching works differently there.
 
 - **Objective:** `dev` serves, watches and reloads; `preview` serves the built output.
 - **Files:** `dev.blood`.
@@ -155,13 +154,10 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 ## M8: Release 0.1
 
-**Prepared, not released.** The README, license, example and release workflow are there, and the README's
-steps work from a clean copy on macOS. Still open:
+**Released as 0.1.0.** CI passes on macOS and Linux. Still open:
 
-- Put the project on GitHub, so CI runs the tests on Linux for the first time.
 - Let someone who hasn't seen the project follow the README, and move a real site to it.
-- Search for trademarks, then push the tag `v0.1.0`, look at the draft release and publish it. After that,
-  change "Install" in the README.
+- Search for trademarks.
 
 - **Objective:** someone else can use it.
 - **Files:** `README.md`, `LICENSE`, `examples/blog/`, release workflow.

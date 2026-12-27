@@ -9,19 +9,28 @@ Bloodleaf turns Markdown files into a website of plain HTML files. It is one pro
   not an empty space on your site.
 - **A failed build changes nothing.** The new site takes the place of the old one in one step.
 
-Version 0.1 is a first release. It is tested on macOS with Apple silicon. It compiles for Linux, but the
-tests haven't run there yet.
+Version 0.1 is a first release. Its tests pass on macOS with Apple silicon, and on Linux with Intel or ARM.
 
 ## Install
 
-There are no downloads yet, so build it from source. You need
-[Blood 0.0.24](https://blood-lang.org). In this folder:
+Choose your system: `macos-arm64`, `linux-x86_64` or `linux-arm64`. Then download and unpack it:
+
+```sh
+target=macos-arm64
+curl -fL "https://github.com/imsus/bloodleaf/releases/download/v0.1.0/bloodleaf-0.1.0-$target.tar.gz" | tar -xz
+sudo mv "bloodleaf-0.1.0-$target/bloodleaf" /usr/local/bin/
+bloodleaf --version
+```
+
+Linux needs glibc 2.34 or newer, such as Ubuntu 22.04 or Debian 12. On macOS, use `curl` as above: a file
+downloaded with a browser is blocked at first, because it isn't signed with an Apple certificate.
+[Each release](https://github.com/imsus/bloodleaf/releases) has a `SHA256SUMS.txt` to check it with.
+
+To build it yourself, with [Blood 0.0.24](https://blood-lang.org), in a copy of this repository:
 
 ```sh
 blood build --release bloodleaf.main -o bloodleaf
 ```
-
-Then move `bloodleaf` to a folder in your `PATH`, such as `/usr/local/bin`.
 
 ## Make a site
 
