@@ -2,7 +2,7 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
-## Unreleased
+## 0.4.0 (2026-12-27)
 
 - Pages can have their settings in YAML, between two `---` lines. The code `frontmatter-yaml` is gone, because it said
   that this didn't work.
