@@ -36,13 +36,14 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 | Name | Holds |
 | --- | --- |
 | `page.title`, `page.url`, `page.path`, `page.draft` | From the page and its file |
-| `page.address` | The full address, such as `https://example.com/blog/`, when `site.toml` has an `address` |
-| `page.markdown` | *From 0.2:* the address of the [Markdown copy](pages.md#markdown-copies), when there is one |
+| `page.address` | [Since v0.1.1] The full address, such as `https://example.com/blog/`, when `site.toml` has an `address` |
+| `page.markdown` | [Since v0.2.0] The address of the [Markdown copy](pages.md#markdown-copies), when there is one |
 | `page.date` | Text such as `2027-01-31`, or nothing |
 | `page.content` | The page's Markdown as HTML |
 | `page.extra` | What is under `[extra]` in the page |
 | `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
-| `site.title`, `site.language`, `site.address`, `site.extra` | From `site.toml` |
+| `site.title`, `site.language`, `site.extra` | From `site.toml` |
+| `site.address` | [Since v0.1.1] From `site.toml`, or nothing |
 | `site.pages` | All pages, newest first |
 
 Write addresses inside the site from its top, such as `/style.css` and `{{ page.url }}`. When the site is
@@ -129,3 +130,6 @@ Escaping makes a value safe in text and in quoted attributes. Elsewhere it is an
 ## Not in the language
 
 `@php`, `@for`, `@while`, `@switch`, `@push`, `@stack` and `@once`. The error says what to use instead.
+
+[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

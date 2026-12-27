@@ -17,8 +17,10 @@ Run `check.sh` before you say that something works. If you change the release bu
 
 [ARCHITECTURE.md](ARCHITECTURE.md) has a table of all files and what each may touch. In short: Load, Parse,
 Index, Render, Write. Tests for `x.blood` are in `x_tests.blood`. [ROADMAP.md](ROADMAP.md) says what is
-planned, and `docs/` why. `site/` is the homepage and the documentation. Change it together with the code,
-and mark what isn't released yet, such as "*From 0.2:*".
+planned, and `docs/` why. `site/` is the homepage and the documentation. Change it together with the code.
+**Every new feature gets a badge** with the version it first comes in, also before that version is out: write
+`[Since v0.2.0]` before its text, and `[Since v0.2.0]: …/CHANGELOG.md` at the end of the page, as `pages.md`
+does. What was in 0.1.0 has none.
 
 ## Rules
 

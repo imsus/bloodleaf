@@ -21,7 +21,7 @@ change, so scripts can rely on them.
 | `frontmatter-missing` | The page doesn't start with a part between two `+++` lines |
 | `frontmatter-unclosed` | The second `+++` line is missing |
 | `frontmatter-yaml` | The page starts with `---`. Only `+++` with TOML works |
-| `link-missing` | A link leads to a page or file that isn't there, or to a draft |
+| `link-missing` | [Since v0.1.1] A link leads to a page or file that isn't there, or to a draft |
 | `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
 | `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |
 
@@ -31,7 +31,7 @@ These are about `site.toml`, and about the part between the `+++` lines of a pag
 
 | Code | Means |
 | --- | --- |
-| `bad-address` | `address` isn't a whole address, such as `https://example.com` |
+| `bad-address` | [Since v0.1.1] `address` isn't a whole address, such as `https://example.com` |
 | `config-missing` | There is no `site.toml` in this folder |
 | `empty-value` | A setting has no text in it |
 | `missing-key` | A setting that is required isn't there |
@@ -81,3 +81,5 @@ These are about `site.toml`, and about the part between the `+++` lines of a pag
 | `new-not-empty` | The folder for the new site isn't empty |
 | `new-not-folder` | There is a file or a link with this name |
 | `new-write` | The new site can't be written |
+
+[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

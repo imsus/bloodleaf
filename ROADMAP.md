@@ -180,7 +180,8 @@ gets no ID. Our own renderer in 0.2 fixes this.
 ### Homepage and docs site (0.2)
 
 **Built** with Bloodleaf itself, in [site/](site), for `imsus.github.io/bloodleaf`. Each push to `main` publishes
-it with the Bloodleaf from that same commit, so what isn't released yet is marked "From 0.2".
+it with the Bloodleaf from that same commit, so each feature that came after 0.1.0 has a
+badge with its version, such as "Since v0.2.0".
 
 Not decided: its own domain, colours in code (planned for 0.4), and search.
 

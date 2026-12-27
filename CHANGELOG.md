@@ -28,5 +28,5 @@ Apple silicon, and on Linux with Intel or ARM.
   read them.
 - Templates work like Laravel's Blade, with sections and components.
 
-[Install it](https://github.com/imsus/bloodleaf#install), and see
-[what isn't there yet](https://github.com/imsus/bloodleaf#not-there-yet).
+[Install it](https://imsus.github.io/bloodleaf/start/), and see
+[what comes when](https://github.com/imsus/bloodleaf/blob/main/ROADMAP.md).
