@@ -113,3 +113,17 @@ priv fn noticed(mut w: watch.Watch, ms: u64) -> bool needs { std.os.Libc, std.sy
     }
     false
 }
+
+test "a page is shown when a link on it leads nowhere yet" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+        assert made_in("s") == "made"
+        put("s/content/index.md", "+++\ntitle = \"Home\"\n+++\nNew [a](a.md)\n")?
+        rebuild("s", false)
+        let r = body(http.call(.Get, "/"))
+        assert r.contains("New <a") && r.contains("role=\"alert\"") && r.contains("content/index.md:4:9: `a.md` leads nowhere")
+        put("s/content/a.md", "+++\ntitle = \"A\"\n+++\n")?
+        rebuild("s", false)
+        let r = body(http.call(.Get, "/"))
+        assert r.contains("<a href=\"/a/\">") && !r.contains("role=\"alert\"")
+    }
+}

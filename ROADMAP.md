@@ -171,8 +171,23 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 | Version | Adds |
 | --- | --- |
-| 0.2 | Line-level `trace`, checked internal links, links to `.md` files, a base address, Markdown copies, `llms.txt`, hidden-text checks |
-| 0.3 | Promises, tags, pagination, RSS, sitemap |
+| 0.2 | Checked links and links to `.md` files (built), a base address, a sitemap, a homepage and docs site (below), line-level `trace`, Markdown copies, hidden-text checks |
+| 0.3 | Promises, tags, pagination, RSS |
 | 0.4 | Evidence, YAML frontmatter, syntax highlighting |
 | Later | Fingerprinted assets, collection schemas, MCP server |
 | Only if needed | Incremental builds, extensions |
+
+### Homepage and docs site (0.2)
+
+Built with Bloodleaf itself, in `site/` in this repository. It comes after the base address, because
+GitHub Pages serves it under `/bloodleaf/` unless it has its own domain.
+
+- **Pages:** a homepage, a guide to getting started, and one page each for templates, settings, commands
+  and error codes. No search at first.
+- **Nothing is written twice:** the README shrinks to a short introduction, and TEMPLATES.md moves into
+  the site.
+- **CI** builds the site with the newest Bloodleaf.
+- **Not decided:** where it is hosted and under which domain, and whether colours in code move forward
+  from 0.4 for it.
+
+It doesn't replace the open check from 0.1: moving a real site that already exists to Bloodleaf.

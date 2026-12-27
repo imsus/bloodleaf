@@ -102,13 +102,15 @@ priv fn page(status: u16, html: str) -> http.Response needs { Live } {
 
 priv fn escaped(text: str) -> str { text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") }
 
-/// Builds again. When that fails, the last good site stays.
+/// Builds again. When that fails, the last good site stays. A link that leads nowhere is only
+/// reported, because the page it leads to may be the next one you write.
 priv fn rebuild(dir: str, drafts: bool) needs { std.sys.Fs, std.sys.Stdio, Live } {
-    let (site, outputs) = planned(dir, drafts)
+    let (site, outputs) = printed(dir, drafts)
     if site.problems.is_empty() {
+        site.problems = check_links(site, outputs)
         Live.show(outputs)
         std.sys.Stdio.eprintln("Built ${counted(site.pages.len(), "page")}.")
-        return
+        if site.problems.is_empty() { return }
     }
     let texts: Vec<str> = []
     for p in site.problems { texts.push(p.to_text()) }

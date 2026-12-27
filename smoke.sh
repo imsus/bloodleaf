@@ -162,4 +162,10 @@ expect 0 build "$dir/example"
 grep -q '"headline":"Winter birds"' "$dir/example/public/blog/winter-birds/index.html"
 [ ! -e "$dir/example/public/blog/spring-plans" ] || { echo "a draft was published"; exit 1; }
 
+# A link to a file becomes an address, and one that leads nowhere stops the build.
+grep -q 'href="/blog/first-frost/"' "$dir/example/public/blog/winter-birds/index.html"
+printf '\n[x](nope.md)\n' >>"$dir/example/content/about.md"
+expect 1 build "$dir/example"
+grep -q "content/about.md:.*nope.md. leads nowhere" "$dir/err"
+
 echo "smoke test passed"

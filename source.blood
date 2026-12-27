@@ -11,12 +11,14 @@ pub struct Site {
     pub templates: template.Set,
     /// Paths inside `static/`, copied as they are.
     pub files: Vec<str>,
+    /// Path and address of each draft that isn't published.
+    pub left_out: Vec<(str, str)>,
     pub problems: Vec<Problem>,
 }
 
 /// Reads everything it can, so one run reports every broken file.
 pub fn load(dir: str) -> Site needs { std.sys.Fs } {
-    let site = Site { dir: dir.clone(), config: .None, pages: [], templates: template.Set.new(), files: [], problems: [] }
+    let site = Site { dir: dir.clone(), config: .None, pages: [], templates: template.Set.new(), files: [], left_out: [], problems: [] }
     let config_file = under(dir, "site.toml")
     if !exists(config_file) {
         site.problems.push(Problem {
@@ -52,7 +54,7 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
         if read(file, mut site.problems) is .Some(text) {
             if Page.parse(file, path, text, mut site.problems) is .Some(page) {
                 // Without a readable config, what's allowed in Markdown isn't known.
-                if site.config is .Some(c) { check_markdown(file, page.body, page.body_line, c.unsafe_html, mut site.problems) }
+                if site.config is .Some(c) { page.links = check_markdown(file, page.body, page.body_line, c.unsafe_html, mut site.problems) }
                 site.pages.push(page)
             }
         }

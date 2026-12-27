@@ -1,0 +1,72 @@
+namespace bloodleaf
+
+priv fn page_text(title: str, body: str) -> str { "+++\ntitle = \"$title\"\n+++\n$body\n" }
+
+test "a link to a file becomes the address of that page" {
+    provide { std.sys.MemFs } {
+        example([
+            ("content/blog/d.md", "+++\ntitle = \"D\"\nslug = \"other\"\n+++\n"),
+            ("content/index.md", page_text("Home", "[a](blog/a.md) [b](/blog/b.md#x) [d](./blog/d.md?q=1&r=2#y) [i](blog/index.md) [e](https://e.id/a.md) `[x](blog/a.md)`")),
+            ("content/blog/a.md", page_text("A", "[up](../index.md) [b](b.md \"T\") ![i](/css/a.css)")),
+        ])?
+        assert built(false) == ""
+        let home = page_of("/")?
+        assert home.contains("<a href=\"/blog/a/\">a</a> <a href=\"/blog/b/#x\">b</a> <a href=\"/blog/other/?q=1&amp;r=2#y\">d</a> <a href=\"/blog/\">i</a>")
+        assert home.contains("<a href=\"https://e.id/a.md\">e</a> <code>[x](blog/a.md)</code>")
+        assert page_of("/blog/a/")?.contains("<a href=\"/\">up</a> <a href=\"/blog/b/\" title=\"T\">b</a>")
+    }
+}
+
+test "a link that leads nowhere stops the build, at its line" {
+    provide { std.sys.MemFs } {
+        example([("content/blog/a.md", page_text("A", "ok [b](b.md)\n\n[x](bb.md) and [y](/abuot/#z)\n\n![z](pic.png) [c](c.md) [c](/blog/c/)"))])?
+        std.test.assert_eq("problems", built(false), std.text.join([
+            "site/content/blog/a.md:6:5: `bb.md` leads nowhere: there is no page `content/blog/bb.md` [link-missing]\n  fix: correct the name of the file",
+            "site/content/blog/a.md:6:20: `/abuot/#z` leads nowhere [link-missing]\n  fix: correct it, or write the full address, with https://, if something else serves it",
+            "site/content/blog/a.md:8:6: `pic.png` leads nowhere: from this page it means `/blog/a/pic.png` [link-missing]\n  fix: start it with `/`, or link to a page by its file, such as `other.md`",
+            "site/content/blog/a.md:8:19: `c.md` leads to a draft, which isn't published [link-missing]\n  fix: publish the draft, remove the link, or add --drafts",
+            "site/content/blog/a.md:8:29: `/blog/c/` leads to a draft, which isn't published [link-missing]\n  fix: publish the draft, remove the link, or add --drafts",
+        ], "\n"))
+        assert !std.sys.Fs.exists("site/public")?
+    }
+}
+
+test "a broken link in a template is reported once" {
+    provide { std.sys.MemFs } {
+        example([("templates/page.html", "<!-- <a href=\"/no/\"> --><script>\"<a href='/no/'>\"</script><img src=\"/gone.png\"><a href=\"/css/a.css\">{{ page.content }}")])?
+        assert built(false) == "site/content/blog/a.md: `/gone.png` leads nowhere (on this page and 3 more) [link-missing]\n  fix: correct it, or write the full address, with https://, if something else serves it. It comes from a tag, so look in site/templates/page.html"
+    }
+}
+
+test "links that are fine or lead elsewhere are left alone" {
+    provide { std.sys.MemFs } {
+        example([
+            ("static/doc.html", "x"), ("static/notes.md", "x"),
+            ("content/index.md", page_text("Home", "[a](#top) [b](?p=2) [c](//e.id/x) [d](mailto:a@b.c) [e](/blog) [f](/doc) [g](/notes.md) [h](/css/%61.css) [i](/) [j]()")),
+        ])?
+        assert built(false) == ""
+        assert page_of("/")?.contains("<a href=\"/notes.md\">g</a>")
+    }
+}
+
+test "a link never hides a footnote" {
+    let problems: Vec<Problem> = []
+    let _ = check_markdown("a.md", "[a][r] and [^1] see /x\n\n[r]: /x", 1, false, mut problems)
+    assert problems.len() == 1 && problems[0].code == "footnote-unsupported"
+}
+
+priv const LINK_PIECES: [str; 20] = [
+    "<a href=\"", "<a href=", "'", "\"", ">", "x.md", "é.md", "/blog/", "../", "#", "?", "&amp;", "&#39;", "<!--", "-->", "<script>", "</script>", " ", "href", "=",
+]
+
+test "only addresses change, whatever the HTML" {
+    let urls: Map<str, str> = Map.new()
+    urls.insert("blog/x.md", "/blog/x/")
+    verify.property(seed: 2028, trials: 5_000) { mut t =>
+        let html = ""
+        for _ in 0..t.pick(14) { html.push(LINK_PIECES[t.pick(20)]) }
+        let out = resolve_links(html, "blog/a.md", urls)
+        // With every page gone from the map, nothing may change.
+        resolve_links(html, "blog/a.md", Map.new()) == html && (out == html || (html.contains("x.md") && out.contains("/blog/x/")))
+    }
+}

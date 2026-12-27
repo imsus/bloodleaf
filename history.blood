@@ -85,7 +85,8 @@ priv fn list_tree(mut store: git.object.Store, tree: git.Oid, inside: str, mut o
 
 /// Builds the site in `dir` in memory. Answers with its problems.
 priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs { std.sys.Fs } fails { std.sys.IoError } {
-    let (site, outputs) = planned(dir, drafts)
+    // A version with broken links can still be compared, and `diff` says who links to a lost page.
+    let (site, outputs) = printed(dir, drafts)
     if !site.problems.is_empty() { return site.problems.clone() }
     let start = under(dir, "x").len - 1
     let sources: Set<str> = Set.new()

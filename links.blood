@@ -1,0 +1,110 @@
+/// Links inside the site: `other.md` becomes an address, and links that lead nowhere are reported.
+namespace bloodleaf
+
+/// A link or image in Markdown that stays inside the site. `offset` is in the page's body.
+priv struct PageLink { dest: str, offset: u64 }
+
+/// The file in `content/` that a link names, such as `blog/b.md` for `b.md` on `blog/a.md`.
+priv fn linked_source(dest: str, path: str) -> Option<str> {
+    if !dest.split("#")[0].split("?")[0].ends_with(".md") { return .None }
+    target(dest, path)
+}
+
+/// Gives links to `.md` files the address of that page. `urls` goes from path to address.
+priv fn resolve_links(html: str, path: str, urls: Map<str, str>) -> str {
+    if !html.contains(".md") { return html.clone() }
+    let out = ""
+    let done = 0u64
+    for p in address_spans(html, ["href"]) {
+        let raw = html[p.0..p.1].clone()
+        let .Some(source) = linked_source(unescaped(raw), path) else { continue }
+        let .Some(url) = urls.get_view(source) else { continue }
+        out.push(html[done..p.0])
+        out.push(url)
+        // What comes after the file name stays: `?a` or `#part`.
+        let b: [u8] = raw
+        let rest = 0u64
+        while rest < b.len && b[rest] != '?' && b[rest] != '#' { rest += 1 }
+        out.push(raw[rest..raw.len])
+        done = p.1
+    }
+    out.push(html[done..html.len])
+    out
+}
+
+/// Reports every link that leads to nothing in `outputs`. Links to other sites aren't looked at.
+/// A mistake in Markdown is reported at its line, and one in a template once for all pages.
+pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
+    let problems: Vec<Problem> = []
+    let files: Map<str, u64> = Map.new()
+    for i in 0..outputs.len() { files.insert(outputs[i].path.clone(), i) }
+    let sources: Set<str> = Set.new()
+    for p in site.pages { sources.insert(p.path.clone()) }
+    let elsewhere: Map<str, u64> = Map.new()
+    let found: Vec<Problem> = []
+    let more: Vec<u64> = []
+    for page in site.pages {
+        let file = std.path.join(under(site.dir, "content"), page.path)
+        let reported: Set<str> = Set.new()
+        for l in page.links {
+            let source = linked_source(l.dest, page.path)
+            if source is .Some(s) && sources.contains(s) { continue }
+            let .Some(t) = target(l.dest, page.url) else { continue }
+            if is_published(files, t) { continue }
+            reported.insert(t.clone())
+            let at = position(page.body, l.offset)
+            problems.push(Problem {
+                code: "link-missing", file: file.clone(), at: .Some(Position { line: page.body_line - 1 + at.line, column: at.column }),
+                message: missing(site, l.dest, source, t), fix: .Some(link_fix(site, l.dest, source, t)),
+            })
+        }
+        let .Some(i) = files.get_view("${page.url[1..page.url.len]}index.html") else { continue }
+        let .Text { text } = outputs[i].content else { continue }
+        for p in address_spans(text, ["href", "src", "poster"]) {
+            let value = unescaped(text[p.0..p.1].clone())
+            let .Some(t) = target(value.trim(), page.url) else { continue }
+            if is_published(files, t) || reported.contains(t) { continue }
+            reported.insert(t.clone())
+            if elsewhere.get_view(t) is .Some(n) { more[n] += 1; continue }
+            elsewhere.insert(t.clone(), found.len())
+            more.push(0)
+            let templates: Vec<str> = []
+            for f in outputs[i].inputs { if f.ends_with(".html") { templates.push(f.clone()) } }
+            found.push(Problem {
+                code: "link-missing", file: file.clone(), message: missing(site, value, .None, t),
+                fix: .Some("${link_fix(site, value, .None, t)}. It comes from a tag, so look in ${std.text.join(templates, ", ")}"),
+            })
+        }
+    }
+    for i in 0..found.len() {
+        let p = found[i].clone()
+        p.message.push(if more[i] == 0 { " (on this page)" } else { " (on this page and ${more[i]} more)" })
+        problems.push(p)
+    }
+    problems
+}
+
+/// Hosts answer `/a` with `a`, `a/index.html` or `a.html`.
+priv fn is_published(files: Map<str, u64>, t: str) -> bool {
+    if t.is_empty() || t.ends_with("/") { return files.contains("${t}index.html") }
+    files.contains(t) || files.contains("$t/index.html") || files.contains("$t.html")
+}
+
+/// A draft that this link leads to.
+priv fn hidden_draft(site: Site, source: Option<str>, t: str) -> bool {
+    for d in site.left_out { if (source is .Some(s) && s == d.0) || "/$t" == d.1 || "/$t/" == d.1 { return true } }
+    false
+}
+
+priv fn missing(site: Site, dest: str, source: Option<str>, t: str) -> str {
+    if hidden_draft(site, source, t) { return "`$dest` leads to a draft, which isn't published" }
+    if source is .Some(s) { return "`$dest` leads nowhere: there is no page `content/$s`" }
+    if dest.starts_with("/") { "`$dest` leads nowhere" } else { "`$dest` leads nowhere: from this page it means `/$t`" }
+}
+
+priv fn link_fix(site: Site, dest: str, source: Option<str>, t: str) -> str {
+    if hidden_draft(site, source, t) { return "publish the draft, remove the link, or add --drafts" }
+    if source is .Some(_) { return "correct the name of the file" }
+    if dest.starts_with("/") { "correct it, or write the full address, with https://, if something else serves it" }
+    else { "start it with `/`, or link to a page by its file, such as `other.md`" }
+}

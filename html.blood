@@ -94,6 +94,36 @@ priv fn tag_name(piece: str) -> str {
 
 /// The value of an attribute, as the browser reads it.
 priv fn attribute(tag: str, wanted: str) -> Option<str> {
+    let (from, to) = attribute_span(tag, wanted)?
+    .Some(unescaped(tag[from..to].clone()))
+}
+
+priv fn unescaped(value: str) -> str {
+    value.replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+/// Where the values of these attributes are in a page. Comments, scripts and styles are skipped.
+priv fn address_spans(page: str, names: Vec<str>) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    let b: [u8] = page
+    let at = 0u64
+    while at < b.len {
+        if !starts_tag(b, at) { at += 1; continue }
+        let start = at
+        at = tag_end(page, start)
+        if b[start + 1] == '!' || b[start + 1] == '/' { continue }
+        let tag = page[start..at]
+        for name in names { if attribute_span(tag, name) is .Some(s) { out.push((start + s.0, start + s.1)) } }
+        let name = tag_name(tag)
+        if name == "script" || name == "style" {
+            while at < b.len && !(b[at] == '<' && at + 1 < b.len && b[at + 1] == '/' && tag_name(page[at..tag_end(page, at)]) == "/$name") { at += 1 }
+        }
+    }
+    out
+}
+
+/// Where the value of an attribute is, without its quotes.
+priv fn attribute_span(tag: str, wanted: str) -> Option<(u64, u64)> {
     let b: [u8] = tag
     let at = 1u64
     while at < b.len && !is_space(b[at]) && b[at] != '>' { at += 1 }
@@ -103,7 +133,7 @@ priv fn attribute(tag: str, wanted: str) -> Option<str> {
         while at < b.len && !is_space(b[at]) && b[at] != '=' && b[at] != '>' { at += 1 }
         let name = tag[start..at].lower()
         while at < b.len && is_space(b[at]) { at += 1 }
-        let value = ""
+        let span = (at, at)
         if at < b.len && b[at] == '=' {
             at += 1
             while at < b.len && is_space(b[at]) { at += 1 }
@@ -113,16 +143,14 @@ priv fn attribute(tag: str, wanted: str) -> Option<str> {
                 from += 1
                 at += 1
                 while at < b.len && b[at] != quote { at += 1 }
-                value = tag[from..at].clone()
+                span = (from, at)
                 if at < b.len { at += 1 }
             } else {
                 while at < b.len && !is_space(b[at]) && b[at] != '>' { at += 1 }
-                value = tag[from..at].clone()
+                span = (from, at)
             }
         }
-        if !name.is_empty() && name == wanted {
-            return .Some(value.replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
-        }
+        if !name.is_empty() && name == wanted { return .Some(span) }
     }
     .None
 }

@@ -166,10 +166,22 @@ Rules for every command:
 | Embeddings and vector search | Goes stale, isn't repeatable, and depends on a provider |
 | "Written by AI" badges | Can't be verified. Evidence is more useful |
 
-`llms.txt` is cheap, so we'll generate it, but we won't sell it as a feature:
+We don't generate `llms.txt`:
 [Ahrefs](https://ahrefs.com/blog/llmstxt-study/) reports that 97% of these files got no requests.
 Markdown copies look more useful. On [one agency's site](https://evilmartians.com/chronicles/which-ai-actually-reads-your-site-two-months-of-llm-traffic-measured),
 agents chose Markdown for 56% of tracked reads. I have both figures from search summaries.
+
+[Is Agentic](https://is-agentic.com/methodology), a checker from Vercel, agrees on the order. I read its
+report on a documentation site on 27 December 2026. It shows what one checker looks for, not that agents
+do better with it:
+
+| It calls this | For a content site | Who can do it |
+| --- | --- | --- |
+| Essential | Text without JavaScript, no sign-in, clean redirects | Any static site has it |
+| Essential | Markdown when `Accept: text/markdown` asks for it | We write the copy, the host has to choose it |
+| Essential | A real 404 that says where to go, also in Markdown | The site's 404 page, and the host |
+| Recommended | Sitemap, canonical address, language, JSON-LD, pages that aren't too long | Us and the templates. The first two need a base address |
+| Bonus | `llms.txt`, a `<link>` to the Markdown copy, frontmatter in that copy | The last two are cheap once copies exist |
 
 ## Order
 

@@ -66,8 +66,12 @@ template = "post"
 description = "My first post."
 +++
 
-Text in **Markdown**, with a [link](/about/).
+Text in **Markdown**, with a [link](../about.md).
 ```
+
+Link to a page by its file, as above, or by its address, `/about/`. Write other files as they are in
+`static/`: `/photo.jpg`. A link that leads nowhere stops the build. `dev` shows the page anyway, with a
+warning, so you can link to a page before you write it.
 
 | Setting | Means |
 | --- | --- |
@@ -137,7 +141,7 @@ when the site has problems and 2 when the command is wrong. `diff` also gives 0 
 
 ## Not there yet
 
-- Links between pages aren't checked. Write the address, `/blog/hello/`, and not the file name.
+- The part of a link after `#` isn't checked, and neither are links to other sites.
 - No RSS, sitemap, tags, pages of a long list, or colours in code.
 - No footnotes in Markdown.
 
