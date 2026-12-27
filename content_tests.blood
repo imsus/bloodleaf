@@ -45,12 +45,13 @@ test "frontmatter that ends the file has an empty body" {
     assert got.page is .Some(p) && p.body == ""
 }
 
-test "missing, unclosed and YAML frontmatter" {
+test "missing and unclosed frontmatter" {
     assert problems_in("") == "frontmatter-missing@1:1"
     assert problems_in("# Hi\n") == "frontmatter-missing@1:1"
     assert problems_in("+++\ntitle = \"Hi\"\n") == "frontmatter-unclosed@1:1"
     assert problems_in("+++") == "frontmatter-unclosed@1:1"
-    assert problems_in("---\ntitle: Hi\n---\n") == "frontmatter-yaml@1:1"
+    assert problems_in("---\ntitle: Hi\n") == "frontmatter-unclosed@1:1"
+    assert problems_in("---\ntitle: Hi\n+++\n") == "frontmatter-unclosed@1:1"
 }
 
 test "positions count from the top of the file, in characters" {

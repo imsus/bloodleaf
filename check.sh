@@ -18,7 +18,7 @@ sh smoke.sh ./bloodleaf
 
 # The documentation builds, and has exactly the error codes that the program can give.
 ./bloodleaf check site
-kinds='bad|build|comment|config|content|diff|empty|feed|file|footnote|frontmatter|hidden|link|missing|new|not|output|per|preview|promise|slug|static|tag|template|templates|toml|trace|unknown|wrong'
+kinds='bad|build|comment|config|content|diff|empty|feed|file|footnote|frontmatter|hidden|link|missing|new|not|output|per|preview|promise|slug|static|tag|template|templates|toml|trace|unknown|wrong|yaml'
 ls *.blood template/*.blood | grep -v _tests | xargs grep -ohE "\"($kinds)(-[a-z0-9]+)+\"" | tr -d '"' | sort -u >"$logs/codes"
 grep -oE '^\| `[a-z0-9-]+`' site/content/errors.md | tr -d '|` ' | sort >"$logs/documented"
 diff "$logs/codes" "$logs/documented" || { echo "site/content/errors.md: < is missing, > doesn't exist"; exit 1; }

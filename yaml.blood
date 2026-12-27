@@ -1,0 +1,147 @@
+/// YAML frontmatter as `Fields`, so that the rest of the program can't tell it from TOML. The only file that calls
+/// `yaml`, which gives lines for mistakes in the syntax but not for values. Those are found here.
+namespace bloodleaf
+
+/// Reads `text[start..end]`, which must start and end between lines.
+pub fn Fields.parse_yaml(file: str, text: str, start: u64, end: u64, mut problems: Vec<Problem>) -> Option<Fields> {
+    let part = text[start..end].clone()
+    let options = yaml.Options.default()
+    options.allow_duplicate_keys = false
+    options.validate_aliases = true
+    let above = position(text, start).line - 1
+    let empty = toml.Value.Table { entries: [] }
+    try {
+        let doc = yaml.parse_with(part, options)?
+        let r = Reader { file: file.clone(), text: text.clone(), end, places: [], problems: [] }
+        let root = empty
+        if doc.root_id() is .Some(id) && !doc.is_null(id) {
+            if doc.kind(id) is .Map { root = r.map(doc, id, [], start) }
+            else {
+                r.problems.push(Problem {
+                    code: "yaml-syntax", file: file.clone(), at: .Some(Position { line: above + 1, column: 1 }), message: "these aren't settings",
+                    fix: .Some("write each on a line of its own, such as title: Hello"),
+                })
+            }
+        }
+        let good = r.problems.is_empty()
+        for p in r.problems { problems.push(p.clone()) }
+        if !good { return .None }
+        .Some(Fields { file: file.clone(), root, places: r.places.clone(), yaml: true })
+    } catch {
+        yaml.Error { kind, line, col, msg, .. } => {
+            let (message, fix) = yaml_message(kind, msg)
+            problems.push(Problem { code: "yaml-syntax", file: file.clone(), at: .Some(Position { line: above + line, column: col }), message, fix: .Some(fix) })
+            .None
+        }
+    }
+}
+
+priv fn yaml_message(kind: yaml.ErrorKind, msg: str) -> (str, str) {
+    match kind {
+        .DuplicateKey => ("this key is here twice", "remove one of them")
+        .InvalidTab => ("YAML doesn't allow a tab here", "use spaces")
+        .UndefinedAlias => ("`*` starts the name of a value from elsewhere", "put the text in quotes")
+        .UnexpectedEof => ("something isn't closed: $msg", "look for a missing quote or bracket")
+        _ => ("this isn't correct YAML: $msg", "put a text in quotes when it has `: ` in it, or starts with a character such as @, [ or *")
+    }
+}
+
+priv struct Reader { file: str, text: str, end: u64, places: Vec<Place>, problems: Vec<Problem> }
+
+/// `from` is where the lines start that can hold its keys.
+priv fn Reader.map(mut r: Reader, doc: yaml.Doc, id: yaml.NodeId, path: Vec<str>, from: u64) -> toml.Value {
+    let entries: Vec<toml.Entry> = []
+    // Inside `{ ... }`, a key has no line of its own.
+    let lines = if doc.is_flow(id) { [] } else { r.key_lines(from) }
+    let n = 0u64
+    let next = doc.first_child(id)
+    while next is .Some(key) {
+        let value = doc.next_child(id, key) ?? break
+        next = doc.next_child(id, value)
+        let at: Option<u64> = if n < lines.len() { .Some(lines[n]) } else { .None }
+        n += 1
+        let name = doc.as_str(key) ?? ""
+        let below = path.clone()
+        below.push(name.clone())
+        if at is .Some(offset) && !(doc.kind(value) is .Scalar && doc.is_null(value)) {
+            let key_at = position(r.text, offset)
+            r.places.push(Place { path: below.clone(), key: key_at, value: position(r.text, r.value_offset(offset, name)) })
+        }
+        if !(doc.kind(key) is .Scalar) || name == "<<" || is_marked(doc, key) { r.unsupported(below); continue }
+        let inside = if at is .Some(offset) { let (_, after) = line_end(r.text, offset); after } else { r.end }
+        // A setting with nothing after it is as good as absent.
+        if r.value(doc, value, below, inside) is .Some(v) { entries.push(toml.Entry { key: name, value: v }) }
+    }
+    toml.Value.Table { entries }
+}
+
+priv fn Reader.value(mut r: Reader, doc: yaml.Doc, id: yaml.NodeId, path: Vec<str>, inside: u64) -> Option<toml.Value> {
+    if doc.kind(id) is .Alias || is_marked(doc, id) { r.unsupported(path); return .None }
+    match doc.kind(id) {
+        .Map => .Some(r.map(doc, id, path, inside))
+        .Seq => {
+            let items: Vec<toml.Value> = []
+            let next = doc.first_child(id)
+            while next is .Some(item) {
+                // Places inside a list are those of the list.
+                items.push(r.value(doc, item, path, r.end) ?? toml.Value.Str { v: "" })
+                next = doc.next_child(id, item)
+            }
+            .Some(toml.Value.Array { items })
+        }
+        _ => {
+            if doc.is_null(id) { return .None }
+            if doc.as_bool(id) is .Some(v) { return .Some(toml.Value.Bool { v }) }
+            if doc.as_i64(id) is .Some(v) { return .Some(toml.Value.Int { v }) }
+            if doc.as_f64(id) is .Some(v) { return .Some(toml.Value.Float { v }) }
+            .Some(toml.Value.Str { v: doc.as_str(id) ?? "" })
+        }
+    }
+}
+
+priv fn is_marked(doc: yaml.Doc, id: yaml.NodeId) -> bool { doc.anchor(id) is .Some(_) || doc.tag(id) is .Some(_) }
+
+priv fn Reader.unsupported(mut r: Reader, path: Vec<str>) {
+    let f = Fields { file: r.file.clone(), root: toml.Value.Table { entries: [] }, places: r.places.clone(), yaml: true }
+    let p = Problem {
+        code: "yaml-unsupported", file: r.file.clone(), at: f.value_at(path.view_of()), message: "`&`, `*`, `!` and `<<` have a special meaning in YAML that Bloodleaf doesn't support",
+        fix: .Some("write the value itself, and put a text that starts with one of these in quotes"),
+    }
+    if !r.problems.contains(p) { r.problems.push(p) }
+}
+
+/// Where each key of a table starts, in order. A key starts its line, and all that belongs to its value is indented
+/// more. Only the `-` of a list may be as far to the left.
+priv fn Reader.key_lines(r: Reader, from: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let b: [u8] = r.text
+    let wanted: Option<u64> = .None
+    let at = from
+    while at < r.end {
+        let (stop, next) = line_end(r.text, at)
+        let i = at
+        while i < stop && b[i] == ' ' { i += 1 }
+        let indent = i - at
+        at = next
+        if i >= stop || b[i] == '#' || b[i] == '\r' || b[i] == '\t' { continue }
+        let left = wanted ?? indent
+        if indent < left { break }
+        if wanted is .None { wanted = .Some(indent) }
+        let lone = i + 1 >= stop || b[i + 1] == ' ' || b[i + 1] == '\t' || b[i + 1] == '\r'
+        if indent > left || ((b[i] == '-' || b[i] == ':') && lone) { continue }
+        out.push(i)
+    }
+    out
+}
+
+/// Where the value starts that is on the same line as its key. Otherwise it is where the key starts.
+priv fn Reader.value_offset(r: Reader, key: u64, name: str) -> u64 {
+    let b: [u8] = r.text
+    let (stop, _) = line_end(r.text, key)
+    let i = if b[key] == '"' || b[key] == '\'' { key + name.len + 2 } else { key + name.len }
+    while i < stop && b[i] == ' ' { i += 1 }
+    if i >= stop || b[i] != ':' { return key }
+    i += 1
+    while i < stop && (b[i] == ' ' || b[i] == '\t') { i += 1 }
+    if i >= stop || b[i] == '#' || b[i] == '\r' { key } else { i }
+}

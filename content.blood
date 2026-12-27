@@ -31,13 +31,13 @@ pub struct Page {
 }
 
 @derive(Copy)
-priv struct Split { start: u64, end: u64, body: u64 }
+priv struct Split { start: u64, end: u64, body: u64, yaml: bool }
 
 /// Reads one page. `file` is how problems name it, `path` is its place inside `content/`.
 /// `.None` means there is no readable frontmatter. Other problems still give a page.
 pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -> Option<Page> {
     let split = split_frontmatter(file, text, mut problems)?
-    let f = Fields.parse(file, text, split.start, split.end, mut problems)?
+    let f = page_fields(file, text, split, mut problems)?
     f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "per_page", "feed", "extra"], mut problems)
     let slug = f.text(["slug"], mut problems)
     let url = page_url(file, path, slug, f.value_at(["slug"]), mut problems)
@@ -76,18 +76,22 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
     })
 }
 
-/// Finds the frontmatter between two `+++` lines.
+priv fn page_fields(file: str, text: str, split: Split, mut problems: Vec<Problem>) -> Option<Fields> {
+    if split.yaml { Fields.parse_yaml(file, text, split.start, split.end, mut problems) } else { Fields.parse(file, text, split.start, split.end, mut problems) }
+}
+
+/// Finds the frontmatter: TOML between two `+++` lines, or YAML between two `---` lines.
 priv fn split_frontmatter(file: str, text: str, mut problems: Vec<Problem>) -> Option<Split> {
     let first = bom_len(text)
     let (first_end, start) = line_end(text, first)
     let opening = text[first..first_end].trim_end()
-    if opening != "+++" {
-        let yaml = opening == "---"
+    let yaml = opening == "---"
+    if opening != "+++" && !yaml {
         problems.push(Problem {
-            code: if yaml { "frontmatter-yaml" } else { "frontmatter-missing" },
+            code: "frontmatter-missing",
             file: file.clone(),
             at: .Some(Position { line: 1, column: 1 }),
-            message: if yaml { "YAML frontmatter isn't supported yet" } else { "this page has no frontmatter" },
+            message: "this page has no frontmatter",
             fix: .Some("start the file with these three lines: `+++`, `title = \"...\"`, `+++`"),
         })
         return .None
@@ -95,7 +99,7 @@ priv fn split_frontmatter(file: str, text: str, mut problems: Vec<Problem>) -> O
     let at = start
     while at < text.len {
         let (end, next) = line_end(text, at)
-        if text[at..end].trim_end() == "+++" { return .Some(Split { start, end: at, body: next }) }
+        if text[at..end].trim_end() == opening { return .Some(Split { start, end: at, body: next, yaml }) }
         at = next
     }
     problems.push(Problem {
@@ -103,7 +107,7 @@ priv fn split_frontmatter(file: str, text: str, mut problems: Vec<Problem>) -> O
         file: file.clone(),
         at: .Some(Position { line: 1, column: 1 }),
         message: "the frontmatter never ends",
-        fix: .Some("add a line with only `+++` after the last key"),
+        fix: .Some("add a line with only `$opening` after the last key"),
     })
     .None
 }

@@ -36,6 +36,35 @@ Text in **Markdown**, with a [link](../about.md).
 
 [Since v0.1.1] `content/404.md` is what visitors see at an address that leads nowhere. Lists leave it out.
 
+## Settings in YAML
+
+[Since v0.4.0] A page can also have its settings in YAML, between two `---` lines. Many existing sites do:
+
+```md
+---
+title: Hello
+date: 2027-01-31
+tags: [Garden, Winter birds]
+extra:
+  description: My first post.
+---
+
+Text in **Markdown**.
+```
+
+The settings are the same, and each page can choose. `site.toml` and `promises.toml` are always TOML. YAML has some
+surprises:
+
+- **Quotes** are needed around a text with `: ` in it, around a number that is meant as text, such as
+  `title: "1984"`, and around a text that starts with a character such as `@`, `[`, `*` or `&`.
+- **` #` starts a comment.** `title: Jerry's #1` is only "Jerry's". Put it in quotes, and it is all there.
+- **`yes` and `no` are texts.** Write `draft: true`.
+- **A date has no time.** Remove the time from `2027-01-31 10:00`.
+- A setting with nothing after it counts as not there.
+
+When you move a site, Bloodleaf reports every setting that it doesn't know, such as `layout` or `author`. Remove those,
+or move them under `extra`.
+
 ## Tags
 
 [Since v0.3.0] Tags group pages that belong together:
@@ -215,3 +244,4 @@ that. GitHub Pages can't.
 [Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

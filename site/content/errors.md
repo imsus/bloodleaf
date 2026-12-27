@@ -20,21 +20,22 @@ change, so scripts can rely on them.
 | `content-missing` | There is no `content/` folder |
 | `content-not-markdown` | Only `.md` files belong in `content/`. Others go in `static/` |
 | `footnote-unsupported` | Markdown footnotes don't work yet |
-| `frontmatter-missing` | The page doesn't start with a part between two `+++` lines |
-| `frontmatter-unclosed` | The second `+++` line is missing |
-| `frontmatter-yaml` | The page starts with `---`. Only `+++` with TOML works |
+| `frontmatter-missing` | The page doesn't start with a part between two `+++` or two `---` lines |
+| `frontmatter-unclosed` | The second `+++` or `---` line is missing |
 | `hidden-character` | [Since v0.2.0] There is a character here that nobody can see. It can also be in a template or in `site.toml` |
 | `hidden-text` | [Since v0.2.0] Programs read this text, but people don't see it. See [Hidden text](pages.md#hidden-text) |
 | `link-missing` | [Since v0.1.1] A link leads to a page or file that isn't there, or to a draft |
 | `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
 | `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |
+| `yaml-syntax` | [Since v0.4.0] The YAML between the `---` lines can't be read. See [Settings in YAML](pages.md#settings-in-yaml) |
+| `yaml-unsupported` | [Since v0.4.0] YAML gives `&`, `*`, `!` and `<<` a special meaning that Bloodleaf doesn't support |
 | `per-page-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have `per_page` |
 | `feed-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have a `feed` |
 | `feed-no-address` | [Since v0.3.0] A feed needs full addresses, so `site.toml` needs an `address` |
 
 ## Settings
 
-These are about `site.toml`, and about the part between the `+++` lines of a page.
+These are about `site.toml`, and about the part at the top of a page.
 
 | Code | Means |
 | --- | --- |
@@ -107,3 +108,4 @@ These are about [`promises.toml`](promises.md).
 [Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

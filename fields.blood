@@ -1,4 +1,4 @@
-/// TOML with positions, shared by `site.toml` and page frontmatter.
+/// Settings with positions, from `site.toml`, `promises.toml` and pages.
 ///
 /// `toml.Value` has no positions and the syntax tree has no decoded values, so this keeps both.
 namespace bloodleaf
@@ -9,6 +9,8 @@ pub struct Fields {
     priv file: str,
     priv root: toml.Value,
     priv places: Vec<Place>,
+    /// Written in YAML, so that advice has to be too.
+    priv yaml: bool = false,
 }
 
 /// Reads `text[start..end]`, which must fall on character boundaries. Positions count from the
@@ -137,7 +139,7 @@ pub fn Fields.required_text(f: Fields, path: [str], mut problems: Vec<Problem>) 
     let name = std.text.join(path.to_vec(), ".")
     if f.find(path) is .None {
         problems.push(Problem {
-            code: "missing-key", file: f.file.clone(), message: "`$name` is missing", fix: .Some("add: $name = \"...\""),
+            code: "missing-key", file: f.file.clone(), message: "`$name` is missing", fix: .Some(if f.yaml { "add: $name: ..." } else { "add: $name = \"...\"" }),
         })
         return ""
     }
@@ -173,8 +175,14 @@ pub fn Fields.flag(f: Fields, path: [str], mut problems: Vec<Problem>) -> bool {
     match f.find(path) {
         .None => false,
         .Some(.Bool { v }) => v,
-        .Some(_) => { f.wrong_type(path, "true or false, without quotes", mut problems); false }
+        .Some(_) => { f.wrong_type(path, if f.yaml { "true or false" } else { "true or false, without quotes" }, mut problems); false }
     }
+}
+
+/// TOML knows which days exist.
+priv fn is_date(text: str) -> bool {
+    if text.len != 10 { return false }
+    try { let v = toml.parse("d = $text")?; v.get("d") is .Some(.DateTime { kind: .LocalDate, .. }) } catch { toml.Error { .. } => false }
 }
 
 /// A plain date, as written. The form `2027-01-31` also sorts correctly as text.
@@ -182,14 +190,16 @@ pub fn Fields.date(f: Fields, path: [str], mut problems: Vec<Problem>) -> Option
     match f.find(path) {
         .None => .None,
         .Some(.DateTime { raw, kind: .LocalDate }) => .Some(raw),
-        .Some(_) => { f.wrong_type(path, "a date such as 2027-01-31, without quotes or a time", mut problems); .None }
+        // YAML has no dates, so there it is a text that has to look like one.
+        .Some(.Str { v }) if f.yaml && is_date(v) => .Some(v),
+        .Some(_) => { f.wrong_type(path, if f.yaml { "a date such as 2027-01-31, without a time" } else { "a date such as 2027-01-31, without quotes or a time" }, mut problems); .None }
     }
 }
 
 pub fn Fields.table(f: Fields, path: [str], mut problems: Vec<Problem>) -> Option<toml.Value> {
     let v = f.find(path)?
     if v is .Table { .. } { return .Some(v) }
-    f.wrong_type(path, "a table", mut problems)
+    f.wrong_type(path, if f.yaml { "a group of settings, each on a line of its own" } else { "a table" }, mut problems)
     .None
 }
 

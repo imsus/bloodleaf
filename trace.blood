@@ -350,8 +350,8 @@ priv fn path_to(g: template.Globals, from: template.Ref, wanted: template.Ref, a
 pub fn Origin.line(o: Origin) -> Option<u64> needs { std.sys.Fs } {
     let ignored: Vec<Problem> = []
     let text = read(o.file, mut ignored)?
-    let (start, end) = if o.page is .Some(_) { let split = split_frontmatter(o.file, text, mut ignored)?; (split.start, split.end) } else { (bom_len(text), text.len) }
-    let place = Fields.parse(o.file, text, start, end, mut ignored)?.value_at(o.path)?
+    let f = if o.page is .Some(_) { page_fields(o.file, text, split_frontmatter(o.file, text, mut ignored)?, mut ignored)? } else { Fields.parse(o.file, text, bom_len(text), text.len, mut ignored)? }
+    let place = f.value_at(o.path)?
     .Some(place.line)
 }
 

@@ -29,7 +29,7 @@ does. What was in 0.1.0 has none.
 - **A failed build changes nothing** in the finished site.
 - **Report every problem at once**, as a `Problem` with a file, a line and a fix. Its `code` never changes
   once it is released.
-- **No new dependencies** without a reason in ARCHITECTURE.md. Only `markdown.blood` calls `md`.
+- **No new dependencies** without a reason in ARCHITECTURE.md. Only `markdown.blood` calls `md`, and only `yaml.blood` calls `yaml`.
 - **Don't build for later.** No options, layers or plugins that nothing uses yet.
 - Check what Blood can do by running it. Its docs and your memory can be out of date.
 

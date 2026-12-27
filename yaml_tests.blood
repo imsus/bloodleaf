@@ -1,0 +1,110 @@
+namespace bloodleaf
+
+/// The page between two `---` lines, or its problems as `code@line:column`.
+priv fn in_yaml(settings: str) -> str { codes(parse("a.md", "---\n$settings\n---\nText\n").problems) }
+
+priv fn spelled(v: toml.Value) -> str {
+    match v {
+        .Str { v: x } => "'$x'"
+        .Int { v: x } => "int $x"
+        .Float { v: x } => "float $x"
+        .Bool { v: x } => "bool $x"
+        .DateTime { raw, .. } => "date $raw"
+        .Array { items } => { let out = "["; for i in items { out.push("${spelled(i)}, ") }; "$out]" }
+        .Table { entries } => { let out = "{"; for e in entries { out.push("${e.key}=${spelled(e.value)}, ") }; "$out}" }
+    }
+}
+
+test "a page in YAML is the same as in TOML" {
+    let a = parse("blog/a.md", "---\ntitle: Three birds # not this\ndate: 2027-01-31\ndraft: true\ntemplate: post.html\nslug: 'three'\ntags: [Birds, \"Winter birds\"]\nextra:\n  about: >-\n    One\n    two\n  size: 3\n  big: 1.5\n  on: false\n  day: 2027-02-01\n  deep: {x: [1, a]}\n  empty:\n---\nText\n")
+    let b = parse("blog/a.md", "+++\ntitle = \"Three birds\"\ndate = 2027-01-31\ndraft = true\ntemplate = \"post.html\"\nslug = \"three\"\ntags = [\"Birds\", \"Winter birds\"]\n[extra]\nabout = \"One two\"\nsize = 3\nbig = 1.5\non = false\nday = \"2027-02-01\"\ndeep = {x = [1, \"a\"]}\n+++\nText\n")
+    std.test.assert_eq("problems", "${codes(a.problems)}${codes(b.problems)}", "")
+    let .Some(p) = a.page else { assert false; return }
+    let .Some(q) = b.page else { assert false; return }
+    assert p.title == q.title && p.date == q.date && p.draft == q.draft && p.template == q.template && p.url == q.url && p.tags == q.tags && p.body == q.body
+    let .Some(x) = p.extra else { assert false; return }
+    let .Some(y) = q.extra else { assert false; return }
+    std.test.assert_eq("extra", spelled(x), spelled(y))
+    assert p.body_line == 19
+}
+
+test "what YAML writes in other ways" {
+    let cases: Vec<(str, str)> = [
+        ("title: Hi\ndate: \"2027-01-31\"", ""), ("title: Hi\ndate: 2027-01-31 10:00", "wrong-type@3:7"), ("title: Hi\ndate: 2027-01-31T10:00:00Z", "wrong-type@3:7"),
+        ("title: Hi\ndate: 2027-02-30", "wrong-type@3:7"), ("title: Hi\ndate: 31-01-2027", "wrong-type@3:7"), ("title: Hi\ndate: 20270131", "wrong-type@3:7"),
+        ("title: Hi\ndraft: yes", "wrong-type@3:8"), ("title: 1984", "wrong-type@2:8"), ("title: '1984'", ""), ("title: true", "wrong-type@2:8"),
+        ("title: Hi\ndate:\ntags:\nfeed:\nextra:", ""), ("title:", "missing-key"), ("", "missing-key"), ("# title: Hi", "missing-key"), ("title: \"\"", "empty-value@2:8"),
+        ("title: Hi\ntags: One", "wrong-type@3:7"), ("title: Hi\ntags:\n- One\n- 2", "wrong-type@3:1"), ("title: Hi\nextra: 1", "wrong-type@3:8"),
+        ("title: Hi\ntags:\n- One\n-  Two\nextra: 1", "wrong-type@6:8"), ("? title\n: Hi\nextra: 1", "wrong-type@4:8"),
+        ("title: Hi\nlayout: x\nauthor: y", "unknown-key@3:1 unknown-key@4:1"),
+        ("title: Hi\ntitle: Ho", "yaml-syntax@3:1"), ("title: a: b", "yaml-syntax@2:9"), ("title: Hi\n\tdraft: true", "yaml-syntax@3:1"), ("title: @x", "yaml-syntax@2:8"),
+        ("- a\n- b", "yaml-syntax@2:1"), ("just text", "yaml-syntax@2:1"),
+        ("title: &a Hi", "yaml-unsupported@2:8"), ("title: !!str 1", "yaml-unsupported@2:8"), ("title: *b", "yaml-syntax@2:8"), ("title: Hi\nextra:\n  a: &x 1\n  b: *x", "yaml-unsupported@4:6 yaml-unsupported@5:6"),
+        ("title: Hi\nextra:\n  <<: {a: 1}", "yaml-unsupported@4:7"), ("title: Hi\nextra:\n  l:\n    - &x 1", "yaml-unsupported@4:3"),
+    ]
+    for c in cases { std.test.assert_eq(c.0, in_yaml(c.0), c.1) }
+    // The byte-order mark and the line ends of Windows.
+    assert codes(parse("a.md", "\u{FEFF}---\r\ntitle: Hi\r\ndate:\r\ndraft: no\r\n---\r\nText\r\n").problems) == "wrong-type@4:8"
+}
+
+test "advice for YAML is in YAML" {
+    let fix = parse("a.md", "---\ndraft: true\n---\n").problems[0].fix ?? ""
+    std.test.assert_eq("title", fix, "add: title: ...")
+    assert (parse("a.md", "---\ntitle: a: b\n---\n").problems[0].fix ?? "").contains("in quotes")
+    assert (parse("a.md", "---\ntitle: x\n").problems[0].fix ?? "").contains("`---`")
+}
+
+test "every setting in YAML has the right line" {
+    // Values, and how many lines they take.
+    let values: Vec<(str, u64)> = [
+        (" x", 1), (" 'x: y'", 1), (" \"a\n     b: c\n\n     # d\"", 4), (" |\n      b: 1\n\n      # no\n      - x", 5), (" [1,\n     b, c]", 2), (" {b: 1,\n     c: 2}", 2), ("\n    - b: 1\n      c: 2\n    # note\n    - x", 5), (" one\n     two", 2), ("  # note", 1), (" >-\n      b:\n      c", 3),
+    ]
+    let small: Vec<str> = ["", "# note: x\n", "\n", "    # far: in\n"]
+    verify.property(seed: 2037, trials: 1_500) { mut t =>
+        let text = ""
+        let line = 2u64
+        let want: Vec<(Vec<str>, u64)> = []
+        for i in 0..t.pick(6) + 1 {
+            let gap = small[t.pick(4)].clone()
+            text.push(gap)
+            if !gap.is_empty() { line += 1 }
+            let key = "k$i"
+            if t.pick(3) == 0 {
+                want.push(([key.clone()], line))
+                text.push("$key:\n")
+                line += 1
+                for j in 0..t.pick(4) + 1 {
+                    let v = t.pick(10)
+                    // A setting with nothing after it isn't there.
+                    if v != 8 { want.push(([key.clone(), "n$j"], line)) }
+                    text.push("  n$j:${values[v].0}\n")
+                    line += values[v].1
+                }
+            } else {
+                let v = t.pick(10)
+                if v != 8 { want.push(([key.clone()], line)) }
+                text.push("$key:${values[v].0}\n")
+                line += values[v].1
+            }
+        }
+        let whole = "---\n$text"
+        let problems: Vec<Problem> = []
+        let good = false
+        if Fields.parse_yaml("a.md", whole, 4, whole.len, mut problems) is .Some(f) {
+            good = true
+            for w in want { if !(f.value_at(w.0.view_of()) is .Some(p) && p.line == w.1) { good = false } }
+        }
+        good
+    }
+}
+
+test "trace, diff and promises work with YAML" {
+    provide { std.sys.MemFs } {
+        example([
+            ("templates/page.html", "<h1>{{ page.title }}</h1>{{ page.extra.about ?? '' }}{{ page.content }}"),
+            ("content/blog/b.md", "---\ntitle: Bird\nextra:\n  other: 1\n  about: A robin\n---\nSome\n\nwords\n"), ("promises.toml", "[[promise]]\nname = \"N\"\nmust_not_say = [\"robin\", \"words\"]\n"),
+        ])?
+        let out = built(false)
+        assert out.contains("site/content/blog/b.md:5:1: \"robin\"") && out.contains("site/content/blog/b.md:9:1: \"words\"")
+    }
+}

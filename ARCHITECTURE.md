@@ -34,6 +34,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `main.blood` | Commands and exit status | everything, at the root only |
 | `feed.blood` | Writes the RSS feed of a list | none |
 | `fields.blood` | TOML with positions: typed lookups and unknown keys | none |
+| `yaml.blood` | The YAML of a page as the same `Fields`. The only file that calls `yaml`, which existing sites need and Blood ships | none |
 | `config.blood` | `site.toml` into a typed `Config` | none |
 | `source.blood` | Walk and read input files | `Fs` |
 | `content.blood` | Frontmatter, `Page`, URLs, drafts | none |

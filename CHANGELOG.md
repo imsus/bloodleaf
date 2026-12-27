@@ -2,6 +2,11 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
+## Unreleased
+
+- Pages can have their settings in YAML, between two `---` lines. The code `frontmatter-yaml` is gone, because it said
+  that this didn't work.
+
 ## 0.3.0 (2026-12-27)
 
 - `tags = ["One", "Two"]` in a page groups pages. With `templates/tag.html`, each tag gets a page, such as
