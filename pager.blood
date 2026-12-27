@@ -1,0 +1,56 @@
+/// Splits a long list over several pages: `/blog/`, `/blog/page/2/` and so on.
+namespace bloodleaf
+
+/// Which part of a list an output is.
+@derive(std.Eq)
+pub struct Part {
+    /// The address of the first part.
+    pub list: str,
+    /// Counts from 1.
+    pub number: u64,
+}
+
+priv fn part_url(list: str, number: u64) -> str { if number == 1 { list.clone() } else { "${list}page/$number/" } }
+
+/// The values of `page` for each part. `values` go with `PAGE_KEYS`, and are for the whole list.
+/// A list that fits on one page has one part, without `page.pager`.
+priv fn split_list(mut s: template.Store, values: Vec<template.Ref>, url: str, listed: Vec<template.Ref>, per_page: Option<u64>, config: Config) -> Vec<template.Ref> {
+    let size = per_page ?? 0
+    if size == 0 || listed.len() <= size { return [s.dict(PAGE_KEYS.to_vec(), values.clone())] }
+    let count = (listed.len() - 1) / size + 1
+    let urls: Vec<template.Ref> = []
+    let numbers: Vec<template.Ref> = []
+    let all: Vec<template.Ref> = []
+    for n in 1..=count {
+        let to = s.text(part_url(url, n))
+        let number = s.int(n.to_i64())
+        urls.push(to)
+        numbers.push(number)
+        all.push(s.dict(["number", "url"], [number, to]))
+    }
+    let parts = s.list(all)
+    let nothing = s.null()
+    let out: Vec<template.Ref> = []
+    for i in 0..count {
+        let some: Vec<template.Ref> = []
+        for n in i * size..std.num.min((i + 1) * size, listed.len()) { some.push(listed[n]) }
+        let pages = s.list(some)
+        let pager = s.dict(["number", "count", "previous", "next", "pages"], [
+            numbers[i], numbers[count - 1], if i > 0 { urls[i - 1] } else { nothing }, if i + 1 < count { urls[i + 1] } else { nothing }, parts,
+        ])
+        let own = values.clone()
+        for k in 0..PAGE_KEYS.len {
+            match PAGE_KEYS[k] {
+                "pages" => own[k] = pages
+                "pager" => own[k] = pager
+                "url" => if i > 0 { own[k] = urls[i] }
+                "address" => if i > 0 && config.address is .Some(a) { own[k] = s.text("$a${part_url(url, i + 1)}") }
+                // The text is the same in every part, so the copy of the first is enough.
+                "markdown" => if i > 0 { own[k] = nothing }
+                _ => {}
+            }
+        }
+        out.push(s.dict(PAGE_KEYS.to_vec(), own))
+    }
+    out
+}

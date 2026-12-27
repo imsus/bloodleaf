@@ -10,19 +10,22 @@ pub struct Config {
     pub unsafe_html: bool,
     /// Publishes each page as Markdown too.
     pub copies: bool,
+    /// How many pages the page of a tag lists.
+    pub tags_per_page: Option<u64>,
     pub extra: Option<toml.Value>,
 }
 
 /// `.None` means `text` isn't valid TOML. Other problems still give a usable value.
 pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<Config> {
     let f = Fields.parse(file, text, bom_len(text), text.len, mut problems)?
-    f.reject_unknown(["title", "language", "address", "markdown.unsafe_html", "markdown.copies", "extra"], mut problems)
+    f.reject_unknown(["title", "language", "address", "markdown.unsafe_html", "markdown.copies", "tags.per_page", "extra"], mut problems)
     .Some(Config {
         title: f.required_text(["title"], mut problems),
         language: f.text(["language"], mut problems) ?? "en",
         address: site_address(f, file, mut problems),
         unsafe_html: f.flag(["markdown", "unsafe_html"], mut problems),
         copies: f.flag(["markdown", "copies"], mut problems),
+        tags_per_page: f.count(["tags", "per_page"], mut problems),
         extra: f.table(["extra"], mut problems),
     })
 }

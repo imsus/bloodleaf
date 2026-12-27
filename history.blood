@@ -3,7 +3,7 @@ namespace bloodleaf
 
 /// Compares the site in `dir` with `rev`. Problems in either version end up in `problems`.
 pub fn changes_since(dir: str, rev: str, drafts: bool, mut problems: Vec<Problem>) -> Changes needs { std.sys.Fs } {
-    let none = Changes { removed: [], lost: [], edits: [], added: [], changed: 0 }
+    let none = Changes { removed: [], lost: [], edits: [], added: [], changed: 0, shifted: [] }
     try {
         let repo = git.open(dir)?
         let store = git.object.Store.open(repo)?

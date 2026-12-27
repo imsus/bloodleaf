@@ -8,6 +8,9 @@ priv struct Shared {
     refs: Vec<template.Ref>,
     /// `tags[i]` is the page of `Site.tags[i]`.
     tags: Vec<template.Ref>,
+    /// `parts[i]` is `pages[i]`, or its parts when its list is split.
+    parts: Vec<Vec<template.Ref>>,
+    tag_parts: Vec<Vec<template.Ref>>,
     site: template.Ref,
 }
 
@@ -19,10 +22,12 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
     for i in 0..pages.len() { order.push(i) }
     order.sort_by({ (a: u64, b: u64) -> Ordering => newest_first(pages[a], pages[b]) })
     let refs: Vec<template.Ref> = []
+    let parts: Vec<Vec<template.Ref>> = []
+    let tag_parts: Vec<Vec<template.Ref>> = []
     let urls: Map<str, str> = Map.new()
     for p in pages { urls.insert(p.path.clone(), p.url.clone()) }
     let nothing = g.store.null()
-    for _ in 0..pages.len() { refs.push(nothing) }
+    for _ in 0..pages.len() { refs.push(nothing); parts.push([]) }
     // Index pages list other pages, so they come after them.
     for is_index in [false, true] {
         for i in 0..pages.len() {
@@ -32,7 +37,10 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
                 let folder = pages[i].path[0..pages[i].path.len - "index.md".len]
                 for j in order { if !pages[j].is_index() && pages[j].path != NOT_FOUND && pages[j].path.starts_with(folder) { listed.push(refs[j]) } }
             }
-            refs[i] = page_value(mut g.store, pages[i], config, urls, listed)
+            let values = page_values(mut g.store, pages[i], config, urls, listed)
+            // Other pages see the whole list.
+            refs[i] = g.store.dict(PAGE_KEYS.to_vec(), values.clone())
+            parts[i] = split_list(mut g.store, values, pages[i].url, listed, pages[i].per_page, config)
         }
     }
     let all: Vec<template.Ref> = []
@@ -46,9 +54,11 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
         for i in order { if members.contains(i) { listed.push(refs[i]) } }
         let title = g.store.text(t.title.clone())
         let url = g.store.text(t.url.clone())
-        let list = g.store.list(listed)
+        let list = g.store.list(listed.clone())
         tag_list.push(g.store.dict(["title", "url", "pages"], [title, url, list]))
-        tag_refs.push(tag_page(mut g.store, t, config, title, url, list))
+        let values = tag_values(mut g.store, t, config, title, url, list)
+        tag_refs.push(g.store.dict(PAGE_KEYS.to_vec(), values.clone()))
+        tag_parts.push(split_list(mut g.store, values, t.url, listed, config.tags_per_page, config))
     }
     let title = g.store.text(config.title.clone())
     let language = g.store.text(config.language.clone())
@@ -58,7 +68,7 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
     let all_tags = g.store.list(tag_list)
     let site = g.store.dict(["title", "language", "address", "extra", "pages", "tags"], [title, language, address, extra, list, all_tags])
     g.set("site", site)
-    Shared { globals: g, refs, tags: tag_refs, site }
+    Shared { globals: g, refs, tags: tag_refs, parts, tag_parts, site }
 }
 
 priv fn newest_first(a: Page, b: Page) -> Ordering {
@@ -70,9 +80,12 @@ priv fn newest_first(a: Page, b: Page) -> Ordering {
     }
 }
 
-pub fn Page.is_index(p: Page) -> bool { p.path == "index.md" || p.path.ends_with("/index.md") }
+pub fn Page.is_index(p: Page) -> bool { is_index_path(p.path) }
 
-priv fn page_value(mut s: template.Store, p: Page, config: Config, urls: Map<str, str>, move listed: Vec<template.Ref>) -> template.Ref {
+priv fn is_index_path(path: str) -> bool { path == "index.md" || path.ends_with("/index.md") }
+
+/// In the order of `PAGE_KEYS`.
+priv fn page_values(mut s: template.Store, p: Page, config: Config, urls: Map<str, str>, listed: Vec<template.Ref>) -> Vec<template.Ref> {
     let title = s.text(p.title.clone())
     let url = s.text(p.url.clone())
     let address = if config.address is .Some(a) { s.text("$a${p.url}") } else { s.null() }
@@ -82,7 +95,7 @@ priv fn page_value(mut s: template.Store, p: Page, config: Config, urls: Map<str
     let draft = s.bool(p.draft)
     let content = s.html(resolve_links(content_html(p, config), p.path, urls))
     let extra = extra_value(mut s, p.extra)
-    let pages = s.list(listed)
+    let pages = s.list(listed.clone())
     // Each page has its own, so that `trace` finds the line in this page.
     let own: Vec<template.Ref> = []
     for t in p.tags {
@@ -91,20 +104,21 @@ priv fn page_value(mut s: template.Store, p: Page, config: Config, urls: Map<str
         own.push(s.dict(["title", "url"], [name, to]))
     }
     let tags = s.list(own)
-    s.dict(PAGE_KEYS.to_vec(), [title, url, address, markdown, path, date, draft, tags, content, extra, pages])
+    let pager = s.null()
+    [title, url, address, markdown, path, date, draft, tags, content, extra, pages, pager]
 }
 
-priv const PAGE_KEYS: [str; 11] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "extra", "pages"]
+priv const PAGE_KEYS: [str; 12] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "extra", "pages", "pager"]
 
 /// The page of a tag has the same names as any page, so that layouts work for both.
-priv fn tag_page(mut s: template.Store, t: Tag, config: Config, title: template.Ref, url: template.Ref, pages: template.Ref) -> template.Ref {
+priv fn tag_values(mut s: template.Store, t: Tag, config: Config, title: template.Ref, url: template.Ref, pages: template.Ref) -> Vec<template.Ref> {
     let address = if config.address is .Some(a) { s.text("$a${t.url}") } else { s.null() }
     let nothing = s.null()
     let draft = s.bool(false)
     let tags = s.list([])
     let content = s.html("")
     let extra = s.dict([], [])
-    s.dict(PAGE_KEYS.to_vec(), [title, url, address, nothing, nothing, nothing, draft, tags, content, extra, pages])
+    [title, url, address, nothing, nothing, nothing, draft, tags, content, extra, pages, nothing]
 }
 
 priv fn extra_value(mut s: template.Store, extra: Option<toml.Value>) -> template.Ref {

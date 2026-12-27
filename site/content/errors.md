@@ -28,6 +28,7 @@ change, so scripts can rely on them.
 | `link-missing` | [Since v0.1.1] A link leads to a page or file that isn't there, or to a draft |
 | `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
 | `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |
+| `per-page-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have `per_page` |
 
 ## Settings
 

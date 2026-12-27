@@ -150,6 +150,15 @@ pub fn Fields.required_text(f: Fields, path: [str], mut problems: Vec<Problem>) 
     text
 }
 
+/// A whole number from 1 up.
+pub fn Fields.count(f: Fields, path: [str], mut problems: Vec<Problem>) -> Option<u64> {
+    match f.find(path) {
+        .None => .None,
+        .Some(.Int { v }) if v > 0 => .Some(v.to_u64()),
+        .Some(_) => { f.wrong_type(path, "a whole number from 1 up, without quotes", mut problems); .None }
+    }
+}
+
 /// A list of texts, or none when it isn't there.
 pub fn Fields.texts(f: Fields, path: [str], mut problems: Vec<Problem>) -> Vec<str> {
     let out: Vec<str> = []

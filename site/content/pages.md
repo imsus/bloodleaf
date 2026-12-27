@@ -30,6 +30,7 @@ Text in **Markdown**, with a [link](../about.md).
 | `slug` | Another last part for the address |
 | `draft` | `true` leaves the page out, unless you add `--drafts` |
 | `tags` | [Since v0.3.0] A list such as `["Garden", "Winter birds"]`. See [Tags](#tags) |
+| `per_page` | [Since v0.3.0] On an `index.md`: how many pages to list before the list goes on at another address. See [Long lists](#long-lists) |
 | `[extra]` | Anything you like. Templates read it as `page.extra` |
 
 [Since v0.1.1] `content/404.md` is what visitors see at an address that leads nowhere. Lists leave it out.
@@ -65,6 +66,39 @@ For a page with all tags, make `content/tags/index.md` with a template that goes
 Write a tag the same way everywhere: `Garden` and `garden` together stop the build. A tag can have letters, digits,
 spaces, `-`, `_` and `.`, so write `cpp` for C++. Drafts don't count.
 
+## Long lists
+
+[Since v0.3.0] An `index.md` lists the pages in its folder. To split a long list, say how many go on one page:
+
+```toml
+title = "Blog"
+per_page = 10
+```
+
+`/blog/` keeps the newest ten, and the list goes on at `/blog/page/2/`, `/blog/page/3/` and so on. In each part,
+`page.pages` has only its own pages. Put links to the other parts in the template:
+
+```html
+@isset(page.pager)
+  @isset(page.pager.previous)<a href="{{ page.pager.previous }}">Newer</a>@endisset
+  Page {{ page.pager.number }} of {{ page.pager.count }}
+  @isset(page.pager.next)<a href="{{ page.pager.next }}">Older</a>@endisset
+@endisset
+```
+
+The text of the `index.md` is on every part. Links in it that don't start with `/` mean something else on the other
+parts, so start them with `/`, or link to the file of a page.
+
+The parts are made before the template leaves anything out. If it skips pages without a date, a part can show
+fewer than ten.
+
+To split the pages of tags as well, add this to `site.toml`:
+
+```toml
+[tags]
+per_page = 10
+```
+
 ## Links
 
 [Since v0.1.1] Link to a page by its file, such as `../about.md`. Its address, `/about/`, works too. Write files from `static/` from the
@@ -96,6 +130,7 @@ unsafe_html = true
 | `language` | `en`, unless you set it |
 | `address` | [Since v0.1.1] Where the site will be |
 | `[extra]` | Anything you like. Templates read it as `site.extra` |
+| `tags.per_page` | [Since v0.3.0] How many pages the page of a tag lists. See [Long lists](#long-lists) |
 | `markdown.copies` | [Since v0.2.0] `true` also publishes [each page as Markdown](#markdown-copies) |
 | `markdown.unsafe_html` | `true` lets HTML and every kind of link in Markdown through, but scripts and styles still show as text. Without it, all HTML does |
 

@@ -105,11 +105,11 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
                 message: missing(site, l.dest, source, t), fix: .Some(link_fix(site, l.dest, source, t)),
             })
         }
-        written.push((page.url.clone(), file, reported))
+        for url in addresses_of(page.url, outputs, files) { written.push((url.clone(), file.clone(), reported.clone())) }
     }
     // The page of a tag has no file of its own, so its template gets the blame.
     let tag_file = "${under(site.dir, "templates")}/$TAG_TEMPLATE.html"
-    for t in tag_pages(site) { written.push((t.url.clone(), tag_file.clone(), Set.new())) }
+    for t in tag_pages(site) { for url in addresses_of(t.url, outputs, files) { written.push((url.clone(), tag_file.clone(), Set.new())) } }
     for (url, file, known) in written {
         let reported = known.clone()
         let .Some(i) = files.get_view(page_file(url)) else { continue }
@@ -137,6 +137,16 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
         problems.push(p)
     }
     problems
+}
+
+/// The address of a page, and those of the other parts of its list.
+priv fn addresses_of(url: str, outputs: Vec<Output>, files: Map<str, u64>) -> Vec<str> {
+    let out = [url.clone()]
+    while files.get_view(page_file(part_url(url, out.len() + 1))) is .Some(i) {
+        if outputs[i].part is .None { break }
+        out.push(part_url(url, out.len() + 1))
+    }
+    out
 }
 
 /// Hosts answer `/a` with `a`, `a/index.html` or `a.html`.

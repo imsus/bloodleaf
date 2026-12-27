@@ -48,6 +48,9 @@ pub struct Lost { pub what: str, pub urls: Vec<str> }
 @derive(std.Eq, std.Show, std.Json)
 pub struct Move { pub from: str, pub to: str }
 
+@derive(std.Eq, std.Show, std.Json)
+pub struct Shift { pub list: str, pub urls: Vec<str> }
+
 /// The `--json` output of `diff`.
 @derive(std.Eq, std.Show, std.Json)
 pub struct Changes {
@@ -62,6 +65,8 @@ pub struct Changes {
     /// Pages and files with at least one edit.
     pub changed: u64,
     pub moved: Option<Move> = .None,
+    /// Lists where entries went to the next or the previous part, because others came or went.
+    pub shifted: Vec<Shift>,
 }
 
 priv fn compare(old: Version, new: Version) -> Changes {
@@ -73,7 +78,7 @@ priv fn compare(old: Version, new: Version) -> Changes {
     let users: Map<str, u64> = Map.new()
     for o in new.outputs { for f in o.inputs { if touched.contains(f) { users.insert(f.clone(), (users.get_cloned(f) ?? 0) + 1) } } }
 
-    let out = Changes { removed: [], lost: [], edits: [], added: [], changed: 0 }
+    let out = Changes { removed: [], lost: [], edits: [], added: [], changed: 0, shifted: [] }
     if old.folder != new.folder { out.moved = .Some(Move { from: "${old.folder}/", to: "${new.folder}/" }) }
     for o in new.outputs { if !was.contains(o.path) { out.added.push(address(o.path)) } }
     for o in old.outputs { if !is.contains(o.path) { out.removed.push(Gone { url: address(o.path), linked_from: [] }) } }
@@ -85,10 +90,23 @@ priv fn compare(old: Version, new: Version) -> Changes {
     for o in new.outputs {
         let Option.Some(i) = was.get_view(o.path) else { continue }
         let before = old.outputs[i]
-        let found = edits_of(before, o, old, new)
+        let url = address(o.path)
+        let found = if (if o.part is .Some(_) { o.part.clone() } else { before.part.clone() }) is .Some(part) {
+            let beside: Vec<Beside> = []
+            for n in [part.number - 1, part.number + 1] {
+                if n == 0 { continue }
+                let path = page_file(part_url(part.list, n))
+                beside.push(Beside { was: lines_at(old, was, path), is: lines_at(new, is, path) })
+            }
+            let r = part_edits(before, o, beside)
+            if r.shifted {
+                if out.shifted.is_empty() || out.shifted[out.shifted.len() - 1].list != part.list { out.shifted.push(Shift { list: part.list.clone(), urls: [] }) }
+                out.shifted[out.shifted.len() - 1].urls.push(url.clone())
+            }
+            r.edits.clone()
+        } else { edits_of(before, o, old, new) }
         if found.is_empty() { continue }
         out.changed += 1
-        let url = address(o.path)
         let inputs: Vec<str> = []
         for f in o.inputs { if touched.contains(f) { inputs.push(f.clone()) } }
         for f in before.inputs { if touched.contains(f) { add_once(mut inputs, f) } }
@@ -167,8 +185,76 @@ priv fn edits_of(a: Output, b: Output, old: Version, new: Version) -> Vec<Edit> 
     let .Text { text: x } = a.content else { return if same_file(a, b, old, new) { [] } else { [blank] } }
     let .Text { text: y } = b.content else { return [blank] }
     if x == y { return [] }
+    let out = piece_edits(pieces(x), pieces(y), blank)
+    if out.is_empty() { blank.kind = "spacing"; out.push(blank) }
+    out
+}
+
+/// The part of a list next to another one, before and now, as `as_lines` writes it.
+priv struct Beside { was: str, is: str }
+
+priv fn lines_at(v: Version, places: Map<str, u64>, path: str) -> str {
+    if places.get_view(path) is .Some(i) && v.outputs[i].content is .Text { text } { "\n${as_lines(pieces(text).view_of())}" } else { "" }
+}
+
+priv struct PartEdits { edits: Vec<Edit>, shifted: bool }
+
+/// Like `edits_of`, for one part of a split list. A new entry moves the last one of each part to the next.
+/// Leaves out what went to a part beside this one, or came from there.
+priv fn part_edits(a: Output, b: Output, beside: Vec<Beside>) -> PartEdits {
+    let blank = Edit { kind: "file", before: "", after: "", left: "", right: "", causes: [], certain: true, urls: [] }
+    let .Text { text: x } = a.content else { return PartEdits { edits: [blank], shifted: false } }
+    let .Text { text: y } = b.content else { return PartEdits { edits: [blank], shifted: false } }
+    if x == y { return PartEdits { edits: [], shifted: false } }
     let before = pieces(x)
     let after = pieces(y)
+    let gone = Beside { was: "\n${as_lines(before.view_of())}", is: "\n${as_lines(after.view_of())}" }
+    let come = Beside { was: gone.is.clone(), is: gone.was.clone() }
+    let back: Vec<Beside> = []
+    for s in beside { back.push(Beside { was: s.is.clone(), is: s.was.clone() }) }
+    let old = without_moved(before, gone, beside)
+    let new = without_moved(after, come, back)
+    let shifted = old.len() < before.len() || new.len() < after.len()
+    let edits = piece_edits(old, new, blank)
+    if edits.is_empty() && !shifted { blank.kind = "spacing"; edits.push(blank) }
+    PartEdits { edits, shifted }
+}
+
+/// The pieces of a page without the elements that it no longer has and that a part beside it got.
+priv fn without_moved(page: Vec<str>, own: Beside, beside: Vec<Beside>) -> Vec<str> {
+    let out: Vec<str> = []
+    let at = 0u64
+    while at < page.len() {
+        let end = element_end(page, at)
+        if end > at + 1 {
+            let element = "\n${as_lines(page[at..end])}"
+            let stays = own.is.contains(element)
+            if stays || beside.any({ s => s.is.contains(element) && !s.was.contains(element) }) {
+                if stays { for p in page[at..end] { out.push(p.clone()) } }
+                at = end
+                continue
+            }
+        }
+        out.push(page[at].clone())
+        at += 1
+    }
+    out
+}
+
+/// Where the element that starts at `at` ends. A text, or a tag that is never closed, is alone.
+priv fn element_end(page: Vec<str>, at: u64) -> u64 {
+    let name = tag_name(page[at])
+    if name.is_empty() || name.starts_with("/") { return at + 1 }
+    let depth = 0u64
+    for i in at..page.len() {
+        let other = tag_name(page[i])
+        if other == name { depth += 1 }
+        if other == "/$name" { depth -= 1; if depth == 0 { return i + 1 } }
+    }
+    at + 1
+}
+
+priv fn piece_edits(before: Vec<str>, after: Vec<str>, blank: Edit) -> Vec<Edit> {
     let out: Vec<Edit> = []
     for h in hunks(before, after) {
         if h.a_end == h.a + 1 && h.b_end == h.b + 1 && tag_name(before[h.a]).is_empty() && tag_name(after[h.b]).is_empty() {
@@ -184,7 +270,6 @@ priv fn edits_of(a: Output, b: Output, old: Version, new: Version) -> Vec<Edit> 
         e.after = joined_up(after[h.b..h.b_end])
         out.push(e)
     }
-    if out.is_empty() { blank.kind = "spacing"; out.push(blank) }
     out
 }
 
@@ -421,7 +506,7 @@ priv fn explain(mut e: Edit, sources: Vec<Vec<str>>, touched: Set<str>, users: M
 
 pub fn Changes.to_text(c: Changes) -> str {
     let with = "${c.base} (${c.commit})"
-    if c.changed == 0 && c.added.is_empty() && c.removed.is_empty() && c.moved is .None { return "The finished site is the same as in $with.\n" }
+    if c.changed == 0 && c.shifted.is_empty() && c.added.is_empty() && c.removed.is_empty() && c.moved is .None { return "The finished site is the same as in $with.\n" }
     let out = "Compared with $with: ${c.changed} changed, ${c.added.len()} added, ${c.removed.len()} removed\n"
     if !c.removed.is_empty() || !c.lost.is_empty() || c.moved is .Some(_) { out.push("\nLook at these first\n") }
     if c.moved is .Some(m) { out.push("  the site moves from ${m.from} to ${m.to} on its host, and every link with it\n") }
@@ -453,6 +538,8 @@ pub fn Changes.to_text(c: Changes) -> str {
             out.push("  and ${counted(more, "other edit")} on ${some(more_urls)}\n")
         }
     }
+    if !c.shifted.is_empty() { out.push("\nEntries moved to another part of a list\n") }
+    for s in c.shifted { out.push("  ${s.list} on ${counted(s.urls.len(), "page")}\n") }
     if !c.added.is_empty() { out.push("\nNew: ${some(c.added)}\n") }
     out
 }

@@ -8,6 +8,8 @@ pub struct Output {
     pub content: OutputContent,
     /// Every file that this one was made from.
     pub inputs: Vec<str>,
+    /// For a page whose list is split.
+    pub part: Option<Part> = .None,
 }
 
 /// Pages, and not what is made besides them: the sitemap and the copies in Markdown.
@@ -36,7 +38,8 @@ pub fn plan(mut site: Site) -> Vec<Output> {
     // One mistake in a template shows up on every page that uses it.
     let seen: Map<str, u64> = Map.new()
     let more: Vec<u64> = []
-    for job in jobs(site, shared) {
+    let all = jobs(site, shared)
+    for job in all {
         let problem: Option<Problem> = if !site.templates.contains(job.template) {
             .Some(Problem {
                 code: "template-missing", file: job.source.clone(), message: "there is no template `${job.template}`",
@@ -49,7 +52,7 @@ pub fn plan(mut site: Site) -> Vec<Output> {
                 for f in job.files { inputs.push(f.clone()) }
                 inputs.push(under(site.dir, "site.toml"))
                 inputs.sort()
-                out.push(Output { path: page_file(job.url), content: .Text { text }, inputs })
+                out.push(Output { path: page_file(job.url), content: .Text { text }, inputs, part: job.part.clone() })
                 .None
             } catch { e => .Some(template_problem(e)) }
         }
@@ -81,7 +84,7 @@ pub fn plan(mut site: Site) -> Vec<Output> {
         out.push(Output { path: url[1..url.len].clone(), content: .Text { text: markdown_copy(p, config, urls) }, inputs: [file, under(site.dir, "site.toml")] })
     }
     if config.address is .Some(address) && !site.files.contains(SITEMAP) {
-        out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, site) }, inputs: [under(site.dir, "site.toml")] })
+        out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, all) }, inputs: [under(site.dir, "site.toml")] })
     }
     out.sort_by({ (a: Output, b: Output) -> Ordering => a.path.cmp(b.path) })
     find_clashes(out, mut site.problems)
@@ -98,6 +101,20 @@ priv struct Job {
     source: str,
     /// The files in `content/` that it is made from.
     files: Vec<str>,
+    part: Option<Part>,
+    /// The page for addresses that lead nowhere.
+    not_found: bool,
+}
+
+/// One page, or one for each part of its list.
+priv fn add_jobs(mut out: Vec<Job>, first: Job, parts: Vec<template.Ref>) {
+    for i in 0..parts.len() {
+        let job = first.clone()
+        job.values = parts[i]
+        job.url = part_url(first.url, i + 1)
+        if parts.len() > 1 { job.part = .Some(Part { list: first.url.clone(), number: i + 1 }) }
+        out.push(job)
+    }
 }
 
 priv fn jobs(site: Site, shared: Shared) -> Vec<Job> {
@@ -107,13 +124,18 @@ priv fn jobs(site: Site, shared: Shared) -> Vec<Job> {
         let page = site.pages[i]
         let file = std.path.join(under(site.dir, "content"), page.path)
         files.push(file.clone())
-        out.push(Job { template: (page.template ?? "page").clone(), url: page.url.clone(), values: shared.refs[i], source: file.clone(), files: [file] })
+        add_jobs(mut out, Job {
+            template: (page.template ?? "page").clone(), url: page.url.clone(), values: shared.refs[i], source: file.clone(), files: [file],
+            part: .None, not_found: page.path == NOT_FOUND,
+        }, shared.parts[i])
     }
     let tags = tag_pages(site)
     for i in 0..tags.len() {
         let used: Vec<str> = []
         for n in tags[i].pages { used.push(files[n].clone()) }
-        out.push(Job { template: TAG_TEMPLATE, url: tags[i].url.clone(), values: shared.tags[i], source: tags[i].url.clone(), files: used })
+        add_jobs(mut out, Job {
+            template: TAG_TEMPLATE, url: tags[i].url.clone(), values: shared.tags[i], source: tags[i].url.clone(), files: used, part: .None, not_found: false,
+        }, shared.tag_parts[i])
     }
     out
 }
@@ -122,15 +144,13 @@ priv const SITEMAP: str = "sitemap.xml"
 
 /// The list of pages for search engines. It has no dates, because `date` isn't when a page last changed.
 /// The format allows 50,000 pages.
-priv fn sitemap(address: str, site: Site) -> str {
+priv fn sitemap(address: str, pages: Vec<Job>) -> str {
     let out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-    let urls: Vec<str> = []
-    for p in site.pages { if p.path != NOT_FOUND { urls.push(p.url.clone()) } }
-    for t in tag_pages(site) { urls.push(t.url.clone()) }
-    for url in urls {
+    for p in pages {
+        if p.not_found { continue }
         // Addresses hold nothing that XML gives a meaning to, but they can hold `é`.
         out.push("<url><loc>")
-        std.enc.push_percent(mut out, "$address$url", .Path)
+        std.enc.push_percent(mut out, "$address${p.url}", .Path)
         out.push("</loc></url>\n")
     }
     out.push("</urlset>\n")

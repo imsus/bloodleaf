@@ -13,6 +13,8 @@ pub struct Page {
     /// Where they are written.
     pub tags_at: Option<Position>,
     pub template: Option<str>,
+    /// On an index page: how many pages it lists before the list goes on at another address.
+    pub per_page: Option<u64>,
     pub extra: Option<toml.Value>,
     pub body: str,
     /// The line of the file where `body` starts, for problems found in it later.
@@ -33,9 +35,16 @@ priv struct Split { start: u64, end: u64, body: u64 }
 pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -> Option<Page> {
     let split = split_frontmatter(file, text, mut problems)?
     let f = Fields.parse(file, text, split.start, split.end, mut problems)?
-    f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "extra"], mut problems)
+    f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "per_page", "extra"], mut problems)
     let slug = f.text(["slug"], mut problems)
     let url = page_url(file, path, slug, f.value_at(["slug"]), mut problems)
+    let per_page = f.count(["per_page"], mut problems)
+    if per_page is .Some(_) && !is_index_path(path) {
+        problems.push(Problem {
+            code: "per-page-not-index", file: file.clone(), at: f.value_at(["per_page"]), message: "only an `index.md` lists other pages",
+            fix: .Some("remove `per_page`, or move it to the index.md of the folder"),
+        })
+    }
     .Some(Page {
         path: path.clone(),
         url,
@@ -45,6 +54,7 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
         tags: page_tags(f, mut problems),
         tags_at: f.value_at(["tags"]),
         template: f.text(["template"], mut problems),
+        per_page,
         extra: f.table(["extra"], mut problems),
         body: text[split.body..text.len].clone(),
         body_line: position(text, split.body).line,
