@@ -1,0 +1,256 @@
+/// Prints a page and remembers which line of which template each part of it comes from.
+///
+/// While printing, marks go around each part: byte 2, a number, byte 3, the part, byte 4. They move along
+/// when the text goes through sections, slots and components. At the end they are taken out again.
+namespace template
+
+/// A line of a template.
+@derive(std.Eq)
+pub struct Line { pub file: str, pub line: u64 }
+
+/// A page, and where its parts come from.
+pub struct Traced {
+    /// The same as `Set.render` gives.
+    pub html: str,
+    /// In order, and never on top of each other.
+    pub parts: Vec<Part>,
+    priv marks: Vec<Mark>,
+}
+
+@derive(Copy)
+pub struct Part { pub start: u64, pub end: u64, priv mark: u64 }
+
+/// What made a part.
+priv struct Mark {
+    /// The line that printed it, then lines that handed on a value.
+    lines: Vec<Line>,
+    /// Values from the shared store that it was made with.
+    used: Vec<Ref>,
+    /// For text that is in the template itself.
+    text: str,
+}
+
+/// What is known about the value being worked out. Empty and unused when a page is only printed.
+priv struct Trail {
+    files: Vec<(str, str)>,
+    /// The template being printed, in `files`.
+    current: u64,
+    marks: Vec<Mark>,
+    used: Vec<Ref>,
+    lines: Vec<Line>,
+    /// Values of this page that a template worked out and handed on.
+    given: Vec<Given>,
+}
+
+priv struct Given { value: Ref, used: Vec<Ref>, lines: Vec<Line> }
+
+pub fn Trail.new() -> Trail { Trail { files: [], current: 0, marks: [], used: [], lines: [], given: [] } }
+
+/// Answers with the template around this one.
+priv fn enter(mut t: Trail, inner: Template) -> u64 {
+    let around = t.current
+    for i in 0..t.files.len() { if t.files[i].0 == inner.file { t.current = i; return around } }
+    t.current = t.files.len()
+    t.files.push((inner.file.clone(), inner.source.clone()))
+    around
+}
+
+priv fn forget(mut t: Trail) { t.used = []; t.lines = [] }
+
+priv fn line_at(t: Trail, at: u64) -> Line {
+    let source = t.files[t.current].1
+    Line { file: t.files[t.current].0.clone(), line: 1 + newlines(source, std.num.min(at, source.len)) }
+}
+
+/// What was found out, with the place that hands it on.
+priv fn given_at(t: Trail, at: u64) -> Trail {
+    let out = Trail.new()
+    out.used = t.used.clone()
+    out.lines = [line_at(t, at)]
+    for l in t.lines { out.lines.push(l.clone()) }
+    out
+}
+
+priv fn take_over(mut t: Trail, from: Trail) {
+    for r in from.used { if !t.used.contains(r) { t.used.push(r) } }
+    for l in from.lines { if !t.lines.contains(l) { t.lines.push(l.clone()) } }
+}
+
+priv fn newlines(text: str, end: u64) -> u64 {
+    let b: [u8] = text
+    let n = 0u64
+    for i in 0..end { if b[i] == '\n' { n += 1 } }
+    n
+}
+
+priv fn note_use(mut s: State, r: Ref) {
+    if r.id < s.page.first {
+        if !s.trail.used.contains(r) { s.trail.used.push(r) }
+        return
+    }
+    for i in 0..s.trail.given.len() {
+        if s.trail.given[i].value != r { continue }
+        let from = Trail.new()
+        from.used = s.trail.given[i].used.clone()
+        from.lines = s.trail.given[i].lines.clone()
+        take_over(mut s.trail, from)
+        return
+    }
+}
+
+/// Works out a value that goes to another template or into a list. What is known about it goes along.
+priv fn evaluate_given(g: Globals, mut s: State, t: Term, at: u64) -> Ref fails { Fault } {
+    if !s.page.traced { return evaluate(g, mut s, t)? }
+    let used = std.mem.take(mut s.trail.used)
+    let lines = std.mem.take(mut s.trail.lines)
+    let r = evaluate(g, mut s, t)?
+    let own = given_at(s.trail, at)
+    if r.id >= s.page.first && !s.trail.given.any({ x => x.value == r }) {
+        s.trail.given.push(Given { value: r, used: own.used.clone(), lines: own.lines.clone() })
+    }
+    // Around this, the value counts too, but not the place.
+    let inner = Trail.new()
+    inner.used = own.used.clone()
+    s.trail.used = used
+    s.trail.lines = lines
+    take_over(mut s.trail, inner)
+    r
+}
+
+/// Prints something itself, instead of through nodes inside it.
+priv fn is_leaf(n: Node) -> bool { n.kind is .Text { .. } | .Print { .. } | .Raw { .. } | .Json { .. } | .Class { .. } | .Yield { .. } }
+
+priv fn open_mark(mut s: State) -> u64 {
+    forget(mut s.trail)
+    let i = s.trail.marks.len()
+    s.trail.marks.push(Mark { lines: [], used: [], text: "" })
+    s.out.push("\u{0002}$i\u{0003}")
+    i
+}
+
+priv fn close_mark(mut s: State, i: u64, node: Node) {
+    s.out.push("\u{0004}")
+    let known = given_at(s.trail, node.at)
+    s.trail.marks[i] = Mark { lines: known.lines.clone(), used: known.used.clone(), text: if node.kind is .Text { text } { text.clone() } else { "" } }
+}
+
+/// The end of a mark that starts at `at`, or `at` when none does.
+priv fn mark_end(b: [u8], at: u64) -> u64 {
+    if b[at] == 4 { return at + 1 }
+    if b[at] != 2 { return at }
+    let i = at + 1
+    while i < b.len && b[i] >= '0' && b[i] <= '9' { i += 1 }
+    if i < b.len && b[i] == 3 && i > at + 1 { i + 1 } else { at }
+}
+
+priv fn unmarked(text: str) -> str {
+    let b: [u8] = text
+    let out = ""
+    let from = 0u64
+    let at = 0u64
+    while at < b.len {
+        let end = mark_end(b, at)
+        if end == at { at += 1; continue }
+        out.push(text[from..at])
+        from = end
+        at = end
+    }
+    out.push(text[from..text.len])
+    out
+}
+
+/// The last byte that is no mark, or 0.
+priv fn last_shown(s: State) -> u8 {
+    let b: [u8] = s.out
+    let i = b.len
+    if !s.page.traced { return if i > 0 { b[i - 1] } else { 0 } }
+    while i > 0 {
+        if b[i - 1] == 4 { i -= 1; continue }
+        if b[i - 1] != 3 { return b[i - 1] }
+        while i > 0 && b[i - 1] != 2 { i -= 1 }
+        if i > 0 { i -= 1 }
+    }
+    0
+}
+
+/// `trim`, for text with marks in it.
+priv fn trim_marked(text: str) -> str {
+    let shown = unmarked(text)
+    let start = shown.len - shown.trim_start().len
+    let end = shown.trim_end().len
+    if start >= end { return "" }
+    let b: [u8] = text
+    let out = ""
+    let at = 0u64
+    let seen = 0u64
+    while at < b.len {
+        let next = mark_end(b, at)
+        if next > at { out.push(text[at..next]); at = next; continue }
+        let from = at
+        while at < b.len && mark_end(b, at) == at { at += 1 }
+        // The part of this piece that is between `start` and `end`.
+        let first = std.num.clamp(start, seen, seen + at - from)
+        let last = std.num.clamp(end, seen, seen + at - from)
+        out.push(text[from + first - seen..from + last - seen])
+        seen += at - from
+    }
+    out
+}
+
+/// Prints a page like `render`, and says where its parts come from.
+pub fn Set.trace(set: Set, name: str, g: Globals, move store: Store, names: Vec<str>, values: Vec<Ref>) -> Traced
+    fails { Error } requires names.len() == values.len()
+{
+    let s = start(move store, names, values)
+    s.page.traced = true
+    print_page(set, name, g, mut s)?
+    let out = Traced { html: "", parts: [], marks: std.mem.take(mut s.trail.marks) }
+    let b: [u8] = s.out
+    let open: Vec<u64> = []
+    let at = 0u64
+    while at < b.len {
+        let next = mark_end(b, at)
+        if next > at {
+            if b[at] == 4 { open.truncate(if open.is_empty() { 0 } else { open.len() - 1 }) } else { open.push(std.num.parse_u64(s.out[at + 1..next - 1]) ?? 0) }
+            at = next
+            continue
+        }
+        let from = at
+        while at < b.len && mark_end(b, at) == at { at += 1 }
+        let start_at = out.html.len
+        out.html.push(s.out[from..at])
+        if !open.is_empty() && open[open.len() - 1] < out.marks.len() { out.parts.push(Part { start: start_at, end: out.html.len, mark: open[open.len() - 1] }) }
+    }
+    out
+}
+
+/// The lines behind the byte at `at` in the page, which is in part `i`. The one that printed it comes first.
+pub fn Traced.lines(t: Traced, i: u64, at: u64) -> Vec<Line> {
+    let part = t.parts[i]
+    let mark = t.marks[part.mark]
+    let out: Vec<Line> = []
+    for l in mark.lines { out.push(l.clone()) }
+    if !mark.text.is_empty() {
+        // Blanks at its ends may be gone.
+        let skipped = try { std.text.find_from(mark.text, t.html[part.start..part.end], 0)? } catch { std.NotFound => 0 }
+        out[0].line += newlines(mark.text, skipped) + newlines(t.html[part.start..at], at - part.start)
+    }
+    out
+}
+
+/// The shared values that part `i` was made with.
+pub fn Traced.used(t: Traced, i: u64) -> Vec<Ref> { t.marks[t.parts[i].mark].used.clone() }
+
+/// The names and values in a shared dict, or the entries of a list without names.
+pub fn Globals.entries(g: Globals, r: Ref) -> Vec<(str, Ref)> {
+    let out: Vec<(str, Ref)> = []
+    match g.store.items[r.id] {
+        .Dict { keys, values } => for i in 0..keys.len() { out.push((keys[i].clone(), values[i])) }
+        .List { items } => for item in items { out.push(("", item)) }
+        _ => {}
+    }
+    out
+}
+
+/// `r` is a shared dict.
+pub fn Globals.is_dict(g: Globals, r: Ref) -> bool { g.store.items[r.id] is .Dict { .. } }

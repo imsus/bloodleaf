@@ -46,6 +46,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `html.blood` | Split finished pages into tags and texts, find links | none |
 | `links.blood` | Turn `other.md` into an address, report links that lead nowhere, put the folder of `address` before links. That is the last step, so `dev` and `diff` work without the folder | none |
 | `copies.blood` | Each page as Markdown, with full addresses | none |
+| `trace.blood` | Finds the file and line behind a text on a page | `Fs` |
 | `history.blood` | Read an earlier version from Git | `Fs` |
 | `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
 | `problem.blood` | One error type and how it prints | none |

@@ -1,0 +1,414 @@
+/// Says which file and line a text on a page comes from.
+namespace bloodleaf
+
+/// The `--json` output of `trace`.
+@derive(std.Eq, std.Show, std.Json)
+pub struct Trace {
+    pub schema: u32 = 1,
+    /// The page, or nothing when the question was about a template.
+    pub page: Option<str> = .None,
+    /// Where the text is on the page, in order.
+    pub found: Vec<Finding>,
+    /// The files that the page is made from.
+    pub files: Vec<str>,
+    pub template: Option<str> = .None,
+    /// The pages that use the template.
+    pub used_by: Vec<str>,
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct Finding {
+    /// The text, with some words around it.
+    pub context: str,
+    /// The line that printed it comes first.
+    pub sources: Vec<SourceLine>,
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct SourceLine {
+    pub file: str,
+    /// Missing when the value isn't written in the file, such as an address made from its name.
+    pub line: Option<u64>,
+    /// What is written there.
+    pub text: str,
+}
+
+/// Follows `text` on the page `what`, or tells which files belong to `what`.
+pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems: Vec<Problem>) -> Trace needs { std.sys.Fs } {
+    let out = Trace { found: [], files: [], used_by: [] }
+    let (site, outputs) = printed(dir, drafts)
+    for p in site.problems { problems.push(p.clone()) }
+    let .Some(config) = site.config else { return out }
+    if !problems.is_empty() { return out }
+    if template_named(dir, what) is .Some(file) {
+        if text is .Some(_) {
+            problems.push(Problem { code: "trace-no-page", file, message: "this is a template, and a text can only be found on a page", fix: .Some("name a page, such as: bloodleaf trace / --text \"...\"") })
+            return out
+        }
+        for o in outputs { if o.is_page() && o.inputs.contains(file) { out.used_by.push(address(o.path)) } }
+        out.template = .Some(file)
+        return out
+    }
+    let .Some(i) = page_named(site, config, what) else { problems.push(no_page(site, dir, what)); return out }
+    let page = site.pages[i]
+    for o in outputs { if o.is_page() && o.path == page_file(page.url) { out.files = o.inputs.clone() } }
+    out.page = .Some(page.url.clone())
+    let .Some(wanted) = text else { return out }
+    let shared = share(config, site.pages)
+    let traced = try { site.templates.trace(page.template ?? "page", shared.globals, shared.globals.page_store(), ["page"], [shared.refs[i]])? }
+        catch { e => { problems.push(template_problem(e)); return out } }
+    let needle = one_line(wanted)
+    let shown = shown_text(traced.html, .Shown)
+    for spot in spots(shown, needle) { out.found.push(found_at(site, shared, traced, shown, spot, needle.len)) }
+    let said = shown_text(traced.html, .Said)
+    for spot in spots(said, needle) { out.found.push(found_at(site, shared, traced, said, spot, needle.len)) }
+    if out.found.is_empty() {
+        // Such as the address of a link. The folder of the site isn't in it yet.
+        let rest = shown_text(traced.html, .Attributes)
+        let folder = config.folder()
+        if !folder.is_empty() && needle.starts_with("$folder/") { needle = needle[folder.len..needle.len].clone() }
+        for spot in spots(rest, needle) { out.found.push(found_at(site, shared, traced, rest, spot, needle.len)) }
+    }
+    if out.found.is_empty() {
+        problems.push(Problem {
+            code: "trace-no-text", file: std.path.join(under(dir, "content"), page.path), message: "`${one_line(wanted)}` isn't on ${page.url}",
+            fix: .Some("copy the text from the page, with the same capitals. What a script adds later can't be found"),
+        })
+        return out
+    }
+    let texts: Map<str, str> = Map.new()
+    for n in 0..out.found.len() {
+        for m in 0..out.found[n].sources.len() {
+            let file = out.found[n].sources[m].file.clone()
+            let .Some(line) = out.found[n].sources[m].line else { continue }
+            if !texts.contains(file) { let t = read(file, mut problems) ?? ""; texts.insert(file.clone(), t) }
+            out.found[n].sources[m].text = shortened(line_of(texts.get_cloned(file) ?? "", line).trim().clone())
+        }
+    }
+    out
+}
+
+priv fn line_of(text: str, line: u64) -> str {
+    let start = 0u64
+    for _ in 1..line { let (_, next) = line_end(text, start); start = next }
+    let (end, _) = line_end(text, start)
+    text[start..end].clone()
+}
+
+/// `templates/post.html`, inside the site or from where you are.
+priv fn template_named(dir: str, what: str) -> Option<str> needs { std.sys.Fs } {
+    let root = "${under(dir, "templates")}/"
+    if !what.ends_with(".html") { return .None }
+    let file = if what.starts_with("templates/") { under(dir, what) } else { what.clone() }
+    if file.starts_with(root) && exists(file) { .Some(file) } else { .None }
+}
+
+/// The page for `/blog/a/`, `blog/a`, its whole address, or its file.
+priv fn page_named(site: Site, config: Config, what: str) -> Option<u64> {
+    let path = path_of(what, config.folder())
+    for i in 0..site.pages.len() {
+        let p = site.pages[i]
+        if p.url == path || what == "content/${p.path}" || what == std.path.join(under(site.dir, "content"), p.path) { return .Some(i) }
+    }
+    .None
+}
+
+priv fn path_of(what: str, folder: str) -> str {
+    let path = what[0..what.len - after_path(what).len].clone()
+    let host = try { std.text.find_from(path, "://", 0)? + 3 } catch { std.NotFound => 0 }
+    if host > 0 {
+        let at = try { std.text.find_from(path, "/", host)? } catch { std.NotFound => path.len }
+        path = path[at..path.len].clone()
+        if !folder.is_empty() && "$path/".starts_with("$folder/") { path = path[folder.len..path.len].clone() }
+    }
+    if path.ends_with("/index.html") { path = path[0..path.len - "index.html".len].clone() }
+    if !path.starts_with("/") { path = "/$path" }
+    if !path.ends_with("/") && !path.ends_with(".html") { path.push("/") }
+    path
+}
+
+priv fn no_page(site: Site, dir: str, what: str) -> Problem {
+    let path = path_of(what, "")
+    for d in site.left_out {
+        if d.1 == path || what == "content/${d.0}" {
+            return Problem { code: "trace-no-page", file: std.path.join(under(dir, "content"), d.0), message: "this page is a draft", fix: .Some("add --drafts") }
+        }
+    }
+    Problem { code: "trace-no-page", file: under(dir, "content"), message: "there is no page `$what`", fix: .Some("write its address on the site, such as /blog/hello/, or name a file in templates/") }
+}
+
+/// Text of a page, with the place in the page of each byte. Blanks count as one space.
+priv struct PageText {
+    text: str,
+    places: Vec<u64>,
+    /// Where a paragraph, a heading or the like starts, in `text`.
+    starts: Vec<u64>,
+}
+
+@derive(Copy, std.Eq)
+priv enum What {
+    /// The text between tags.
+    Shown
+    /// Attributes that people see or hear.
+    Said
+    /// All other attributes.
+    Attributes
+}
+
+/// These stand inside a sentence. All other tags end one.
+priv const INLINE_TAGS: [str; 24] = [
+    "a", "abbr", "b", "bdi", "cite", "code", "data", "del", "dfn", "em", "i", "ins", "kbd", "label", "mark", "q", "s", "small", "span", "strong", "sub", "sup", "time", "u",
+]
+priv const SAID: [str; 5] = ["alt", "title", "content", "placeholder", "aria-label"]
+
+priv fn shown_text(html: str, what: What) -> PageText {
+    let out = PageText { text: "", places: [], starts: [0] }
+    let b: [u8] = html
+    let at = 0u64
+    while at < b.len {
+        let from = at
+        if starts_tag(b, at) {
+            at = tag_end(html, at)
+            let tag = html[from..at]
+            let name = tag_name(tag)
+            if name == "script" || name == "style" {
+                while at < b.len && !(starts_tag(b, at) && tag_name(html[at..tag_end(html, at)]) == "/$name") { at += 1 }
+            }
+            if what == .Shown {
+                let plain = if name.starts_with("/") { name[1..name.len].clone() } else { name.clone() }
+                if !INLINE_TAGS.to_vec().contains(plain) { out.new_block() }
+            } else if !tag.starts_with("<!") && !tag.starts_with("</") {
+                for v in attribute_values(tag, what) {
+                    out.new_block()
+                    out.add(html, from + v.0, from + v.1)
+                }
+            }
+            continue
+        }
+        at += 1
+        while at < b.len && !starts_tag(b, at) { at += 1 }
+        if what == .Shown { out.add(html, from, at) }
+    }
+    out
+}
+
+/// Where the values are in `tag`.
+priv fn attribute_values(tag: str, what: What) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    if what == .Said {
+        for name in SAID { if attribute_span(tag, name) is .Some(v) { out.push(v) } }
+        return out
+    }
+    let b: [u8] = tag
+    let at = 1u64
+    while at < b.len {
+        if b[at] != '=' || at + 1 >= b.len { at += 1; continue }
+        let quote = b[at + 1]
+        let start = at + if quote == '"' || quote == '\'' { 2 } else { 1 }
+        let end = start
+        while end < b.len && (if start == at + 2 { b[end] != quote } else { !is_space(b[end]) && b[end] != '>' }) { end += 1 }
+        if start <= end { out.push((start, end)) }
+        at = end + 1
+    }
+    out
+}
+
+pub fn PageText.new_block(mut s: PageText) {
+    if !s.text.is_empty() && !s.text.ends_with(" ") { s.text.push(" "); s.places.push(if s.places.is_empty() { 0 } else { s.places[s.places.len() - 1] }) }
+    if s.starts[s.starts.len() - 1] != s.text.len { s.starts.push(s.text.len) }
+}
+
+priv const ENTITIES: [(str, str); 7] = [("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&nbsp;", " "), ("&copy;", "©")]
+
+/// Adds the text in `html[from..to]`.
+pub fn PageText.add(mut s: PageText, html: str, from: u64, to: u64) {
+    let b: [u8] = html
+    let at = from
+    while at < to {
+        let one = html[at..at + 1 + tail(b, at, to)].clone()
+        let len = one.len
+        if b[at] == '&' {
+            for e in ENTITIES { if at + e.0.len <= to && html[at..to].starts_with(e.0) { one = e.1.clone(); len = e.0.len } }
+        }
+        if one == " " || is_space(b[at]) {
+            if !s.text.is_empty() && !s.text.ends_with(" ") { s.text.push(" "); s.places.push(at) }
+        } else {
+            s.text.push(one)
+            for _ in 0..one.len { s.places.push(at) }
+        }
+        at += len
+    }
+}
+
+/// How many bytes of a character follow its first one.
+priv fn tail(b: [u8], at: u64, to: u64) -> u64 {
+    let n = 0u64
+    while at + n + 1 < to && b[at + n + 1] >= 0x80 && b[at + n + 1] < 0xC0 { n += 1 }
+    n
+}
+
+priv fn spots(s: PageText, needle: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if needle.is_empty() { return out }
+    let from = 0u64
+    loop {
+        let i = try { std.text.find_from(s.text, needle, from)? } catch { std.NotFound => return out }
+        out.push(i)
+        from = i + needle.len
+    }
+}
+
+/// What is behind `len` bytes from `spot`.
+priv fn found_at(site: Site, shared: Shared, t: template.Traced, s: PageText, spot: u64, len: u64) -> Finding needs { std.sys.Fs } {
+    let sources: Vec<SourceLine> = []
+    let text: [u8] = s.text
+    let last = t.parts.len()
+    let part = 0u64
+    for n in spot..spot + len {
+        if text[n] == ' ' { continue }
+        let at = s.places[n]
+        while part < t.parts.len() && t.parts[part].end <= at { part += 1 }
+        if part >= t.parts.len() || t.parts[part].start > at { continue }
+        if part == last { continue }
+        last = part
+        for l in t.lines(part, at) { add_source(mut sources, .Some(l.line), l.file) }
+        let origins: Vec<Origin> = []
+        for r in t.used(part) { if origin_of(site, shared, r) is .Some(o) { origins.push(o) } }
+        for o in origins {
+            if o.path.len() == 1 && o.path[0] == "content" {
+                let page = site.pages[o.page ?? 0]
+                let line = markdown_line(page.body, solid_before(t.html[t.parts[part].start..t.parts[part].end], at - t.parts[part].start))
+                add_source(mut sources, .Some(page.body_line + line), o.file)
+            } else { add_source(mut sources, o.line(), o.file) }
+        }
+    }
+    // Without a line, a file only tells something when nothing else is known about it.
+    let lines: Vec<str> = []
+    for x in sources { if x.line is .Some(_) { lines.push(x.file.clone()) } }
+    sources.retain({ x => x.line is .Some(_) || !lines.contains(x.file) })
+    Finding { context: context(s, spot, len), sources }
+}
+
+priv fn add_source(mut out: Vec<SourceLine>, line: Option<u64>, file: str) {
+    if !out.any({ x => x.file == file && x.line == line }) { out.push(SourceLine { file: file.clone(), line, text: "" }) }
+}
+
+/// The setting that a shared value comes from. `content` stands for the text of the page.
+priv struct Origin { file: str, page: Option<u64>, path: Vec<str> }
+
+priv fn origin_of(site: Site, shared: Shared, r: template.Ref) -> Option<Origin> {
+    let config_file = under(site.dir, "site.toml")
+    // What holds the value is no origin of its own.
+    if shared.globals.is_dict(r) { return .None }
+    for e in shared.globals.entries(shared.site) {
+        if e.0 == "pages" { continue }
+        if path_to(shared.globals, e.1, r, [e.0.clone()]) is .Some(path) { return .Some(Origin { file: config_file, page: .None, path }) }
+    }
+    for i in 0..site.pages.len() {
+        for e in shared.globals.entries(shared.refs[i]) {
+            // Other pages have their own turn.
+            if e.0 == "pages" { continue }
+            let path = path_to(shared.globals, e.1, r, [e.0.clone()]) ?? continue
+            match e.0 {
+                "address" => { return .Some(Origin { file: config_file, page: .None, path }) }
+                "markdown" => { return .Some(Origin { file: config_file, page: .None, path: ["markdown", "copies"] }) }
+                "url" => path = ["slug"]
+                _ => {}
+            }
+            return .Some(Origin { file: std.path.join(under(site.dir, "content"), site.pages[i].path), page: .Some(i), path })
+        }
+    }
+    .None
+}
+
+/// The keys that lead from `from` to `wanted`. An entry of a list counts as the list.
+priv fn path_to(g: template.Globals, from: template.Ref, wanted: template.Ref, above: Vec<str>) -> Option<Vec<str>> {
+    if from == wanted { return .Some(above.clone()) }
+    for e in g.entries(from) {
+        let path = above.clone()
+        if !e.0.is_empty() { path.push(e.0.clone()) }
+        if path_to(g, e.1, wanted, path) is .Some(found) { return .Some(found) }
+    }
+    .None
+}
+
+/// The line where the setting is written. Some values, such as an address made from the name of the file,
+/// aren't written anywhere.
+pub fn Origin.line(o: Origin) -> Option<u64> needs { std.sys.Fs } {
+    let ignored: Vec<Problem> = []
+    let text = read(o.file, mut ignored)?
+    let (start, end) = if o.page is .Some(_) { let split = split_frontmatter(o.file, text, mut ignored)?; (split.start, split.end) } else { (bom_len(text), text.len) }
+    let place = Fields.parse(o.file, text, start, end, mut ignored)?.value_at(o.path)?
+    .Some(place.line)
+}
+
+/// How much text, without blanks, comes before `end` in the HTML made from Markdown. The text of an image counts.
+priv fn solid_before(html: str, end: u64) -> u64 {
+    let b: [u8] = html
+    let all = ""
+    let at = 0u64
+    while at < end {
+        let from = at
+        if starts_tag(b, at) {
+            at = tag_end(html, at)
+            if at <= end && tag_name(html[from..at]) == "img" { all.push(attribute(html[from..at], "alt") ?? "") }
+            continue
+        }
+        at += 1
+        while at < end && !starts_tag(b, at) { at += 1 }
+        all.push(unescaped(html[from..at].clone()))
+    }
+    solid(all)
+}
+
+/// The words around a text, up to where its paragraph starts and ends.
+priv fn context(s: PageText, spot: u64, len: u64) -> str {
+    let from = 0u64
+    let to = s.text.len
+    for i in s.starts {
+        if i <= spot { from = i }
+        if i >= spot + len { to = i; break }
+    }
+    let b: [u8] = s.text
+    let start = spot
+    while start > from && !(b[start - 1] == ' ' && spot - start >= 40) { start -= 1 }
+    let end = spot + len
+    while end < to && !(b[end] == ' ' && end - spot - len >= 40) { end += 1 }
+    "${if start > from { "... " } else { "" }}${s.text[start..end].trim()}${if end < to && !s.text[end..to].trim().is_empty() { " ..." } else { "" }}"
+}
+
+pub fn Trace.to_text(t: Trace) -> str {
+    if t.template is .Some(file) {
+        if t.used_by.is_empty() { return "No page uses $file.\n" }
+        return "${counted(t.used_by.len(), "page")} ${if t.used_by.len() == 1 { "uses" } else { "use" }} $file: ${some(t.used_by)}\n"
+    }
+    let page = t.page ?? ""
+    let out = ""
+    if t.found.is_empty() {
+        out.push("$page is made from\n")
+        for f in t.files { out.push("  $f\n") }
+        return out
+    }
+    let places: Vec<str> = []
+    let width = 0u64
+    for f in t.found { for s in f.sources { width = std.num.max(width, std.text.char_count(s.place())) } }
+    for f in t.found {
+        let lines = ""
+        for s in f.sources {
+            lines.push("  ${s.place()}")
+            if !s.text.is_empty() {
+                for _ in 0..width + 2 - std.text.char_count(s.place()) { lines.push(" ") }
+                lines.push(s.text)
+            }
+            lines.push("\n")
+        }
+        // The same words from the same lines tell nothing new.
+        let one = "${f.context}\n$lines"
+        if !places.contains(one) { places.push(one) }
+    }
+    for i in 0..std.num.min(places.len(), 5) { out.push("${if i > 0 { "\n" } else { "" }}${places[i]}") }
+    if places.len() > 5 { out.push("\nand ${counted(places.len() - 5, "other place")}. Give more of the text to find fewer, or --json to see all\n") }
+    out
+}
+
+pub fn SourceLine.place(s: SourceLine) -> str { if s.line is .Some(n) { "${s.file}:$n" } else { s.file.clone() } }

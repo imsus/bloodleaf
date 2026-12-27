@@ -14,13 +14,14 @@ priv struct State {
     parents: Vec<u64>,
     depth: u64,
     flow: Flow,
+    trail: Trail,
 }
 
 @derive(Copy, std.Eq)
 priv enum Flow { Next, Break, Continue }
 
 /// A section that a child template filled.
-priv struct Filled { name: str, content: FilledContent }
+priv struct Filled { name: str, content: FilledContent, trail: Trail }
 
 priv enum FilledContent {
     Value { value: Ref }
@@ -43,6 +44,12 @@ priv fn find_name(g: Globals, s: State, name: str) -> Option<Ref> {
 
 /// The value, or nothing when a name, member or entry in it doesn't exist.
 priv fn find(g: Globals, mut s: State, t: Term) -> Option<Ref> fails { Fault } {
+    let found = look_up(g, mut s, t)?
+    if s.page.traced && found is .Some(r) { note_use(mut s, r) }
+    found
+}
+
+priv fn look_up(g: Globals, mut s: State, t: Term) -> Option<Ref> fails { Fault } {
     match t.kind {
         .Name { name } => find_name(g, s, name)
         .Member { base, name } => {
@@ -79,6 +86,12 @@ priv fn entry(g: Globals, s: State, base: Ref, key: Ref, at: u64) -> Option<Ref>
 }
 
 priv fn evaluate(g: Globals, mut s: State, t: Term) -> Ref fails { Fault } {
+    let r = work_out(g, mut s, t)?
+    if s.page.traced { note_use(mut s, r) }
+    r
+}
+
+priv fn work_out(g: Globals, mut s: State, t: Term) -> Ref fails { Fault } {
     match t.kind {
         .Null => s.page.null()
         .Bool { value } => s.page.bool(value)
@@ -96,7 +109,7 @@ priv fn evaluate(g: Globals, mut s: State, t: Term) -> Ref fails { Fault } {
                 if names.contains(name) { fail bad_value(key.at, "the key `$name` is given twice") }
                 names.push(name)
             }
-            for value in values { items.push(evaluate(g, mut s, value)?) }
+            for value in values { items.push(evaluate_given(g, mut s, value, value.at)?) }
             if keys.is_empty() { s.page.list(items) } else { s.page.dict(names, items) }
         }
         .Name { name } => {

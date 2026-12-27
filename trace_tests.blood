@@ -1,0 +1,175 @@
+namespace bloodleaf
+
+/// A site with a layout, a component, a list of pages and all kinds of Markdown.
+priv fn traceable(files: Vec<(str, str)>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for folder in ["site/content/blog", "site/templates/layouts", "site/templates/components"] { std.sys.Fs.make_dir_all(folder)? }
+    let all: Vec<(str, str)> = [
+        ("site.toml", "title = \"Shop\"\naddress = \"https://e.id/x\"\n\n[extra]\nauthor = { name = \"Ann\" }\nmenu = [\"One\",\n  \"Two\"]\n"),
+        ("templates/layouts/base.html", "<title>@yield('title') - {{ site.title }}</title>\n<ul>\n@foreach(site.extra.menu as m)\n<li>{{ m }}</li>\n@endforeach\n</ul>\n@yield('body')\n<p>By\n  {{ site.extra.author.name }}</p>\n"),
+        ("templates/components/card.html", "@props(['label', 'more' => 'Read on'])\n<div {{ attributes }}>\n  <b>{{ label }}</b> {{ slot }}\n  <i>{{ more }}</i>\n</div>\n"),
+        ("templates/page.html", "@extends('layouts.base')\n\n@section('title', page.title.upper())\n\n@section('body')\n<h1>{{ page.title }}</h1>\n@isset(page.date)<time>{{ page.date.date('j F') }}</time>@endisset\n{{ page.content }}\n@foreach(page.pages as p)\n<x-card :label=\"p.title.lower()\" class=\"big\">\n  Card for {{ p.title }}\n</x-card>\n@endforeach\n@endsection\n"),
+        ("content/index.md", "+++\ntitle = \"Home\"\n+++\n\nHello *there*\nsecond [line](blog/hi.md) `of code`\n\n> quoted\n> words\n\n| a | b |\n|---|---|\n| c | d & e |\n| f | gold |\n\n```\nfirst\n  indented\n```\n\n- item\n\n      deep code\n      deeper\n\n![A red leaf](/leaf.png)\n"),
+        ("content/blog/hi.md", "+++\ntitle = \"Hi & bye\"\ndate = 2026-03-03\n+++\nText\n"),
+        ("content/blog/draft.md", "+++\ntitle = \"Later\"\ndraft = true\n+++\n"),
+    ]
+    for f in all { std.sys.write_text("site/${f.0}", f.1)? }
+    for f in files { std.sys.write_text("site/${f.0}", f.1)? }
+}
+
+/// What `trace` prints, or its problems.
+priv fn asked(page: str, text: str) -> str needs { std.sys.Fs } {
+    let problems: Vec<Problem> = []
+    let t = trace("site", page, if text.is_empty() { .None } else { .Some(text.clone()) }, false, mut problems)
+    if problems.is_empty() { return t.to_text() }
+    let out: Vec<str> = []
+    for p in problems { out.push(p.to_text()) }
+    std.text.join(out, "\n")
+}
+
+/// Only the places, as `file:line` without `site/`.
+priv fn places_of(page: str, text: str) -> str needs { std.sys.Fs } {
+    let problems: Vec<Problem> = []
+    let t = trace("site", page, .Some(text.clone()), false, mut problems)
+    let out: Vec<str> = []
+    for p in problems { out.push(p.code.clone()) }
+    for f in t.found {
+        let one: Vec<str> = []
+        for s in f.sources { one.push(s.place().replace("site/", "")) }
+        out.push(std.text.join(one, " "))
+    }
+    std.text.join(out, " | ")
+}
+
+test "a value leads to the line that prints it and the line where it is written" {
+    provide { std.sys.MemFs } {
+        traceable([])?
+        std.test.assert_eq("trace", asked("/blog/hi/", "3 March"), """
+3 March
+  site/templates/page.html:7  @isset(page.date)<time>{{ page.date.date('j F') }}</time>@endisset
+  site/content/blog/hi.md:3   date = 2026-03-03
+
+""")
+        assert places_of("/blog/hi/", "Shop") == "templates/layouts/base.html:1 site.toml:1"
+        assert places_of("/blog/hi/", "Ann") == "templates/layouts/base.html:9 site.toml:5"
+        assert places_of("/blog/hi/", "By Ann") == "templates/layouts/base.html:8 templates/layouts/base.html:9 site.toml:5"
+        assert places_of("/", "Two") == "templates/layouts/base.html:4 site.toml:6"
+        // Through a section, which has its value from another template.
+        assert places_of("/blog/hi/", "HI & BYE") == "templates/layouts/base.html:1 templates/page.html:3 content/blog/hi.md:2"
+        assert places_of("/blog/hi/", "Hi & bye") == "templates/page.html:6 content/blog/hi.md:2"
+    }
+}
+
+test "text goes through loops, components and slots" {
+    provide { std.sys.MemFs } {
+        traceable([])?
+        assert places_of("/", "hi & bye") == "templates/components/card.html:3 templates/page.html:10 content/blog/hi.md:2"
+        assert places_of("/", "Card for") == "templates/page.html:11"
+        assert places_of("/", "Card for Hi") == "templates/page.html:11 content/blog/hi.md:2"
+        assert places_of("/", "Read on") == "templates/components/card.html:4 templates/components/card.html:1"
+    }
+}
+
+test "an address leads to its slug, or else to the file it's made from" {
+    provide { std.sys.MemFs } {
+        traceable([
+            ("content/slug.md", "+++\ntitle = \"S\"\nslug = \"other\"\n+++\n"),
+            ("templates/page.html", "<title>{{ page.url == '/' ? 'Start' : page.title }}</title>@foreach(page.pages as p)<a href=\"{{ p.url }}\">x</a>@endforeach"),
+        ])?
+        assert places_of("/", "/other/") == "templates/page.html:1 content/slug.md:3"
+        assert places_of("/", "/blog/hi/") == "templates/page.html:1 content/blog/hi.md"
+        // As it is on the finished site.
+        assert places_of("/", "/x/other/") == "templates/page.html:1 content/slug.md:3"
+        // The address only chose between two titles.
+        assert places_of("/blog/hi/", "Hi & bye") == "templates/page.html:1 content/blog/hi.md:2"
+    }
+}
+
+test "Markdown leads to its line" {
+    provide { std.sys.MemFs } {
+        traceable([])?
+        let cases: Vec<(str, u64)> = [
+            ("Hello there", 5), ("there", 5), ("second line", 6), ("line of code", 6), ("quoted", 8), ("words", 9), ("b", 11), ("c", 13), ("d & e", 13), ("gold", 14),
+            ("first", 17), ("indented", 18), ("item", 21), ("deep code", 23), ("deeper", 24), ("A red leaf", 26),
+        ]
+        for c in cases {
+            let want = "templates/page.html:8 content/index.md:${c.1}"
+            let got = places_of("/", c.0)
+            // Short ones are in other words too.
+            std.test.assert_eq(c.0, "$got |".contains("$want |"), true)
+        }
+        assert places_of("/", "/leaf.png") == "templates/page.html:8 content/index.md:26"
+        assert places_of("/", "big") == "templates/components/card.html:2 templates/page.html:10"
+    }
+}
+
+test "a page can be named in several ways" {
+    provide { std.sys.MemFs } {
+        traceable([])?
+        for name in ["/blog/hi/", "blog/hi", "/blog/hi/index.html", "https://e.id/x/blog/hi/", "https://e.id/x/blog/hi/?a#b", "content/blog/hi.md", "site/content/blog/hi.md", "http://127.0.0.1:4000/blog/hi/"] {
+            std.test.assert_eq(name, asked(name, ""), "/blog/hi/ is made from\n  site/content/blog/hi.md\n  site/site.toml\n  site/templates/components/card.html\n  site/templates/layouts/base.html\n  site/templates/page.html\n")
+        }
+        assert asked("https://e.id/x", "").starts_with("/ is made from\n")
+        assert asked("templates/page.html", "") == "2 pages use site/templates/page.html: /blog/hi/, /\n"
+        std.sys.write_text("site/templates/other.html", "x")?
+        assert asked("site/templates/other.html", "") == "No page uses site/templates/other.html.\n"
+    }
+}
+
+test "what can't be found says why" {
+    provide { std.sys.MemFs } {
+        traceable([])?
+        assert places_of("/", "nowhere") == "trace-no-text"
+        assert places_of("/nope/", "x") == "trace-no-page" && places_of("templates/page.html", "x") == "trace-no-page" && places_of("templates/nope.html", "x") == "trace-no-page"
+        assert asked("/blog/draft/", "").contains("this page is a draft") && asked("/blog/draft/", "").contains("add --drafts")
+        assert places_of("/", " ") == "trace-no-text"
+        std.sys.write_text("site/content/bad.md", "x")?
+        assert asked("/", "Home").contains("[frontmatter-missing]")
+    }
+}
+
+test "many places are cut short, except in JSON" {
+    provide { std.sys.MemFs } {
+        let body = ""
+        for i in 0..9 { body.push("word $i\n\n") }
+        traceable([("content/index.md", page_text("Home", body))])?
+        assert asked("/", "word").ends_with("\nand 4 other places. Give more of the text to find fewer, or --json to see all\n")
+        let problems: Vec<Problem> = []
+        assert trace("site", "/", .Some("word"), false, mut problems).found.len() == 9
+    }
+}
+
+test "every visible word in Markdown leads to a line that has it" {
+    verify.property(seed: 2032, trials: 3_000) { mut t =>
+        let body = ""
+        let words = 0u64
+        for _ in 0..t.pick(14) {
+            body.push(MD_PIECES[t.pick(32)])
+            if t.pick(2) == 0 { body.push("w${words}x "); words += 1 }
+        }
+        let html = render_markdown(body, false).text
+        let shown = shown_text(html, .Shown)
+        let good = true
+        for n in 0..words {
+            let word = "w${n}x"
+            // Seen once, so it's clear which one it is.
+            let all = spots(shown, word)
+            if all.len() != 1 { continue }
+            let line = markdown_line(body, solid_before(html, shown.places[all[0]]))
+            if !line_of(body, line + 1).contains(word) { good = false }
+        }
+        good
+    }
+}
+
+test "looking through broken HTML never traps" {
+    verify.property(seed: 2033, trials: 3_000) { mut t =>
+        let html = ""
+        for _ in 0..t.pick(14) { html.push(MD_PIECES[t.pick(32)]) }
+        for what in [What.Shown, What.Said, What.Attributes] {
+            let s = shown_text(html, what)
+            if s.places.len() != s.text.len { return false }
+            for i in spots(s, "a") { let _ = context(s, i, 1) }
+        }
+        solid_before(html, html.len) <= html.len
+    }
+}

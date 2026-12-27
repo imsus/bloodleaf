@@ -52,6 +52,19 @@ pub enum Command {
         @cli.Command(help: "Print the changes, or the problems, as JSON")
         json: bool,
     },
+    /// Show which file and line a text on a page comes from.
+    Trace {
+        @cli.Command(positional: true, help: "Address of a page, such as /blog/hello/, or a file in templates/", value_name: "PAGE")
+        page: str,
+        @cli.Command(help: "Text to look for. Without it, shows the files that the page is made from", value_name: "TEXT")
+        text: Option<str>,
+        @cli.Command(help: "Site folder", default: ".", value_name: "DIR")
+        dir: str,
+        @cli.Command(help: "Include drafts")
+        drafts: bool,
+        @cli.Command(help: "Print the result, or the problems, as JSON")
+        json: bool,
+    },
     /// Write the site to a folder.
     Build {
         @cli.Command(positional: true, help: "Site folder", default: ".", value_name: "DIR")
@@ -84,6 +97,12 @@ pub fn run(command: Command) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdi
             let changes = changes_since(dir, base, drafts, mut problems)
             if !problems.is_empty() { return report(move problems, "", json) }
             print(if json { "${std.json.encode(changes)}\n" } else { changes.to_text() }, 0)
+        }
+        .Trace { page, text, dir, drafts, json } => {
+            let problems: Vec<Problem> = []
+            let found = trace(dir, page, text, drafts, mut problems)
+            if !problems.is_empty() { return report(move problems, "", json) }
+            print(if json { "${std.json.encode(found)}\n" } else { found.to_text() }, 0)
         }
         .Build { dir, out, drafts, json } => {
             let (site, outputs) = planned(dir, drafts)

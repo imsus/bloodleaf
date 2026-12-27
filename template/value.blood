@@ -24,6 +24,8 @@ pub struct Store {
     /// Handles below this belong to the store of globals.
     priv first: u64,
     priv items: Vec<Data>,
+    /// The page is printed with marks in it, for `Set.trace`.
+    priv traced: bool,
 }
 
 /// Data that all pages share. Build it once, then render many pages from it at the same time.
@@ -33,12 +35,12 @@ pub struct Globals {
     priv values: Vec<Ref>,
 }
 
-pub fn Globals.new() -> Globals { Globals { store: Store { first: 0, items: [] }, names: [], values: [] } }
+pub fn Globals.new() -> Globals { Globals { store: Store { first: 0, items: [], traced: false }, names: [], values: [] } }
 
 pub fn Globals.set(mut g: Globals, name: str, value: Ref) { g.names.push(name.clone()); g.values.push(value) }
 
 /// The store for one page. It can refer to values in `g`.
-pub fn Globals.page_store(g: Globals) -> Store { Store { first: g.store.items.len(), items: [] } }
+pub fn Globals.page_store(g: Globals) -> Store { Store { first: g.store.items.len(), items: [], traced: false } }
 
 priv fn put(mut s: Store, move data: Data) -> Ref {
     s.items.push(move data)

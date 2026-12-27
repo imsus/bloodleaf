@@ -70,7 +70,7 @@ These are about `site.toml`, and about the part between the `+++` lines of a pag
 | `preview-missing` | There is no finished site here. Run `bloodleaf build` first |
 | `static-name` | A file in `static/` has a name that can't be published |
 
-## New sites and diff
+## New sites, diff and trace
 
 | Code | Means |
 | --- | --- |
@@ -81,5 +81,8 @@ These are about `site.toml`, and about the part between the `+++` lines of a pag
 | `new-not-empty` | The folder for the new site isn't empty |
 | `new-not-folder` | There is a file or a link with this name |
 | `new-write` | The new site can't be written |
+| `trace-no-page` | [Since v0.2.0] There is no page with this address or file |
+| `trace-no-text` | [Since v0.2.0] The text isn't on this page |
 
 [Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

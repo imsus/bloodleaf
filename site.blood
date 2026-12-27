@@ -6,6 +6,7 @@ priv struct Shared {
     globals: template.Globals,
     /// `refs[i]` is `pages[i]`.
     refs: Vec<template.Ref>,
+    site: template.Ref,
 }
 
 /// `pages` are the ones that are published. Listings are newest first, and pages without a date
@@ -41,7 +42,7 @@ priv fn share(config: Config, pages: Vec<Page>) -> Shared {
     let list = g.store.list(all)
     let site = g.store.dict(["title", "language", "address", "extra", "pages"], [title, language, address, extra, list])
     g.set("site", site)
-    Shared { globals: g, refs }
+    Shared { globals: g, refs, site }
 }
 
 priv fn newest_first(a: Page, b: Page) -> Ordering {

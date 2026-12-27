@@ -126,17 +126,26 @@ priv const MAX_DEPTH: u64 = 100
 pub fn Set.render(set: Set, name: str, g: Globals, move store: Store, names: Vec<str>, values: Vec<Ref>) -> str
     fails { Error } requires names.len() == values.len()
 {
-    let s = State { page: store, names: names.clone(), values: values.clone(), base: 0, out: "", sections: [], parents: [], depth: 0, flow: .Next }
+    let s = start(move store, names, values)
+    print_page(set, name, g, mut s)?
+    std.mem.take(mut s.out)
+}
+
+priv fn start(move store: Store, names: Vec<str>, values: Vec<Ref>) -> State {
+    State { page: store, names: names.clone(), values: values.clone(), base: 0, out: "", sections: [], parents: [], depth: 0, flow: .Next, trail: Trail.new() }
+}
+
+priv fn print_page(set: Set, name: str, g: Globals, mut s: State) fails { Error } {
     let .Some(t) = set.templates.get_view_str(name) else {
         fail Error { code: "template-name", file: name.clone(), line: 1, column: 1, message: "there is no template `$name`", fix: did_you_mean(name, set.names, "add it") }
     }
     run(set, t, g, mut s)?
-    std.mem.take(mut s.out)
 }
 
 /// Prints one template, and then its layout.
 priv fn run(set: Set, t: Template, g: Globals, mut s: State) fails { Error } {
     s.depth += 1
+    let around = if s.page.traced { enter(mut s.trail, t) } else { 0 }
     try {
         if s.depth > MAX_DEPTH { fail bad_value(0, "templates use each other too deeply") }
         print_nodes(set, t, g, mut s, t.nodes)?
@@ -150,6 +159,7 @@ priv fn run(set: Set, t: Template, g: Globals, mut s: State) fails { Error } {
         Fault { at, code, message, fix } => fail locate(t.file, t.source, Fault { at, code, message, fix })
         _ => ?
     }
+    if s.page.traced { s.trail.current = around }
     s.depth -= 1
 }
 
@@ -163,6 +173,14 @@ priv fn print_nodes(set: Set, t: Template, g: Globals, mut s: State, nodes: Vec<
 }
 
 priv fn print_node(set: Set, t: Template, g: Globals, mut s: State, node: Node) fails { Error, Fault } {
+    if s.page.traced && is_leaf(node) {
+        let mark = open_mark(mut s)
+        print_plain(set, t, g, mut s, node)?
+        close_mark(mut s, mark, node)
+    } else { print_plain(set, t, g, mut s, node)? }
+}
+
+priv fn print_plain(set: Set, t: Template, g: Globals, mut s: State, node: Node) fails { Error, Fault } {
     match node.kind {
         .Text { text } => s.out.push(text)
         .Print { value, place: where } => { let r = evaluate(g, mut s, value)?; print_value(g, mut s, r, where, value.at)? }
@@ -247,7 +265,8 @@ priv fn print_attributes(g: Globals, mut s: State, r: Ref, at: u64) fails { Faul
     for i in 0..keys.len() {
         let d = look(g.store, s.page, values[i])
         if d is .Null | .Bool { value: false } { continue }
-        if !first || !(byte_at(s.out, s.out.len - 1) is ' ' | '\n' | '\t') { s.out.push(" ") }
+        if s.page.traced { note_use(mut s, values[i]) }
+        if !first || !(last_shown(s) is ' ' | '\n' | '\t') { s.out.push(" ") }
         first = false
         s.out.push(keys[i])
         if d is .Bool { .. } { continue }
@@ -318,8 +337,10 @@ priv fn print_section(set: Set, t: Template, g: Globals, mut s: State, name: str
         .Value { value } => {
             // The child was first, so what it filled stays.
             if found is .Some(_) { return }
+            if s.page.traced { forget(mut s.trail) }
             let r = evaluate(g, mut s, value)?
-            s.sections.push(Filled { name: name.clone(), content: .Value { value: r } })
+            let trail = if s.page.traced { given_at(s.trail, value.at) } else { Trail.new() }
+            s.sections.push(Filled { name: name.clone(), content: .Value { value: r }, trail })
         }
         .Body { body: nodes } => {
             // Skip the work when nothing asks for this one.
@@ -329,7 +350,7 @@ priv fn print_section(set: Set, t: Template, g: Globals, mut s: State, name: str
             }
             let (text, parents) = apart(set, t, g, mut s, nodes)?
             let .Some(i) = found else {
-                if show { s.out.push(text) } else { s.sections.push(Filled { name: name.clone(), content: .Html { text, parents } }) }
+                if show { s.out.push(text) } else { s.sections.push(Filled { name: name.clone(), content: .Html { text, parents }, trail: Trail.new() }) }
                 return
             }
             if show { print_filled(g, mut s, i, text, .Text, 0)?; return }
@@ -359,7 +380,7 @@ priv fn fill(outer: str, holes: Vec<u64>, inner: str, inner_holes: Vec<u64>, mut
 }
 
 priv fn print_filled(g: Globals, mut s: State, i: u64, parent: str, where: Place, at: u64) fails { Fault } {
-    if s.sections[i].content is .Value { value } { let r = value; print_value(g, mut s, r, where, at)?; return }
+    if s.sections[i].content is .Value { value } { let r = value; if s.page.traced { let from = s.sections[i].trail.clone(); take_over(mut s.trail, from) }; print_value(g, mut s, r, where, at)?; return }
     let name = s.sections[i].name.clone()
     if where != .Text { fail bad_place(at, "the section `$name` has HTML, which can't go here", "fill it with `@section('$name', 'text')`") }
     let .Html { text, parents } = s.sections[i].content else { return }
@@ -376,7 +397,7 @@ priv fn print_component(set: Set, t: Template, g: Globals, mut s: State, name: s
     let rest_names: Vec<str> = []
     let rest: Vec<Ref> = []
     for a in given {
-        let r = evaluate(g, mut s, a.value)?
+        let r = evaluate_given(g, mut s, a.value, a.at)?
         let as_prop = a.name.replace("-", "_")
         let is_prop = false
         for prop in other.props { if prop.name == as_prop { is_prop = true } }
@@ -385,7 +406,7 @@ priv fn print_component(set: Set, t: Template, g: Globals, mut s: State, name: s
     for slot in slots {
         let (text, _) = apart(set, t, g, mut s, slot.body)?
         // Blanks around a slot come from how the tags are laid out.
-        let r = s.page.html(text.trim().clone())
+        let r = if s.page.traced { s.page.html(trim_marked(text)) } else { s.page.html(text.trim().clone()) }
         if names.contains(slot.name) { fail bad_value(at, "`${slot.name}` is given as an attribute and as a slot") }
         names.push(slot.name.clone())
         values.push(r)
@@ -402,7 +423,10 @@ priv fn print_component(set: Set, t: Template, g: Globals, mut s: State, name: s
         if find_key(names, prop.name) is .Some(_) { continue }
         let r = try {
             let .Some(term) = prop.otherwise else { fail bad_name(at, "the component needs `${prop.name}`", "add it here, or give it a default in `@props`") }
-            evaluate(g, mut s, term)?
+            let around = if s.page.traced { enter(mut s.trail, other) } else { 0 }
+            let value = evaluate_given(g, mut s, term, term.at)?
+            if s.page.traced { s.trail.current = around }
+            value
         } catch {
             Fault { at: where, code, message, fix } => {
                 let fault = Fault { at: where, code, message, fix }
@@ -428,6 +452,7 @@ priv fn json_into(mut out: str, g: Store, page: Store, r: Ref, at: u64) fails { 
             if value != value || value - value != 0.0 { fail bad_value(at, "this number can't be written as JSON") }
             out.push("$value")
         }
+        .Html { text } if page.traced => json_text(mut out, unmarked(text))
         .Str { text } | .Html { text } => json_text(mut out, text)
         .List { items } => {
             out.push("[")

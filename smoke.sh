@@ -115,6 +115,13 @@ until_has / "<h1>Fixed</h1>"
 stop TERM
 
 
+# trace leads from a text to its line.
+expect 0 trace /about/ --dir "$dir/fresh" --text "About"
+grep -q 'content/about.md:2 ' "$dir/out"
+expect 0 trace templates/page.html --dir "$dir/fresh" --json
+expect 1 trace /nope/ --dir "$dir/fresh"
+grep -q trace-no-page "$dir/err"
+
 # diff reads Git by itself, so real git makes the repository: branches, packed files, a subfolder
 # and a linked worktree.
 if command -v git >/dev/null; then

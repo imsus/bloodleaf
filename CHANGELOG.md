@@ -4,6 +4,7 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 
 ## Unreleased
 
+- `trace` shows which file and line a text on a page comes from, also through layouts, components and Markdown.
 - `build` writes `sitemap.xml` when `site.toml` has an `address`.
 - `copies = true` under `[markdown]` also publishes each page as Markdown, for AI agents. New sites start with
   this on. Templates get `page.markdown`.

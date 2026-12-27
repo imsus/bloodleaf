@@ -180,3 +180,151 @@ priv fn find_in(body: str, needle: str, at: md.Span, mut from: u64) -> Option<u6
     from = i + needle.len
     .Some(i)
 }
+
+/// Text without blanks, to compare Markdown with the HTML that is made from it.
+priv fn solid(text: str) -> u64 {
+    let b: [u8] = text
+    let n = 0u64
+    for i in 0..b.len { if !is_space(b[i]) { n += 1 } }
+    n
+}
+
+/// Which line of `body`, from 0, has the visible text that comes after `wanted` bytes without blanks. The
+/// events of `md` have the same text in the same order as its HTML, which has no places.
+priv fn markdown_line(body: str, wanted: u64) -> u64 {
+    let w = Walk { wanted, seen: 0, line: 0, raw_at: 0, raw_line: 0, found: .None }
+    md.parse_events(body, .Gfm, { batch, mut inlines =>
+        for i in 0..batch.events.len {
+            if w.found is .Some(_) { break }
+            match batch.events[i] {
+                .Para { text, .. } | .Heading { text, .. } => {
+                    w.line = 0
+                    w.raw_at = 0
+                    w.raw_line = 0
+                    inlines.parse(text.slice(batch.text), { ev => w.inline(ev, text.slice(batch.text)) })
+                    w.settle(batch, body, text, 0)
+                }
+                .Code { text, .. } | .Raw { text } => {
+                    w.line = 0
+                    w.words(text.slice(batch.text))
+                    w.settle(batch, body, text, 0)
+                }
+                .Table { text, layout } => {
+                    let table = text.slice(batch.text)
+                    w.line = 0
+                    for n in layout.start..layout.end { inlines.parse_cell(batch.columns[n].cell.slice(table), { ev => w.inline(ev, []) }) }
+                    w.settle(batch, body, text, 0)
+                    let cells: Vec<md.Span> = []
+                    let row_at = layout.body
+                    for row in std.text.lines(std.text.from_utf8_slice(table[layout.body..table.len]) ?? "") {
+                        md.split_table_row(row, mut cells)
+                        // More cells than the header has aren't shown.
+                        for n in 0..std.num.min(cells.len(), layout.end - layout.start) { inlines.parse_cell(cells[n].slice(row), { ev => w.inline(ev, []) }) }
+                        w.line = 0
+                        w.settle(batch, body, text, row_at)
+                        row_at += row.len + 1
+                    }
+                }
+                _ => {}
+            }
+        }
+    })
+    w.found ?? 0
+}
+
+@derive(Copy)
+priv struct Walk {
+    wanted: u64,
+    seen: u64,
+    /// Lines passed in this block, until the text was found.
+    line: u64,
+    /// How far this is in the source of the block, and the line there.
+    raw_at: u64,
+    raw_line: u64,
+    /// The line in the whole body.
+    found: Option<u64>,
+}
+
+/// `block` is the Markdown that `ev` is from. Some line ends aren't in the events, such as in the address of a
+/// link. So this also looks up each text in `block`. Neither way goes too far, so the later line is right.
+pub fn Walk.inline(mut w: Walk, ev: md.Inline, block: [u8]) {
+    if w.seen > w.wanted { return }
+    match ev {
+        .Text { text } | .Html { text } => {
+            let at = find_bytes(block, text, w.raw_at)
+            if at is .Some(i) { w.go_to(block, i) }
+            w.words(text)
+            if at is .Some(i) { w.pass(block, i + text.len) }
+        }
+        .Code { text } => {
+            // Line ends in it have become spaces, so read it from the source.
+            if code_at(block, text, w.raw_at) is .Some(i) {
+                w.go_to(block, i)
+                w.words(block[i..i + text.len])
+                w.pass(block, i + text.len)
+            } else { w.words(text) }
+        }
+        .Autolink { text, .. } => w.words(text)
+        .Break { .. } => {
+            w.line += 1
+            if find_bytes(block, "\n", w.raw_at) is .Some(i) { w.pass(block, i + 1) }
+        }
+        _ => {}
+    }
+}
+
+pub fn Walk.pass(mut w: Walk, block: [u8], to: u64) {
+    for i in w.raw_at..to { if block[i] == '\n' { w.raw_line += 1 } }
+    w.raw_at = to
+}
+
+pub fn Walk.go_to(mut w: Walk, block: [u8], to: u64) {
+    w.pass(block, to)
+    w.line = std.num.max(w.line, w.raw_line)
+}
+
+priv fn find_bytes(text: [u8], wanted: [u8], from: u64) -> Option<u64> {
+    if wanted.len == 0 { return .None }
+    let at = from
+    while at + wanted.len <= text.len {
+        if text[at] == wanted[0] && text[at..at + wanted.len] == wanted { return .Some(at) }
+        at += 1
+    }
+    .None
+}
+
+pub fn Walk.words(mut w: Walk, text: [u8]) {
+    for i in 0..text.len {
+        if w.seen > w.wanted { return }
+        if text[i] == '\n' { w.line += 1 }
+        if !is_space(text[i]) { w.seen += 1 }
+    }
+}
+
+/// When the text was in the block that ended here, finds the line in the whole body. `from` is where the
+/// part of the block starts in it.
+pub fn Walk.settle(mut w: Walk, batch: md.Batch, body: str, block: md.Span, from: u64) {
+    if w.seen <= w.wanted || w.found is .Some(_) { return }
+    let at = block.start + from
+    let left = w.line
+    while left > 0 && at < block.end {
+        if batch.text[at] == '\n' { left -= 1 }
+        at += 1
+    }
+    let span = batch.source_span(md.Span { start: at, end: std.num.min(at + 1, block.end) })
+    w.found = .Some(position(body, span.start).line - 1)
+}
+
+/// Where inline code with this text is in `block`.
+priv fn code_at(block: [u8], text: [u8], from: u64) -> Option<u64> {
+    let at = from + 1
+    while at + text.len < block.len {
+        let opened = block[at - 1] == '`' || (at > 1 && is_space(block[at - 1]) && block[at - 2] == '`')
+        if opened {
+            let same = for i in 0..text.len { if block[at + i] != text[i] && !(block[at + i] == '\n' && text[i] == ' ') { break false } } else { true }
+            if same { return .Some(at) }
+        }
+        at += 1
+    }
+    .None
+}

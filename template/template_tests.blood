@@ -28,7 +28,11 @@ priv fn show_with(files: Vec<(str, str)>, author: str) -> str {
             ["title", "content", "date", "author", "tags", "draft", "words", "nothing", "empty"],
             [title, content, date, who, tags, draft, words, none, empty],
         )
-        set.render(files[0].0, g, s, ["page"], [page])?
+        // Tracing never changes a page.
+        let traced = try { set.trace(files[0].0, g, s.clone(), ["page"], [page])?.html } catch { e => described(e) }
+        let printed = try { set.render(files[0].0, g, s, ["page"], [page])? } catch { e => described(e) }
+        assert traced == printed
+        printed
     } catch { e => described(e) }
 }
 
@@ -142,6 +146,13 @@ test "components" {
     // Both styles together.
     assert show([("t", "@extends('l')@section('b')<x-box>{{ page.words }}</x-box>@endsection"), ("l", "<x-box>@yield('b')</x-box>"), ("components.box", "<p>{{ slot }}</p>")])
         == "<p><p>1200</p></p>"
+}
+
+test "blanks around a slot don't count, and an empty one is empty" {
+    let card = ("components.c", "[{{ slot ? slot : 'none' }}]")
+    for c in [("<x-c>\n  {{ page.title }} a \n</x-c>", "[Tom &amp; &quot;Jerry&quot; a]"), ("<x-c> \n </x-c>", "[none]"), ("<x-c> @if(page.draft) x @endif </x-c>", "[none]")] {
+        assert show([("t", c.0.clone()), card.clone()]) == c.1
+    }
 }
 
 test "JSON is safe in scripts and attributes" {
