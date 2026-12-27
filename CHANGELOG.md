@@ -2,6 +2,10 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
+## Unreleased
+
+- Building over an earlier site only writes the files that changed. Files that stay the same keep their date.
+
 ## 0.6.0 (2026-12-28)
 
 **A new check can stop a site that built before:** a link such as `/start/#install` when nothing on that page has the

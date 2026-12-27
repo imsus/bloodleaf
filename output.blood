@@ -1,7 +1,8 @@
-/// Puts a finished site in its folder. Only this file and `new.blood` write or delete.
+/// Puts a finished site in its folder. Only this file, `update.blood` and `new.blood` write or delete.
 ///
 /// The new site is written to a folder beside the old one, and then both trade places in one step.
-/// So at every moment the output folder holds the complete old site or the complete new one.
+/// When only some files change, only those are written there, and each trades places with its old version:
+/// see `update.blood`. Nothing in the output folder changes before everything is written.
 ///
 /// Each folder we write has a list of our files, `.bloodleaf`. It is written first and deleted last,
 /// and nothing outside it is ever deleted.
@@ -28,10 +29,15 @@ pub fn publish(dir: str, out: str, outputs: Vec<Output>, mut problems: Vec<Probl
         }
         let beside = beside(std.sys.Fs.resolve(out)?)
         if sweep(beside)? is .Some(left) { problems.push(leftover(beside, left)); return }
+        let update = small_update(out, outputs)?
+        if update is .Some(u) && is_nothing(u) { return }
         // Until the swap, nothing in `out` has changed.
         try {
-            write_site(beside, outputs)?
-            if std.sys.Fs.exists(out)? { std.sys.Fs.exchange(beside, out)? } else { std.sys.Fs.rename(beside, out)? }
+            if update is .Some(u) { write_update(u, beside, outputs)? }
+            else {
+                write_site(beside, outputs)?
+                if std.sys.Fs.exists(out)? { std.sys.Fs.exchange(beside, out)? } else { std.sys.Fs.rename(beside, out)? }
+            }
         } catch {
             std.sys.IoError { path, kind } => {
                 let _ = try { sweep(beside)? } catch { std.sys.IoError { .. } => .None }
@@ -44,7 +50,8 @@ pub fn publish(dir: str, out: str, outputs: Vec<Output>, mut problems: Vec<Probl
                 return
             }
         }
-        // `beside` is now the old site.
+        if update is .Some(u) && apply_update(u, beside, out, outputs) is .Some(p) { problems.push(p) }
+        // `beside` now has what is old.
         if sweep(beside)? is .Some(left) { problems.push(leftover(beside, left)) }
     } catch {
         std.sys.IoError { path, kind } => problems.push(Problem {
@@ -158,19 +165,27 @@ priv fn sweep(folder: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.I
 
 priv fn write_site(folder: str, outputs: Vec<Output>) needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all(folder)?
-    let list = MANIFEST_HEAD.clone()
-    for o in outputs { list.push("\n"); list.push(o.path) }
-    write_file(std.path.join(folder, MANIFEST), list)?
+    let paths: Vec<str> = []
+    for o in outputs { paths.push(o.path.clone()) }
+    write_file(std.path.join(folder, MANIFEST), manifest_of(paths))?
     let made = ""
-    for o in outputs {
-        let path = std.path.join(folder, o.path)
-        // Outputs are sorted, so files of one folder mostly follow each other.
-        let (parent, _) = split_path(path)
-        if parent != made { std.sys.Fs.make_dir_all(parent)?; made = parent.clone() }
-        match o.content {
-            .Text { text } => write_file(path, text)?
-            .Copy { from } => write_file(path, std.sys.Fs.read(from)?.view_of())?
-        }
+    for o in outputs { write_output(folder, o, mut made)? }
+}
+
+priv fn manifest_of(paths: Vec<str>) -> str {
+    let list = MANIFEST_HEAD.clone()
+    for p in paths { list.push("\n"); list.push(p) }
+    list
+}
+
+/// `made` is the folder of the file before. Outputs are sorted, so files of one folder mostly follow each other.
+priv fn write_output(folder: str, o: Output, mut made: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = std.path.join(folder, o.path)
+    let (parent, _) = split_path(path)
+    if parent != made { std.sys.Fs.make_dir_all(parent)?; made = parent.clone() }
+    match o.content {
+        .Text { text } => write_file(path, text)?
+        .Copy { from } => write_file(path, std.sys.Fs.read(from)?.view_of())?
     }
 }
 

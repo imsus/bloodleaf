@@ -11,7 +11,7 @@ readers get. Lost pages, titles and headings come first. An edit on 400 pages is
 **Mistakes stop the build.** A misspelled name in a template or a link to a missing page is an error with a
 line number and a fix. It never becomes an empty space on your site.
 
-**A failed build changes nothing.** The new site takes the place of the old one in one step.
+**A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
 
 **Made for people and AI agents.** Every problem has a [code that never changes](errors.md), and `check`,
 `diff` and `build` can print JSON.

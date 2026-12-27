@@ -1,0 +1,139 @@
+/// Changes only some files of a finished site. `output.blood` calls it, and writes the site as a whole otherwise.
+namespace bloodleaf
+
+/// What has to happen to the finished site.
+priv struct Update {
+    /// Files with an old version, and files without. Both are places in `outputs`.
+    changed: Vec<u64>,
+    added: Vec<u64>,
+    /// Files that aren't part of the site any more.
+    gone: Vec<str>,
+    /// The new list of files, when that isn't the same.
+    list: Option<str>,
+}
+
+/// The new list, until it takes the place of the old one.
+priv const NEXT_LIST: str = ".bloodleaf-next"
+
+priv fn is_nothing(u: Update) -> bool { u.changed.is_empty() && u.added.is_empty() && u.list is .None }
+
+/// What to change in `out`, or nothing when it is better to write the whole site.
+priv fn small_update(out: str, outputs: Vec<Output>) -> Option<Update> needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists(out)? { return .None }
+    let ours = manifest(out)? ?? return .None
+    let u = Update { changed: [], added: [], gone: [], list: .None }
+    let now: Set<str> = Set.new()
+    let is_new = false
+    for i in 0..outputs.len() {
+        let o = outputs[i]
+        now.insert(o.path.clone())
+        let path = std.path.join(out, o.path)
+        let known = ours.contains(o.path)
+        if !known { is_new = true }
+        if !std.sys.Fs.exists(path)? { u.added.push(i) }
+        // Something else is there, such as a folder, or the same name in capitals.
+        else if !known || !(std.sys.Fs.stat(path)?.kind is .File) { return .None }
+        else if !is_same(path, o)? { u.changed.push(i) }
+        if (u.changed.len() + u.added.len()) * 2 > outputs.len() { return .None }
+    }
+    for path in ours.items_view() { if !path.is_empty() && !now.contains(path) { u.gone.push(path.clone()) } }
+    // A page that moves can need the place of an old one, as a file and as a folder.
+    if !u.gone.is_empty() && !u.added.is_empty() || u.gone.len() * 2 > outputs.len() { return .None }
+    u.gone.sort()
+    if is_new || !u.gone.is_empty() {
+        let paths: Vec<str> = []
+        for o in outputs { paths.push(o.path.clone()) }
+        u.list = .Some(manifest_of(paths))
+    }
+    .Some(u)
+}
+
+priv fn is_same(path: str, o: Output) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let old = std.sys.Fs.read(path)?
+    match o.content {
+        .Text { text } => { let new: [u8] = text; old.view_of() == new }
+        .Copy { from } => old.view_of() == std.sys.Fs.read(from)?.view_of()
+    }
+}
+
+/// Writes the new files to `beside`. Most trouble, such as a full disk, happens here.
+priv fn write_update(u: Update, beside: str, outputs: Vec<Output>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(beside)?
+    let all: Vec<u64> = u.changed.clone()
+    for i in u.added { all.push(i) }
+    // Later the old versions are here, so one list is right for both.
+    let paths: Vec<str> = [NEXT_LIST.clone()]
+    for i in all { paths.push(outputs[i].path.clone()) }
+    for p in u.gone { paths.push(p.clone()) }
+    write_file(std.path.join(beside, MANIFEST), manifest_of(paths))?
+    let made = ""
+    for i in all { write_output(beside, outputs[i], mut made)? }
+    for p in u.gone { std.sys.Fs.make_dir_all(split_path(std.path.join(beside, p)).0)? }
+    if u.list is .Some(text) { write_file(std.path.join(beside, NEXT_LIST), text)? }
+}
+
+/// One step in the finished site. Both paths are full, and `new` is beside the site.
+priv enum Placing {
+    Trade { new: str, place: str }
+    Add { new: str, place: str }
+    Take { new: str, place: str }
+}
+
+/// Puts the new files in their places. When a step fails, the ones before it are undone.
+priv fn apply_update(u: Update, beside: str, out: str, outputs: Vec<Output>) -> Option<Problem> needs { std.sys.Fs } {
+    let moves: Vec<Placing> = []
+    let list = Placing.Trade { new: std.path.join(beside, NEXT_LIST), place: std.path.join(out, MANIFEST) }
+    // Every file in the site has to be on its list at every moment, or the next build would refuse it.
+    if u.list is .Some(_) && u.gone.is_empty() { moves.push(list.clone()) }
+    for i in u.changed { moves.push(.Trade { new: std.path.join(beside, outputs[i].path), place: std.path.join(out, outputs[i].path) }) }
+    for i in u.added { moves.push(.Add { new: std.path.join(beside, outputs[i].path), place: std.path.join(out, outputs[i].path) }) }
+    for p in u.gone { moves.push(.Take { new: std.path.join(beside, p), place: std.path.join(out, p) }) }
+    if !u.gone.is_empty() { moves.push(list) }
+    for n in 0..moves.len() {
+        try { moves[n].make()? } catch {
+            std.sys.IoError { kind, .. } => {
+                let back = true
+                for k in 0..n { try { moves[n - 1 - k].undo()? } catch { std.sys.IoError { .. } => back = false } }
+                for m in moves { if m is .Add { place, .. } { remove_empty(out, place) } }
+                return .Some(Problem {
+                    code: "output-write", file: moves[n].place(),
+                    message: "can't write the site: ${kind.message()}. ${if back { "The old one is still in place" } else { "Some files are new now, and others are still old" }}",
+                    fix: if back { .None } else { .Some("build again, which repairs it") },
+                })
+            }
+        }
+    }
+    for p in u.gone { remove_empty(out, std.path.join(out, p)) }
+    .None
+}
+
+pub fn Placing.place(m: Placing) -> str { match m { .Trade { place, .. } => place.clone(), .Add { place, .. } => place.clone(), .Take { place, .. } => place.clone() } }
+
+pub fn Placing.make(m: Placing) needs { std.sys.Fs } fails { std.sys.IoError } {
+    match m {
+        .Trade { new, place } => std.sys.Fs.exchange(new, place)?
+        .Add { new, place } => { std.sys.Fs.make_dir_all(split_path(place).0)?; std.sys.Fs.rename(new, place)? }
+        // Someone may have deleted it already.
+        .Take { new, place } => if std.sys.Fs.exists(place)? { std.sys.Fs.rename(place, new)? }
+    }
+}
+
+pub fn Placing.undo(m: Placing) needs { std.sys.Fs } fails { std.sys.IoError } {
+    match m {
+        .Trade { new, place } => std.sys.Fs.exchange(new, place)?
+        .Add { new, place } => std.sys.Fs.rename(place, new)?
+        .Take { new, place } => if std.sys.Fs.exists(new)? { std.sys.Fs.rename(new, place)? }
+    }
+}
+
+/// Removes the folders above a file as long as they are empty. One that stays does no harm.
+priv fn remove_empty(out: str, file: str) needs { std.sys.Fs } {
+    let folder = split_path(file).0.clone()
+    while folder.len > out.len && folder.starts_with("$out/") {
+        let gone = try {
+            if std.sys.Fs.exists(folder)? { if std.sys.Fs.list(folder)?.is_empty() { std.sys.Fs.remove(folder)?; true } else { false } } else { true }
+        } catch { std.sys.IoError { .. } => false }
+        if !gone { return }
+        folder = split_path(folder).0.clone()
+    }
+}

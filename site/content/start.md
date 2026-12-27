@@ -84,3 +84,8 @@ If the site won't be at the top of its address, as in `me.github.io/blog`, first
 
 `public/.bloodleaf` lists the files Bloodleaf wrote. It keeps files that aren't in this list, and stops
 instead of deleting them.
+
+[Since v0.7.0] After a small edit, `build` only replaces the files that changed, one after another. If the power goes in
+that short moment, some files can be new and others old. Build again, which repairs it.
+
+[Since v0.7.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

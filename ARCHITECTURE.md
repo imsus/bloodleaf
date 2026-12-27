@@ -45,7 +45,8 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `template/` | The template language, a package of its own | none |
 | `site.blood` | What templates see: `site`, `page` and listings | none |
 | `build.blood` | Print all pages and the sitemap, list their inputs, find clashes | none |
-| `output.blood` | Write the site and swap it in. Only this and `new.blood` write or delete | `Fs` |
+| `output.blood` | Write the site and swap it in. Only this, `update.blood` and `new.blood` write or delete | `Fs` |
+| `update.blood` | Changes only some files of a finished site. `output.blood` calls it | `Fs` |
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `diff.blood` | Compare two builds and group the changes | none |
 | `html.blood` | Split finished pages into tags and texts, find links | none |
@@ -154,9 +155,13 @@ flowchart LR
     B --> C[Delete the old site]
 ```
 
-- **At every moment `public/` holds a complete site**, the old one or the new one. macOS and Linux
-  can swap two folders in one step (`Fs.exchange`). A disk that can't gives an error, not a
-  half-safe build.
+- **A whole site changes in one step**, when it is new or when more than half of its files change. So at every moment
+  `public/` holds the complete old site or the complete new one. macOS and Linux can swap two folders in one step
+  (`Fs.exchange`). A disk that can't gives an error, not a half-safe build.
+- **A small change replaces only its files.** They are compared with the old ones, and the new ones are written beside
+  the site first. Then each trades places with its old version, and when a step fails, the ones before it are undone.
+  Only a power cut between those steps can leave some files new and others old, and the next build repairs that,
+  because it compares all files. Pages that move, so that files both come and go, are a whole new site.
 - **Only our own files are deleted.** Each output folder has a list of them, `.bloodleaf`, written
   first and deleted last. A folder with anything else in it is refused, and so is the site's own
   source. Links are never followed. Only `.DS_Store` is ignored.

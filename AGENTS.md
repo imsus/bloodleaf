@@ -25,7 +25,7 @@ does. What was in 0.1.0 has none.
 ## Rules
 
 - **The same input gives the same bytes.** Sort everything that comes from a folder or a map.
-- **Only `output.blood` and `new.blood` write or delete files.** Planning a site is pure.
+- **Only `output.blood`, `update.blood` and `new.blood` write or delete files.** Planning a site is pure.
 - **A failed build changes nothing** in the finished site.
 - **Report every problem at once**, as a `Problem` with a file, a line and a fix. Its `code` never changes
   once it is released.

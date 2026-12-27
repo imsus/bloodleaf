@@ -7,7 +7,7 @@ Bloodleaf turns Markdown files into a website of plain HTML files. It is one pro
   headings come first, and an edit on 400 pages is one entry.
 - **Mistakes stop the build.** A misspelled name in a template is an error with a line number and a fix,
   not an empty space on your site.
-- **A failed build changes nothing.** The new site takes the place of the old one in one step.
+- **A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
 
 Bloodleaf is young, and versions before 1.0 can change how it works. Its tests pass on macOS with Apple silicon, and on Linux with Intel or ARM.
 
