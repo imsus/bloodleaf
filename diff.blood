@@ -11,6 +11,8 @@ priv struct Version {
     hashes: Map<str, str>,
     /// Sources other than `static/`.
     texts: Map<str, str>,
+    /// The folder on the host. Pages are compared without it, or a move would change every link.
+    folder: str = "",
 }
 
 @derive(std.Eq, std.Show, std.Json)
@@ -42,6 +44,10 @@ pub struct Gone { pub url: str, pub linked_from: Vec<str> }
 @derive(std.Eq, std.Show, std.Json)
 pub struct Lost { pub what: str, pub urls: Vec<str> }
 
+/// The site is now in another folder of its host, which changes every link.
+@derive(std.Eq, std.Show, std.Json)
+pub struct Move { pub from: str, pub to: str }
+
 /// The `--json` output of `diff`.
 @derive(std.Eq, std.Show, std.Json)
 pub struct Changes {
@@ -55,6 +61,7 @@ pub struct Changes {
     pub added: Vec<str>,
     /// Pages and files with at least one edit.
     pub changed: u64,
+    pub moved: Option<Move> = .None,
 }
 
 priv fn compare(old: Version, new: Version) -> Changes {
@@ -67,6 +74,7 @@ priv fn compare(old: Version, new: Version) -> Changes {
     for o in new.outputs { for f in o.inputs { if touched.contains(f) { users.insert(f.clone(), (users.get_cloned(f) ?? 0) + 1) } } }
 
     let out = Changes { removed: [], lost: [], edits: [], added: [], changed: 0 }
+    if old.folder != new.folder { out.moved = .Some(Move { from: "${old.folder}/", to: "${new.folder}/" }) }
     for o in new.outputs { if !was.contains(o.path) { out.added.push(address(o.path)) } }
     for o in old.outputs { if !is.contains(o.path) { out.removed.push(Gone { url: address(o.path), linked_from: [] }) } }
     if !out.removed.is_empty() { find_links(new, mut out.removed) }
@@ -413,9 +421,10 @@ priv fn explain(mut e: Edit, sources: Vec<Vec<str>>, touched: Set<str>, users: M
 
 pub fn Changes.to_text(c: Changes) -> str {
     let with = "${c.base} (${c.commit})"
-    if c.changed == 0 && c.added.is_empty() && c.removed.is_empty() { return "The finished site is the same as in $with.\n" }
+    if c.changed == 0 && c.added.is_empty() && c.removed.is_empty() && c.moved is .None { return "The finished site is the same as in $with.\n" }
     let out = "Compared with $with: ${c.changed} changed, ${c.added.len()} added, ${c.removed.len()} removed\n"
-    if !c.removed.is_empty() || !c.lost.is_empty() { out.push("\nLook at these first\n") }
+    if !c.removed.is_empty() || !c.lost.is_empty() || c.moved is .Some(_) { out.push("\nLook at these first\n") }
+    if c.moved is .Some(m) { out.push("  the site moves from ${m.from} to ${m.to} on its host, and every link with it\n") }
     for r in c.removed {
         out.push("  ${r.url} is gone")
         if !r.linked_from.is_empty() { out.push(", but ${counted(r.linked_from.len(), "page")} still ${if r.linked_from.len() == 1 { "links" } else { "link" }} to it: ${some(r.linked_from)}") }

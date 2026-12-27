@@ -88,6 +88,7 @@ priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs
     // A version with broken links can still be compared, and `diff` says who links to a lost page.
     let (site, outputs) = printed(dir, drafts)
     if !site.problems.is_empty() { return site.problems.clone() }
+    if site.config is .Some(c) { v.folder = c.folder() }
     let start = under(dir, "x").len - 1
     let sources: Set<str> = Set.new()
     for o in outputs {

@@ -23,6 +23,8 @@ priv const STARTER: [Starter; 11] = [
 priv const STARTER_CONFIG: str = """
 title = "TITLE"
 language = "en"
+# Where the site will be, once you know it. For GitHub Pages it can end in a folder.
+# address = "https://example.com"
 
 # Anything under [extra] is yours. Templates read it as site.extra.
 [extra]
@@ -97,6 +99,7 @@ priv const STARTER_LAYOUT: str = """
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page.url == '/' ? site.title : page.title + ' - ' + site.title }}</title>
   <meta name="description" content="{{ page.extra.description ?? site.extra.description }}">
+  @isset(page.address)<link rel="canonical" href="{{ page.address }}">@endisset
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>

@@ -31,12 +31,16 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 | Name | Holds |
 | --- | --- |
 | `page.title`, `page.url`, `page.path`, `page.draft` | From the page and its file |
+| `page.address` | The full address, such as `https://example.com/blog/`, when `site.toml` has an `address` |
 | `page.date` | Text such as `2027-01-31`, or nothing |
 | `page.content` | The page's Markdown as HTML |
 | `page.extra` | What is under `[extra]` in the page |
 | `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
-| `site.title`, `site.language`, `site.extra` | From `site.toml` |
+| `site.title`, `site.language`, `site.address`, `site.extra` | From `site.toml` |
 | `site.pages` | All pages, newest first |
+
+Write addresses inside the site from its top, such as `/style.css` and `{{ page.url }}`. When the site is
+published in a folder, `build` puts that folder before them.
 
 ## Conditions and loops
 

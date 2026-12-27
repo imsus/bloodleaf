@@ -1,0 +1,60 @@
+namespace bloodleaf
+
+priv fn config_of(address: str) -> str {
+    let problems: Vec<Problem> = []
+    let c = Config.parse("site.toml", "title = \"T\"\naddress = \"$address\"\n", mut problems)
+    if !problems.is_empty() { return "${problems[0].code}@${problems[0].at.map({ move p => p.line }) ?? 0}" }
+    match c { .Some(c) => "${c.address ?? "none"} ${c.folder()}", .None => "no config" }
+}
+
+test "the address says which folder the site is in" {
+    assert config_of("https://e.id") == "https://e.id "
+    assert config_of("https://e.id/") == "https://e.id "
+    assert config_of("http://localhost:80/a/b//") == "http://localhost:80/a/b /a/b"
+    for bad in ["e.id", "/blog", "ftp://e.id", "https://", "https:///a", "https://e.id/a?b", "https://e.id/a b", "https://e.id//a", "https://e.id/../a"] {
+        assert config_of(bad) == "bad-address@2"
+    }
+}
+
+test "addresses from the top of the site get the folder" {
+    let same = ["<a href=\"b/\">", "<a href=\"//e.id/\">", "<a href=\"https://e.id/\">", "<a href=\"#a\">", "<!-- <a href=\"/a\"> -->", "<script>\"<a href='/a'>\"</script>", "<p title=\"/a\">/a</p>", "<a href>"]
+    for html in same { assert in_folder(html, "/x") == html }
+    assert in_folder("<a href=\"/\">é</a><img src='/a.png' srcset=\"/a.png 1x, /c,d.png 2x,//e.id/z 3x, b.png\">", "/x") == "<a href=\"/x/\">é</a><img src='/x/a.png' srcset=\"/x/a.png 1x, /x/c,d.png 2x,//e.id/z 3x, b.png\">"
+    assert in_folder("<img srcset=\"/a.png, /b.png, /c.png 3x\">", "/x") == "<img srcset=\"/x/a.png, /x/b.png, /x/c.png 3x\">"
+    assert in_folder("<form action=/go><video poster=\" /p.jpg\">", "/x") == "<form action=/x/go><video poster=\" /x/p.jpg\">"
+    assert in_folder("<a href=\"/a\">", "") == "<a href=\"/a\">"
+}
+
+test "a site in a folder keeps its files in place and changes its links" {
+    provide { std.sys.MemFs } {
+        example([
+            ("site.toml", "title = \"S\"\naddress = \"https://e.id/x/\"\n"),
+            ("templates/page.html", "<link href=\"{{ page.address }}\"><a href=\"{{ page.url }}\">{{ page.url }}</a>{{ page.content }}{{ site.address }}@foreach(site.pages as p)[{{ p.url }}]@endforeach@foreach(page.pages as p)({{ p.url }})@endforeach"),
+            ("content/index.md", page_text("Home", "[a](blog/a.md)")),
+            ("content/404.md", page_text("Gone", "[home](/)")),
+        ])?
+        assert built(false) == ""
+        assert page_of("/")? == "<link href=\"https://e.id/x/\"><a href=\"/x/\">/</a><p><a href=\"/x/blog/a/\">a</a></p>\nhttps://e.id/x[/blog/b/][/blog/a/][/blog/][/](/blog/b/)(/blog/a/)"
+        // Not in any list, and right wherever the host shows it.
+        assert std.sys.Fs.read_text("site/public/404.html")?.contains("<p><a href=\"/x/\">home</a></p>")
+        assert !std.sys.Fs.exists("site/public/404")?
+    }
+}
+
+test "without an address there is nothing to print" {
+    provide { std.sys.MemFs } {
+        example([("templates/page.html", "@isset(page.address)no@endisset{{ page.title }}")])?
+        assert built(false) == ""
+        assert page_of("/blog/a/")? == "A"
+    }
+}
+
+test "preview answers in the folder only" {
+    provide { std.sys.MemFs, PreviewApp("p", "/x") } {
+        put("p/index.html", "home")?
+        put("p/a/index.html", "a")?
+        assert body(http.call(.Get, "/x/")) == "home" && body(http.call(.Get, "/x/a/")) == "a"
+        assert http.call(.Get, "/").status == 302 && http.call(.Get, "/x").status == 302
+        assert http.call(.Get, "/a/").status == 404 && http.call(.Get, "/xa/").status == 404
+    }
+}

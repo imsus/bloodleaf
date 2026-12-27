@@ -69,7 +69,7 @@ test "only this machine's own names are answered" {
 
 test "preview needs a built site" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.SystemProcess, std.sys.Signals.Live } {
-        assert preview("nowhere", 0) == 1
+        assert preview("nowhere", "", 0) == 1
         assert std.sys.Stdio.Capture.stderr_text()?.contains("run bloodleaf build first")
     }
 }

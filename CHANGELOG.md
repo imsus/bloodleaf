@@ -2,6 +2,14 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
+## Unreleased
+
+- A link to a page, an image or a file that isn't there stops the build. `dev` shows the page with a warning.
+- Links can name the file of a page: `[text](other.md)`.
+- `address` in `site.toml` says where the site will be. When that is in a folder, such as on GitHub Pages,
+  links in the finished pages lead there. Templates get `page.address` and `site.address`.
+- `content/404.md` becomes `404.html`. Before, it became `/404/`.
+
 ## 0.1.0 (2026-12-27)
 
 The first release. Bloodleaf turns Markdown files into a website of plain HTML files. It runs on macOS with

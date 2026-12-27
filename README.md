@@ -83,7 +83,19 @@ warning, so you can link to a page before you write it.
 | `[extra]` | Anything you like. Templates read it as `page.extra` |
 
 In `site.toml`, `title` is required. `language` is `en` unless you set it, and `[extra]` works the same
-way. HTML in Markdown is shown as text, unless you add this:
+way. `address` is where the site will be:
+
+```toml
+address = "https://me.github.io/blog"
+```
+
+Keep writing links from the top of your site, such as `/about/`. `build` makes that `/blog/about/` in the
+finished pages, and `preview` serves them there too. `dev` leaves the folder out. Addresses in stylesheets
+and scripts aren't changed, so write those without the first `/`, such as `url(photo.jpg)`.
+
+`content/404.md` is what visitors see at an address that leads nowhere. Lists leave it out.
+
+HTML in Markdown is shown as text, unless you add this:
 
 ```toml
 [markdown]

@@ -4,6 +4,8 @@ namespace bloodleaf
 pub struct Config {
     pub title: str,
     pub language: str,
+    /// Where the site will be, such as `https://me.github.io/blog`, without a `/` at the end.
+    pub address: Option<str>,
     /// Lets raw HTML and every kind of link in Markdown through. Off by default.
     pub unsafe_html: bool,
     pub extra: Option<toml.Value>,
@@ -12,13 +14,43 @@ pub struct Config {
 /// `.None` means `text` isn't valid TOML. Other problems still give a usable value.
 pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<Config> {
     let f = Fields.parse(file, text, bom_len(text), text.len, mut problems)?
-    f.reject_unknown(["title", "language", "markdown.unsafe_html", "extra"], mut problems)
+    f.reject_unknown(["title", "language", "address", "markdown.unsafe_html", "extra"], mut problems)
     .Some(Config {
         title: f.required_text(["title"], mut problems),
         language: f.text(["language"], mut problems) ?? "en",
+        address: site_address(f, file, mut problems),
         unsafe_html: f.flag(["markdown", "unsafe_html"], mut problems),
         extra: f.table(["extra"], mut problems),
     })
+}
+
+priv fn site_address(f: Fields, file: str, mut problems: Vec<Problem>) -> Option<str> {
+    let text = f.text(["address"], mut problems)?
+    while text.ends_with("/") { text = text[0..text.len - 1].clone() }
+    if is_site_address(text) { return .Some(text) }
+    problems.push(Problem {
+        code: "bad-address", file: file.clone(), at: f.value_at(["address"]), message: "this can't be the address of a site",
+        fix: .Some("write all of it, such as https://example.com or https://me.github.io/blog"),
+    })
+    .None
+}
+
+priv fn is_site_address(text: str) -> bool {
+    let rest = text.strip_prefix("https://") ?? text.strip_prefix("http://") ?? ""
+    let parts = rest.split("/")
+    for i in 0..parts.len() {
+        // Only the name of the host can have a port.
+        if !is_url_part(if i == 0 { parts[i].replace(":", "") } else { parts[i].clone() }) { return false }
+    }
+    true
+}
+
+/// The folder that the site is in on its host: `/blog` for `https://me.github.io/blog`, or nothing.
+pub fn Config.folder(c: Config) -> str {
+    let address = c.address ?? return ""
+    let rest = address.split_once("://") ?? return ""
+    let parts = rest.after.split_once("/") ?? return ""
+    "/${parts.after}"
 }
 
 /// Windows editors may start a file with a byte-order mark. It takes three bytes.

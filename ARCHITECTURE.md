@@ -44,7 +44,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `diff.blood` | Compare two builds and group the changes | none |
 | `html.blood` | Split finished pages into tags and texts, find links | none |
-| `links.blood` | Turn `other.md` into an address, report links that lead nowhere | none |
+| `links.blood` | Turn `other.md` into an address, report links that lead nowhere, put the folder of `address` before links. That is the last step, so `dev` and `diff` work without the folder | none |
 | `history.blood` | Read an earlier version from Git | `Fs` |
 | `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
 | `problem.blood` | One error type and how it prints | none |

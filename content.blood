@@ -83,6 +83,9 @@ priv fn line_end(text: str, from: u64) -> (u64, u64) {
     (i, if i < bytes.len { i + 1 } else { i })
 }
 
+/// Hosts show this page for an address that leads nowhere, when it has exactly this name.
+priv const NOT_FOUND: str = "404.md"
+
 /// `blog/hi.md` is `/blog/hi/`, and `blog/index.md` is `/blog/`. A slug replaces the last part.
 priv fn page_url(file: str, path: str, slug: Option<str>, slug_at: Option<Position>, mut problems: Vec<Problem>) -> str {
     let parts: Vec<str> = []
@@ -96,6 +99,7 @@ priv fn page_url(file: str, path: str, slug: Option<str>, slug_at: Option<Positi
     }
     let name = parts.pop() ?? ""
     let is_index = name == "index"
+    if path == NOT_FOUND && slug is .None { return "/404.html" }
     if slug is .Some(s) {
         if is_index {
             problems.push(Problem {

@@ -162,8 +162,18 @@ expect 0 build "$dir/example"
 grep -q '"headline":"Winter birds"' "$dir/example/public/blog/winter-birds/index.html"
 [ ! -e "$dir/example/public/blog/spring-plans" ] || { echo "a draft was published"; exit 1; }
 
+# In a folder of its host, links lead there, and preview serves it there.
+sed 's|https://example.com|https://example.com/notes|' "$dir/example/site.toml" >"$dir/t"; cp "$dir/t" "$dir/example/site.toml"
+expect 0 build "$dir/example"
+grep -q 'href="/notes/style.css"' "$dir/example/public/404.html"
+grep -q 'href="https://example.com/notes/blog/"' "$dir/example/public/blog/index.html"
+start preview "$dir/example"
+curl -s "http://127.0.0.1:$port/notes/blog/" | grep -q 'href="/notes/blog/winter-birds/"'
+[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/blog/")" = 404 ] || { echo "preview must stay in its folder"; exit 1; }
+stop INT
+
 # A link to a file becomes an address, and one that leads nowhere stops the build.
-grep -q 'href="/blog/first-frost/"' "$dir/example/public/blog/winter-birds/index.html"
+grep -q 'href="/notes/blog/first-frost/"' "$dir/example/public/blog/winter-birds/index.html"
 printf '\n[x](nope.md)\n' >>"$dir/example/content/about.md"
 expect 1 build "$dir/example"
 grep -q "content/about.md:.*nope.md. leads nowhere" "$dir/err"

@@ -78,7 +78,7 @@ pub fn run(command: Command) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdi
             report(move site.problems, "No problems found in ${counted(site.pages.len(), "page")}.\n", json)
         }
         .Dev { dir, port, drafts } => dev(dir, port, drafts)
-        .Preview { dir, out, port } => preview(out ?? under(dir, "public"), port)
+        .Preview { dir, out, port } => preview(out ?? under(dir, "public"), folder_of(dir), port)
         .Diff { base, dir, drafts, json } => {
             let problems: Vec<Problem> = []
             let changes = changes_since(dir, base, drafts, mut problems)
@@ -108,10 +108,25 @@ priv fn for_shell(path: str) -> str {
     if path.starts_with("-") { "./$path" } else { path.clone() }
 }
 
+/// The folder on the host, for a site that is already built. Mistakes in `site.toml` were for `build`.
+priv fn folder_of(dir: str) -> str needs { std.sys.Fs } {
+    let ignored: Vec<Problem> = []
+    let file = under(dir, "site.toml")
+    let text = read(file, mut ignored) ?? return ""
+    let c = Config.parse(file, text, mut ignored) ?? return ""
+    c.folder()
+}
+
 /// Everything a build does before it writes.
 priv fn planned(dir: str, drafts: bool) -> (Site, Vec<Output>) needs { std.sys.Fs } {
     let (site, outputs) = printed(dir, drafts)
     if site.problems.is_empty() { site.problems = check_links(site, outputs) }
+    let folder = if site.config is .Some(c) { c.folder() } else { "" }
+    if !folder.is_empty() {
+        for i in 0..outputs.len() {
+            if outputs[i].content is .Text { text } { outputs[i].content = .Text { text: in_folder(text, folder) } }
+        }
+    }
     (site, outputs)
 }
 

@@ -179,3 +179,10 @@ test "edits always turn the old page into the new one" {
         made == new
     }
 }
+
+test "a move to another folder is one line, and not an edit on every page" {
+    provide { std.sys.MemFs } {
+        let c = after([("site.toml", "title = \"Shop\"\naddress = \"https://e.id/x\"\n")])?
+        assert c.changed == 0 && c.to_text().contains("the site moves from / to /x/ on its host, and every link with it")
+    }
+}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>@yield('title', page.title + ' - ' + site.title)</title>
   <meta name="description" content="{{ page.extra.description ?? site.extra.description }}">
-  <link rel="canonical" href="{{ site.extra.address + page.url }}">
+  <link rel="canonical" href="{{ page.address }}">
   <link rel="icon" href="/leaf.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   @yield('head')

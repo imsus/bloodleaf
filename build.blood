@@ -48,7 +48,7 @@ pub fn plan(mut site: Site) -> Vec<Output> {
                 inputs.push(file.clone())
                 inputs.push(under(site.dir, "site.toml"))
                 inputs.sort()
-                out.push(Output { path: "${page.url[1..page.url.len]}index.html", content: .Text { text }, inputs })
+                out.push(Output { path: page_file(page.url), content: .Text { text }, inputs })
                 .None
             } catch { e => .Some(template_problem(e)) }
         }
@@ -76,6 +76,9 @@ pub fn plan(mut site: Site) -> Vec<Output> {
     find_clashes(out, mut site.problems)
     out
 }
+
+/// Where a page is written: `blog/index.html` for `/blog/`.
+priv fn page_file(url: str) -> str { "${url[1..url.len]}${if url.ends_with("/") { "index.html" } else { "" }}" }
 
 /// Two files can't share a place. macOS and Windows don't tell `Blog` from `blog`, so neither do we:
 /// a site has to come out the same everywhere.

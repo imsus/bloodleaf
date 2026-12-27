@@ -1,10 +1,10 @@
 title = "Field notes"
 language = "en"
+address = "https://example.com"
 
 [extra]
 description = "An example blog made with Bloodleaf."
 author = "Robin Example"
-address = "https://example.com"
 
 [[extra.menu]]
 name = "Posts"

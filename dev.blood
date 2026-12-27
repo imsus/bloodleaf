@@ -57,18 +57,24 @@ priv layer DevApp(files: str): http.App needs { std.sys.Fs, Live } {
                 if Live.find("$path/index.html") is .Some {
                     return fresh(http.Response.empty(302).with_header("Location", "$raw/"))
                 }
+                if Live.find("404.html") is .Some(.Text { text }) { return page(404, text) }
                 page(404, "<!doctype html><title>Not found</title><h1>Not found</h1><p>No page or file has the address <code>${escaped(asked)}</code>.</p>")
             }
         }
     }
 }
 
-priv layer PreviewApp(folder: str): http.App needs { std.sys.Fs } {
+/// `prefix` is the folder on the host, such as `/blog`. What isn't in it is missing, as it will be there.
+priv layer PreviewApp(folder: str, prefix: str): http.App needs { std.sys.Fs } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } { }
 
     fn handle(mut req: http.Request) -> http.Response {
         if turned_away(req) is .Some(answer) { return answer }
-        file(folder, std.text.from_utf8_slice(req.path()) ?? "/", req)
+        let raw = std.text.from_utf8_slice(req.path()) ?? "/"
+        if prefix.is_empty() { return file(folder, raw, req) }
+        if raw == "/" || raw == prefix { return fresh(http.Response.empty(302).with_header("Location", "$prefix/")) }
+        if !raw.starts_with("$prefix/") { return http.Response.text(404, "This site is in $prefix/.\n") }
+        file(folder, raw[prefix.len..raw.len], req)
     }
 }
 
@@ -149,7 +155,7 @@ pub fn dev(dir: str, port: u16, drafts: bool) -> u8 needs { std.os.Libc, std.sys
                 std.sys.Stdio.eprintln("Some folders can't be watched. After a change there, start again.")
             }
             rebuild(dir, drafts)
-            serve(port, { _ =>
+            serve(port, "/", { _ =>
                 if changed(mut w) ?? false { rebuild(dir, drafts) }
                 .Continue
             })
@@ -162,21 +168,21 @@ pub fn dev(dir: str, port: u16, drafts: bool) -> u8 needs { std.os.Libc, std.sys
     }
 }
 
-pub fn preview(folder: str, port: u16) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } {
+pub fn preview(folder: str, prefix: str, port: u16) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } {
     if !exists(std.path.join(folder, MANIFEST)) {
         return report([Problem { code: "preview-missing", file: folder.clone(), message: "there is no built site here", fix: .Some("run bloodleaf build first") }], "", false)
     }
-    provide { PreviewApp(folder.clone()) } { serve(port, { _ => .Continue }) }
+    provide { PreviewApp(folder.clone(), prefix.clone()) } { serve(port, "$prefix/", { _ => .Continue }) }
 }
 
 /// Serves until Ctrl-C.
-priv fn serve(port: u16, on_tick: |u64| -> http.TickAction) -> u8 needs { http.App, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } {
+priv fn serve(port: u16, home: str, on_tick: |u64| -> http.TickAction) -> u8 needs { http.App, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } {
     try {
         let listener = http.listen(port)?
         defer { std.sys.Net.close(move listener) ?? () }
         let signals = std.sys.Signals.open([.Int, .Term])?
         defer signals.close() ?? ()
-        std.sys.Stdio.eprintln("Serving http://127.0.0.1:${std.sys.Net.local_port(listener)?}/ until you press Ctrl-C.")
+        std.sys.Stdio.eprintln("Serving http://127.0.0.1:${std.sys.Net.local_port(listener)?}$home until you press Ctrl-C.")
         http.serve_on_signals(listener, signals, http.ServeOptions { tick_ms: .Some(50), drain_ms: 200 }, on_tick)?
         0
     } catch {
