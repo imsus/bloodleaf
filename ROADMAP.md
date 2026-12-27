@@ -156,7 +156,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 **Released as 0.1.0.** CI passes on macOS and Linux. Still open:
 
-- Let someone who hasn't seen the project follow the README, and move a real site to it.
+- Let someone who hasn't seen the project follow the README. We moved [a real site](docs/TRIAL.md) ourselves.
 - Search for trademarks.
 
 - **Objective:** someone else can use it.
@@ -174,6 +174,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.2 | Checked links and links to `.md` files, a base address, a sitemap, a homepage and docs site, Markdown copies, line-level `trace`, hidden-text checks. Released |
 | 0.3 | Tags, pagination, RSS, promises. Released |
 | 0.4 | YAML frontmatter, evidence, syntax highlighting. Released |
+| 0.5 | What [moving a real site](docs/TRIAL.md) showed: report leftover code and blocked HTML, dates with a time, `.markdown` files, old addresses that send people on, own names for headings |
 | Later | Fingerprinted assets, collection schemas, MCP server |
 | Only if needed | Incremental builds, extensions |
 
@@ -183,6 +184,4 @@ gets no ID. Our own renderer in 0.2 fixes this.
 it with the Bloodleaf from that same commit, so each feature that came after 0.1.0 has a
 badge with its version, such as "Since v0.2.0".
 
-Not decided: its own domain, colours in code (planned for 0.4), and search.
-
-It doesn't replace the open check from 0.1: moving a real site that already exists to Bloodleaf.
+Not decided: its own domain, and search.
