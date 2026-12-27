@@ -1,0 +1,15 @@
+title = "Field notes"
+language = "en"
+
+[extra]
+description = "An example blog made with Bloodleaf."
+author = "Robin Example"
+address = "https://example.com"
+
+[[extra.menu]]
+name = "Posts"
+url = "/blog/"
+
+[[extra.menu]]
+name = "About"
+url = "/about/"

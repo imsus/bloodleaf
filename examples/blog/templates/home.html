@@ -1,0 +1,14 @@
+@extends('layouts.base')
+@section('title', site.title)
+
+@section('main')
+<h1>{{ page.title }}</h1>
+{{ page.content }}
+<h2>Latest</h2>
+{{-- The home page lists all pages, and only posts have a date. --}}
+@foreach(page.pages as post)
+@isset(post.date)
+<x-post-card :post="post" />
+@endisset
+@endforeach
+@endsection

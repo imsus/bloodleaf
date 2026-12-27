@@ -1,6 +1,6 @@
 # Architecture
 
-Status: proposal. The evidence is in [RESEARCH.md](RESEARCH.md), and what makes Bloodleaf different is
+Status: built up to 0.1. The evidence is in [RESEARCH.md](RESEARCH.md), and what makes Bloodleaf different is
 in [AGENTIC.md](AGENTIC.md).
 
 ## Core idea

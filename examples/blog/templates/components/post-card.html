@@ -1,0 +1,6 @@
+@props(['post'])
+<section class="card">
+  <h3><a href="{{ post.url }}">{{ post.title }}</a></h3>
+  @isset(post.date)<p><time datetime="{{ post.date }}">{{ post.date.date('j F Y') }}</time></p>@endisset
+  @isset(post.extra.description)<p>{{ post.extra.description }}</p>@endisset
+</section>

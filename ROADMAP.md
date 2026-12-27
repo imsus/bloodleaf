@@ -155,6 +155,14 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 ## M8: Release 0.1
 
+**Prepared, not released.** The README, license, example and release workflow are there, and the README's
+steps work from a clean copy on macOS. Still open:
+
+- Put the project on GitHub, so CI runs the tests on Linux for the first time.
+- Let someone who hasn't seen the project follow the README, and move a real site to it.
+- Search for trademarks, then push the tag `v0.1.0`, look at the draft release and publish it. After that,
+  change "Install" in the README.
+
 - **Objective:** someone else can use it.
 - **Files:** `README.md`, `LICENSE`, `examples/blog/`, release workflow.
 - **Depends on:** M5, M6, M7.
@@ -167,7 +175,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 | Version | Adds |
 | --- | --- |
-| 0.2 | Line-level `trace`, checked internal links, Markdown copies, `llms.txt`, hidden-text checks |
+| 0.2 | Line-level `trace`, checked internal links, links to `.md` files, a base address, Markdown copies, `llms.txt`, hidden-text checks |
 | 0.3 | Promises, tags, pagination, RSS, sitemap |
 | 0.4 | Evidence, YAML frontmatter, syntax highlighting |
 | Later | Fingerprinted assets, collection schemas, MCP server |

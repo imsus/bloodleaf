@@ -1,0 +1,148 @@
+# Bloodleaf
+
+Bloodleaf turns Markdown files into a website of plain HTML files. It is one program, written in
+[Blood](https://blood-lang.org), and it is made for sites that people and AI agents edit together:
+
+- **`diff` shows what a change does to the finished site**, not to its source. Lost pages, titles and
+  headings come first, and an edit on 400 pages is one entry.
+- **Mistakes stop the build.** A misspelled name in a template is an error with a line number and a fix,
+  not an empty space on your site.
+- **A failed build changes nothing.** The new site takes the place of the old one in one step.
+
+Version 0.1 is a first release. It is tested on macOS with Apple silicon. It compiles for Linux, but the
+tests haven't run there yet.
+
+## Install
+
+There are no downloads yet, so build it from source. You need
+[Blood 0.0.24](https://blood-lang.org). In this folder:
+
+```sh
+blood build --release bloodleaf.main -o bloodleaf
+```
+
+Then move `bloodleaf` to a folder in your `PATH`, such as `/usr/local/bin`.
+
+## Make a site
+
+```sh
+bloodleaf new my-site
+cd my-site
+bloodleaf dev
+```
+
+Open <http://127.0.0.1:4000/> and change a file. The page reloads when you save.
+
+| Folder or file | Holds |
+| --- | --- |
+| `content/` | Pages, as Markdown |
+| `templates/` | How pages look, in a language like Laravel's Blade: see [TEMPLATES.md](TEMPLATES.md) |
+| `static/` | Images, styles and other files, copied as they are |
+| `site.toml` | The site's title and your own settings |
+| `public/` | The finished site, made by `bloodleaf build` |
+
+[examples/blog](examples/blog) is a small blog with more of the template language in use.
+
+## Write a page
+
+`content/blog/hello.md` becomes `/blog/hello/`, and `content/blog/index.md` becomes `/blog/`:
+
+```md
++++
+title = "Hello"
+date = 2027-01-31
+template = "post"
+
+[extra]
+description = "My first post."
++++
+
+Text in **Markdown**, with a [link](/about/).
+```
+
+| Setting | Means |
+| --- | --- |
+| `title` | Required |
+| `date` | Lists show the newest first |
+| `template` | `post` uses `templates/post.html`. Without it, `templates/page.html` |
+| `slug` | Another last part for the address |
+| `draft` | `true` leaves the page out, unless you add `--drafts` |
+| `[extra]` | Anything you like. Templates read it as `page.extra` |
+
+In `site.toml`, `title` is required. `language` is `en` unless you set it, and `[extra]` works the same
+way. HTML in Markdown is shown as text, unless you add this:
+
+```toml
+[markdown]
+unsafe_html = true
+```
+
+## Review a change
+
+With your site in Git, on a branch:
+
+```sh
+bloodleaf diff main
+```
+
+```text
+Compared with main (0c917ff): 51 changed, 0 added, 1 removed
+
+Look at these first
+  /about/ is gone, but 54 pages still link to it: /, /blog/guide-01/, /blog/guide-02/ and 51 more
+
+content/pricing.md:7
+  /pricing/
+    - The limit is 230 files.
+    + The limit is 320 files.
+```
+
+Without a name, it compares with your last commit. Files in Git LFS always show as changed.
+
+## Publish
+
+```sh
+bloodleaf build
+```
+
+Upload what is in `public/` to any host for static files, such as Netlify, Cloudflare Pages, GitHub Pages or your
+own server. The site has to be at the top of its address: `example.com` works, `example.com/docs/` doesn't
+yet. `bloodleaf preview` shows the finished site on your own computer first.
+
+`public/.bloodleaf` lists the files Bloodleaf wrote. It keeps files that aren't in this list, and stops
+instead of deleting them.
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `bloodleaf new my-site` | Makes a new site |
+| `bloodleaf dev` | Shows the site while you work on it |
+| `bloodleaf check` | Looks for problems and writes nothing |
+| `bloodleaf diff main` | Shows what your changes do to the finished site |
+| `bloodleaf build` | Writes the site to `public/` |
+| `bloodleaf preview` | Shows what `build` wrote |
+
+`check`, `diff` and `build` take `--json`, for scripts and agents. The exit status is 0 when all is well, 1
+when the site has problems and 2 when the command is wrong. `diff` also gives 0 when it finds changes.
+
+## Not there yet
+
+- Links between pages aren't checked. Write the address, `/blog/hello/`, and not the file name.
+- No RSS, sitemap, tags, pages of a long list, or colours in code.
+- No footnotes in Markdown.
+
+The [roadmap](ROADMAP.md) says what comes when. [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works.
+
+## Work on Bloodleaf
+
+```sh
+blood test
+blood lint
+blood build bloodleaf.main -o bloodleaf
+sh smoke.sh ./bloodleaf
+```
+
+## License
+
+[MIT](LICENSE). The program also contains parts of Blood, under [its license](THIRD_PARTY.txt).

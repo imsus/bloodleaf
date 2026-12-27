@@ -155,4 +155,11 @@ if command -v git >/dev/null; then
   grep -q "^HEAD:content/index.md:2:" "$dir/err" || { cat "$dir/err"; exit 1; }
 fi
 
+
+# The example is what people copy from.
+cp -R "$(dirname "$0")/examples/blog" "$dir/example"
+expect 0 build "$dir/example"
+grep -q '"headline":"Winter birds"' "$dir/example/public/blog/winter-birds/index.html"
+[ ! -e "$dir/example/public/blog/spring-plans" ] || { echo "a draft was published"; exit 1; }
+
 echo "smoke test passed"

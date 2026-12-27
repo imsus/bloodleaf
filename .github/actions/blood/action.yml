@@ -1,0 +1,20 @@
+name: Install Blood
+description: Downloads the Blood version that this project uses, and checks it.
+inputs:
+  target:
+    description: Such as linux-x86_64
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ARCHIVE: blood-0.0.24-${{ inputs.target }}.tar.gz # Keep in step with workspace.blood
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release download v0.0.24 -R anomalyco/blood -p "$ARCHIVE" -p SHA256SUMS.txt -D "$RUNNER_TEMP"
+        cd "$RUNNER_TEMP"
+        grep -F "  $ARCHIVE" SHA256SUMS.txt | shasum -a 256 --check
+        mkdir blood
+        tar -xzf "$ARCHIVE" -C blood
+        dirname "$(find "$PWD/blood" -type f -name blood | head -1)" >> "$GITHUB_PATH"

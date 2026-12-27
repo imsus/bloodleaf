@@ -1,0 +1,5 @@
+@props(['title'])
+<aside {{ attributes.merge(['class' => 'note']) }}>
+  <strong>{{ title }}</strong>
+  {{ slot }}
+</aside>

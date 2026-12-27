@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{ site.language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>@yield('title', page.title + ' - ' + site.title)</title>
+  <meta name="description" content="{{ page.extra.description ?? site.extra.description }}">
+  <link rel="canonical" href="{{ site.extra.address + page.url }}">
+  <link rel="icon" href="/leaf.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  @yield('head')
+</head>
+<body>
+  <header>
+    <a href="/"><img src="/leaf.svg" alt="" width="24" height="24"> {{ site.title }}</a>
+    <nav aria-label="Main">
+      @foreach(site.extra.menu as item)
+      <a href="{{ item.url }}"@if(item.url == page.url) aria-current="page"@endif>{{ item.name }}</a>
+      @endforeach
+    </nav>
+  </header>
+  <main>
+    @yield('main')
+  </main>
+  <footer>
+    @section('footer')<p>By {{ site.extra.author }}</p>@show
+  </footer>
+</body>
+</html>
