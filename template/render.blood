@@ -13,6 +13,25 @@ pub fn Set.add(mut set: Set, name: str, file: str, source: str) fails { Error } 
     set.templates.insert(name.clone(), t)
 }
 
+pub fn Set.is_empty(set: Set) -> bool { set.names.is_empty() }
+
+pub fn Set.contains(set: Set, name: str) -> bool { set.templates.contains_str(name) }
+
+/// The files that a page printed with `name` can depend on.
+pub fn Set.files(set: Set, name: str) -> Vec<str> {
+    let names: Vec<str> = [name.clone()]
+    let out: Vec<str> = []
+    let i = 0u64
+    while i < names.len() {
+        if set.templates.get_view_str(names[i]) is .Some(t) {
+            out.push(t.file.clone())
+            for use in uses_of(t) { if !names.contains(use.name) { names.push(use.name.clone()) } }
+        }
+        i += 1
+    }
+    out
+}
+
 /// Mistakes between templates: names that don't exist, props that are missing, and circles. Call
 /// it after the last `add`.
 pub fn Set.check(set: Set) -> Vec<Error> {

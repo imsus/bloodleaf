@@ -77,6 +77,15 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 ## M4: Build
 
+**Built.** All criteria pass on macOS. Decided along the way:
+
+- A page uses the template `page`, unless it sets `template`.
+- `check` does everything a build does except writing, so it finds the same problems. Both take
+  `--drafts`.
+- The new site is written beside the old one and swapped in. See
+  [ARCHITECTURE.md](ARCHITECTURE.md#output).
+- Rendering isn't parallel, because it isn't what takes the time.
+
 - **Objective:** `build` writes a complete site.
 - **Files:** `site.blood`, `build.blood`, `output.blood`.
 - **Depends on:** M2, M3.

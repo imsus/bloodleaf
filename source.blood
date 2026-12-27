@@ -2,18 +2,21 @@
 namespace bloodleaf
 
 pub struct Site {
+    pub dir: str,
     /// `.None` when `site.toml` is missing or unreadable.
     pub config: Option<Config>,
     /// Sorted by path, drafts included.
     pub pages: Vec<Page>,
     /// From `templates/`. Only complete when there are no problems.
     pub templates: template.Set,
+    /// Paths inside `static/`, copied as they are.
+    pub files: Vec<str>,
     pub problems: Vec<Problem>,
 }
 
 /// Reads everything it can, so one run reports every broken file.
 pub fn load(dir: str) -> Site needs { std.sys.Fs } {
-    let site = Site { config: .None, pages: [], templates: template.Set.new(), problems: [] }
+    let site = Site { dir: dir.clone(), config: .None, pages: [], templates: template.Set.new(), files: [], problems: [] }
     let config_file = under(dir, "site.toml")
     if !exists(config_file) {
         site.problems.push(Problem {
@@ -28,6 +31,11 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
         site.config = Config.parse(config_file, text, mut site.problems)
     }
     load_templates(under(dir, "templates"), mut site)
+    let static_root = under(dir, "static")
+    if exists(static_root) {
+        walk(static_root, "", STATIC, mut site.files, mut site.problems)
+        site.files.sort()
+    }
     let root = under(dir, "content")
     if !exists(root) {
         site.problems.push(Problem {
@@ -95,10 +103,12 @@ priv fn exists(path: str) -> bool needs { std.sys.Fs } {
 }
 
 /// What belongs in a folder of a site.
-priv struct Kind { ending: str, code: str, message: str }
+priv struct Kind { ending: str, hidden: bool, code: str, message: str }
 
-priv const CONTENT: Kind = Kind { ending: ".md", code: "content-not-markdown", message: "only .md files belong in content/" }
-priv const TEMPLATES: Kind = Kind { ending: ".html", code: "template-not-html", message: "only .html files belong in templates/" }
+priv const CONTENT: Kind = Kind { ending: ".md", hidden: false, code: "content-not-markdown", message: "only .md files belong in content/" }
+priv const TEMPLATES: Kind = Kind { ending: ".html", hidden: false, code: "template-not-html", message: "only .html files belong in templates/" }
+/// Hidden files count here, because hosts look for some, such as `.well-known/` and `.nojekyll`.
+priv const STATIC: Kind = Kind { ending: "", hidden: true, code: "static-name", message: "this name can't be published" }
 
 priv fn walk(root: str, inside: str, belongs: Kind, mut out: Vec<str>, mut problems: Vec<Problem>) needs { std.sys.Fs } {
     let folder = if inside.is_empty() { root.clone() } else { std.path.join(root, inside) }
@@ -109,11 +119,11 @@ priv fn walk(root: str, inside: str, belongs: Kind, mut out: Vec<str>, mut probl
         }
     }
     for e in entries {
-        if e.name.starts_with(".") { continue }
+        if is_junk(e.name) || (e.name.starts_with(".") && !belongs.hidden) { continue }
         let path = if inside.is_empty() { e.name.clone() } else { "$inside/${e.name}" }
         if e.kind is .Dir {
             walk(root, path, belongs, mut out, mut problems)
-        } else if e.kind is .File && e.name.ends_with(belongs.ending) {
+        } else if e.kind is .File && e.name.ends_with(belongs.ending) && path != MANIFEST && !e.name.contains("\n") {
             out.push(path)
         } else {
             let link = e.kind is .Symlink

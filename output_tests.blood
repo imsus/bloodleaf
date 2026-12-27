@@ -1,0 +1,204 @@
+namespace bloodleaf
+
+test "files that aren't ours are never replaced" {
+    provide { std.sys.MemFs } {
+        example([])?
+        std.sys.Fs.make_dir_all("site/public/deep")?
+        std.sys.write_text("site/public/deep/notes.txt", "mine")?
+        assert built(false).starts_with("site/public: this folder has files that Bloodleaf didn't write, such as `deep/notes.txt` [output-unknown]")
+        assert shown("site/public")? == "site/public/deep/notes.txt=mine"
+        std.sys.Fs.remove_tree("site/public")?
+        assert built(false) == ""
+        std.sys.write_text("site/public/blog/CNAME", "mine")?
+        assert built(false).starts_with("site/public/blog/CNAME: Bloodleaf didn't write this file, and the new site would replace it [output-foreign]")
+        assert std.sys.Fs.read_text("site/public/blog/CNAME")? == "mine"
+        std.sys.Fs.remove("site/public/blog/CNAME")?
+        std.sys.write_text("site/public/.DS_Store", "x")?
+        assert built(false) == ""
+    }
+}
+
+test "a link in the output is not followed" {
+    provide { std.sys.MemFs } {
+        example([])?
+        assert built(false) == ""
+        std.sys.Fs.make_dir_all("home/a")?
+        std.sys.write_text("home/a/index.html", "mine")?
+        std.sys.Fs.remove_tree("site/public/blog")?
+        std.sys.Fs.symlink("../../home", "site/public/blog")?
+        assert built(false).contains("[output-foreign]")
+        assert std.sys.Fs.read_text("home/a/index.html")? == "mine"
+    }
+}
+
+priv fn code_for(out: str) -> str needs { std.sys.Fs } {
+    let (site, outputs) = planned("site", false)
+    publish("site", out, outputs, mut site.problems)
+    if site.problems.is_empty() { "built" } else { site.problems[0].code.clone() }
+}
+
+test "the site can't replace its own source" {
+    provide { std.sys.MemFs } {
+        example([])?
+        std.sys.Fs.make_dir_all("site/public")?
+        let before = shown("site")?
+        for out in ["site", "site/content", "site/static/x", "site/templates", "site/public/..", "site/public/../content/new"] {
+            assert code_for(out) == "output-is-source"
+        }
+        assert code_for("site/site.toml") == "output-not-folder"
+        assert shown("site")? == before
+        assert code_for("elsewhere/deep") == "built"
+        assert std.sys.Fs.exists("elsewhere/deep/index.html")?
+    }
+}
+
+test "two builds at once don't mix" {
+    provide { std.sys.MemFs } {
+        example([])?
+        let fd = std.sys.Fs.open("site/site.toml", .Read)?
+        let locked = try { std.sys.Fs.lock(fd, .ExclusiveNonBlocking)?; true } catch { std.sys.IoError { .. } => false }
+        let code = code_for("site/public")
+        std.sys.Fs.close(move fd)?
+        assert locked && code == "build-running"
+        assert code_for("site/public") == "built"
+    }
+}
+
+/// Lets changes to the disk through until `left` runs out. After that one fails, or all do, as when
+/// the power goes.
+priv shareable service Trouble {
+    fn after(steps: u64, forever: bool);
+    fn strikes() -> bool;
+}
+
+@derive(Copy)
+priv struct TroubleState { left: u64, forever: bool }
+
+priv layer TroubleLive: Trouble {
+    let state: std.sync.Shared<std.sync.Mutex<TroubleState>> = std.sync.Shared.new_mutex<TroubleState>(TroubleState { left: 1_000_000, forever: false })
+    fn after(steps: u64, forever: bool) { state.with_mutex(|mut s: TroubleState| { s = TroubleState { left: steps, forever } }) }
+    fn strikes() -> bool {
+        state.with_mutex(|mut s: TroubleState| -> bool {
+            if s.left > 0 { s.left -= 1; false } else { if !s.forever { s.left = 1_000_000 }; true }
+        })
+    }
+}
+
+priv fn strike(path: str) needs { Trouble } fails { std.sys.IoError } {
+    if Trouble.strikes() { fail std.sys.io_of(std.os.EIO, path) }
+}
+
+priv layer TroubledFs: std.sys.Fs needs { std.sys.Fs, Trouble } {
+    fn make_dir_all(path: str) fails { std.sys.IoError } { strike(path)?; std.sys.Fs.make_dir_all(path)? }
+    fn open(path: str, how: std.sys.OpenHow) -> std.os.Fd fails { std.sys.IoError } { strike(path)?; std.sys.Fs.open(path, how)? }
+    fn write_all(fd: std.os.Fd, bytes: [u8]) fails { std.sys.IoError } {
+        // Half of the bytes get there.
+        if Trouble.strikes() { std.sys.Fs.write_all(fd, bytes[0..bytes.len / 2])?; fail std.sys.io_of(std.os.EIO, "") }
+        std.sys.Fs.write_all(fd, bytes)?
+    }
+    fn remove(path: str) fails { std.sys.IoError } { strike(path)?; std.sys.Fs.remove(path)? }
+    fn rename(from: str, to: str) fails { std.sys.IoError } { strike(from)?; std.sys.Fs.rename(from, to)? }
+    fn exchange(from: str, to: str) fails { std.sys.IoError } { strike(from)?; std.sys.Fs.exchange(from, to)? }
+    ..
+}
+
+/// Builds over an old site, or none, with trouble after `steps`. True when nothing went wrong.
+priv fn survives(steps: u64, forever: bool, had_site: bool) -> bool needs { std.sys.Fs, Trouble } fails { std.sys.IoError, std.Malformed } {
+    example([])?
+    let old = "nothing"
+    if had_site { let _ = built(false); old = shown("site/public")? }
+    std.sys.write_text("site/templates/page.html", "new {{ page.title }}")?
+    std.sys.Fs.remove("site/content/blog/a.md")?
+    std.sys.write_text("site/static/more.txt", "more")?
+    Trouble.after(steps, forever)
+    let problems = built(false)
+    Trouble.after(1_000_000, false)
+    let after = shown("site/public")?
+    // Whatever happened, the next build works and cleans up.
+    assert built(false) == ""
+    let new = shown("site/public")?
+    assert new != old && !std.sys.Fs.exists("site/.public.bloodleaf-new")?
+    assert after == old || after == new
+    // Problems are never hidden, and a success is a real one.
+    assert !problems.is_empty() || after == new
+    problems.is_empty()
+}
+
+test "a failure at any step leaves the old site or the new one" {
+    for had_site in [true, false] {
+        for forever in [true, false] {
+            let steps = 0u64
+            let done = false
+            while !done {
+                provide { std.sys.MemFs, TroubleLive, TroubledFs } { done = survives(steps, forever, had_site)? }
+                steps += 1
+                assert steps < 500
+            }
+            // Folders, files and their bytes, and the swap.
+            assert steps > 15
+        }
+    }
+}
+
+// The design of the swap as a model: every order of steps and crashes is tried.
+
+@derive(Eq, Ord, Hash, Copy)
+priv enum Holds { Nothing, Old, New, Mixed }
+
+@derive(Eq, Ord, Hash, Copy)
+priv enum Phase { Start, Clean, Written, Swapped }
+
+@derive(Eq, Ord, Hash, Copy)
+priv struct Disk { out: Holds, beside: Holds, phase: Phase }
+
+@derive(Eq, Ord, Hash, Copy)
+priv enum Step { Sweep, WriteSome, WriteRest, Swap, Crash }
+
+/// The two ways to get it wrong are here to show that the check notices them.
+@derive(Copy)
+priv struct SwapModel { skip_sweep: bool, in_place: bool }
+
+impl verify.Named<Step> for SwapModel {
+    fn action_name(_m: Self, a: Step) -> str {
+        match a { .Sweep => "sweep", .WriteSome => "write some", .WriteRest => "write the rest", .Swap => "swap", .Crash => "crash" }
+    }
+}
+
+impl verify.Model<Disk, Step> for SwapModel {
+    fn init(_m: Self, mut out: Vec<Disk>) {
+        out.push(Disk { out: .Old, beside: .Nothing, phase: .Start })
+        out.push(Disk { out: .Nothing, beside: .Nothing, phase: .Start })
+    }
+    fn actions(_m: Self, s: Disk, mut out: Vec<Step>) {
+        match s.phase {
+            .Start => out.push(.Sweep)
+            .Clean => { out.push(.WriteSome); out.push(.WriteRest) }
+            .Written => out.push(.Swap)
+            .Swapped => out.push(.Sweep)
+        }
+        out.push(.Crash)
+    }
+    fn step(m: Self, s: Disk, a: Step) -> Option<Disk> {
+        match a {
+            .Sweep => .Some(Disk { out: s.out, beside: if m.skip_sweep { s.beside } else { .Nothing }, phase: if s.phase == .Swapped { .Start } else { .Clean } })
+            .WriteSome => .Some(if m.in_place { Disk { out: .Mixed, beside: s.beside, phase: .Clean } } else { Disk { out: s.out, beside: .Mixed, phase: .Clean } })
+            // Files left from another build would stay among the new ones. What this build wrote is fine.
+            .WriteRest => .Some(Disk { out: s.out, beside: if m.skip_sweep && s.beside != .Nothing { .Mixed } else { .New }, phase: .Written })
+            .Swap => .Some(Disk { out: s.beside, beside: s.out, phase: .Swapped })
+            .Crash => .Some(Disk { out: s.out, beside: s.beside, phase: .Start })
+        }
+    }
+    fn check(_m: Self, s: Disk, mut broken: Vec<verify.FailureId>) {
+        if s.out == .Mixed { broken.push(verify.FailureId.invariant("out", verify.FailureKind.Custom("incomplete site"))) }
+    }
+}
+
+priv fn holds_always(m: SwapModel) -> bool {
+    verify.spec<SwapModel, Disk, Step>(m).try_explore(.{ name: "swap" }).verdict is verify.Proof.Proved { .. }
+}
+
+test "no order of steps and crashes shows an incomplete site" {
+    assert holds_always(SwapModel { skip_sweep: false, in_place: false })
+    assert !holds_always(SwapModel { skip_sweep: true, in_place: false })
+    assert !holds_always(SwapModel { skip_sweep: false, in_place: true })
+}

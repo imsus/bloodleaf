@@ -15,18 +15,51 @@ pub enum Command {
         dir: str,
         @cli.Command(help: "Print problems as JSON")
         json: bool,
+        @cli.Command(help: "Include drafts")
+        drafts: bool,
+    },
+    /// Write the site to a folder.
+    Build {
+        @cli.Command(positional: true, help: "Site folder", default: ".", value_name: "DIR")
+        dir: str,
+        @cli.Command(help: "Where to write it [default: public in the site folder]", value_name: "FOLDER")
+        out: Option<str>,
+        @cli.Command(help: "Include drafts")
+        drafts: bool,
+        @cli.Command(help: "Print problems as JSON")
+        json: bool,
     },
 }
 
 pub fn run(command: Command) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     match command {
-        .Check { dir, json } => {
-            let site = load(dir)
-            let count = site.pages.len()
-            report(move site.problems, "No problems found in $count ${if count == 1 { "page" } else { "pages" }}.\n", json)
+        .Check { dir, json, drafts } => {
+            let (site, _) = planned(dir, drafts)
+            report(move site.problems, "No problems found in ${counted(site.pages.len(), "page")}.\n", json)
+        }
+        .Build { dir, out, drafts, json } => {
+            let (site, outputs) = planned(dir, drafts)
+            let folder = out ?? under(dir, "public")
+            // `public/` is the same folder as `public`.
+            while folder.len > 1 && folder.ends_with("/") { folder = folder[0..folder.len - 1].clone() }
+            if site.problems.is_empty() { publish(dir, folder, outputs, mut site.problems) }
+            let copied = site.files.len()
+            let pages = counted(outputs.len() - std.num.min(copied, outputs.len()), "page")
+            let files = if copied == 0 { "" } else { " and ${counted(copied, "static file")}" }
+            report(move site.problems, "Built $pages$files in $folder.\n", json)
         }
     }
 }
+
+/// Everything a build does before it writes. Pages are only printed when all files could be read.
+priv fn planned(dir: str, drafts: bool) -> (Site, Vec<Output>) needs { std.sys.Fs } {
+    let site = load(dir)
+    site.pages.retain({ p => drafts || !p.draft })
+    let outputs: Vec<Output> = if site.problems.is_empty() { plan(mut site) } else { [] }
+    (site, outputs)
+}
+
+priv fn counted(count: u64, what: str) -> str { "$count $what${if count == 1 { "" } else { "s" }}" }
 
 /// JSON goes to stdout because it is the result. Text problems go to stderr.
 /// Failing to write the result is itself a failure, so a caller never trusts half a report.

@@ -1,0 +1,116 @@
+/// Turns a loaded site into the files to write. Pure: a mistake here leaves the disk alone.
+namespace bloodleaf
+
+/// A file of the finished site.
+pub struct Output {
+    /// Inside the output folder, with `/` separators.
+    pub path: str,
+    pub content: OutputContent,
+    /// Every file that this one was made from.
+    pub inputs: Vec<str>,
+}
+
+pub enum OutputContent {
+    Text { text: str }
+    /// A copy of this file.
+    Copy { from: str }
+}
+
+/// All files of the site, sorted by path. Mistakes go to `site.problems`.
+pub fn plan(mut site: Site) -> Vec<Output> {
+    let out: Vec<Output> = []
+    let .Some(config) = site.config else { return out }
+    if site.templates.is_empty() {
+        site.problems.push(Problem {
+            code: "templates-missing", file: under(site.dir, "templates"), message: "a site needs at least one template",
+            fix: .Some("create page.html in this folder, with {{ page.content }} in it"),
+        })
+        return out
+    }
+    let shared = share(config, site.pages)
+    let found: Vec<Problem> = []
+    // One mistake in a template shows up on every page that uses it.
+    let seen: Map<str, u64> = Map.new()
+    let more: Vec<u64> = []
+    for i in 0..site.pages.len() {
+        let page = site.pages[i]
+        let name = page.template ?? "page"
+        let file = std.path.join(under(site.dir, "content"), page.path)
+        let problem: Option<Problem> = if !site.templates.contains(name) {
+            .Some(Problem {
+                code: "template-missing", file: file.clone(), message: "there is no template `$name`",
+                fix: .Some("create ${under(site.dir, "templates")}/${name.replace(".", "/")}.html, or set another `template`"),
+            })
+        } else {
+            try {
+                let text = site.templates.render(name, shared.globals, shared.globals.page_store(), ["page"], [shared.refs[i]])?
+                let inputs = site.templates.files(name)
+                inputs.push(file.clone())
+                inputs.push(under(site.dir, "site.toml"))
+                inputs.sort()
+                out.push(Output { path: "${page.url[1..page.url.len]}index.html", content: .Text { text }, inputs })
+                .None
+            } catch { e => .Some(template_problem(e)) }
+        }
+        if problem is .Some(p) {
+            let key = if p.code == "template-missing" { p.message.clone() } else { p.to_text() }
+            if seen.get_view(key) is .Some(at) { more[at] += 1 }
+            else {
+                seen.insert(key, found.len())
+                more.push(0)
+                let first = p.clone()
+                if p.file != file { first.message = "${p.message} (on the page $file" } else { first.message = "${p.message} (on this page" }
+                found.push(first)
+            }
+        }
+    }
+    for i in 0..found.len() {
+        let p = found[i].clone()
+        p.message.push(if more[i] == 0 { ")" } else { " and ${more[i]} more)" })
+        site.problems.push(p)
+    }
+    for f in site.files {
+        out.push(Output { path: f.clone(), content: .Copy { from: std.path.join(under(site.dir, "static"), f) }, inputs: [std.path.join(under(site.dir, "static"), f)] })
+    }
+    out.sort_by({ (a: Output, b: Output) -> Ordering => a.path.cmp(b.path) })
+    find_clashes(out, mut site.problems)
+    out
+}
+
+/// Two files can't share a place. macOS and Windows don't tell `Blog` from `blog`, so neither do we:
+/// a site has to come out the same everywhere.
+priv fn find_clashes(outputs: Vec<Output>, mut problems: Vec<Problem>) {
+    let files: Map<str, u64> = Map.new()
+    for i in 0..outputs.len() {
+        let key = outputs[i].path.lower()
+        if files.get_view(key) is .Some(j) { problems.push(clash(outputs[i], outputs[j])) } else { files.insert(key, i) }
+    }
+    let folders: Map<str, u64> = Map.new()
+    for i in 0..outputs.len() {
+        let path = outputs[i].path
+        let b: [u8] = path
+        for n in 0..b.len {
+            if b[n] != '/' { continue }
+            let folder = path[0..n].clone()
+            let key = folder.lower()
+            if files.get_view(key) is .Some(j) { problems.push(clash(outputs[i], outputs[j])); break }
+            if folders.get_view(key) is .Some(j) {
+                if !outputs[j].path.starts_with("$folder/") { problems.push(clash(outputs[i], outputs[j])); break }
+            } else { folders.insert(key, i) }
+        }
+    }
+}
+
+priv fn clash(a: Output, b: Output) -> Problem {
+    Problem {
+        code: "output-clash", file: source_of(a), message: "this and ${source_of(b)} would both be written to `${a.path}`${if a.path == b.path { "" } else { " and `${b.path}`, which some systems can't tell apart" }}",
+        fix: .Some("rename one of them, or give a page another `slug`"),
+    }
+}
+
+/// The file to blame for an output.
+priv fn source_of(o: Output) -> str {
+    if o.content is .Copy { from } { return from.clone() }
+    for i in o.inputs { if i.ends_with(".md") { return i.clone() } }
+    o.path.clone()
+}

@@ -9,9 +9,9 @@ A build is four stages. Only the first and last touch the disk.
 
 ```mermaid
 flowchart LR
-    A[Load<br/>needs Fs] --> B[Parse<br/>pure, parallel]
-    B --> C[Index<br/>pure, serial]
-    C --> D[Render<br/>pure, parallel]
+    A[Load<br/>needs Fs] --> B[Parse<br/>pure]
+    B --> C[Index<br/>pure]
+    C --> D[Render<br/>pure]
     D --> E[Write<br/>needs Fs]
     B -. problems .-> F[Report]
     C -. problems .-> F
@@ -22,9 +22,12 @@ If any stage reports an error, nothing is written, so a failed build leaves the 
 place. Blood's `needs` clause keeps this honest: a render function that tries to read a file won't
 compile unless its signature says so.
 
+Nothing runs in parallel yet. A build of 5,000 pages takes about 4 s on a Mac, and only 0.5 s of that
+is our own work. The rest is the system creating and deleting files.
+
 ## Modules
 
-One package, one namespace per module, tests beside the code as `*_tests.blood`.
+One package and namespace, plus `template/`, with tests beside the code as `*_tests.blood`.
 
 | File | Job | Needs |
 | --- | --- | --- |
@@ -34,10 +37,10 @@ One package, one namespace per module, tests beside the code as `*_tests.blood`.
 | `source.blood` | Walk and read input files | `Fs` |
 | `content.blood` | Frontmatter, `Page`, URLs, drafts | none |
 | `markdown.blood` | The only file that calls `md` | none |
-| `template.blood`, `template/` | Lexer, parser, evaluator | none |
-| `site.blood` | Sort pages, build sections and collections, find URL clashes | none |
-| `build.blood` | Run the stages | `Tasks` |
-| `output.blood` | Write files, remove stale ones | `Fs` |
+| `template/` | The template language, a package of its own | none |
+| `site.blood` | What templates see: `site`, `page` and listings | none |
+| `build.blood` | Print all pages, list their inputs, find clashes | none |
+| `output.blood` | Write the site and swap it in. The only code that writes or deletes | `Fs` |
 | `diff.blood` | Compare two builds and group the changes | none |
 | `dev.blood` | Serve, watch, reload | `Fs`, `Net`, `Poll`, `Clock`, `Libc` |
 | `problem.blood` | One error type and how it prints | none |
@@ -120,12 +123,26 @@ all Markdown work in `markdown.blood` means that swap touches one file.
 
 ## Output
 
-- Write with `Fs.open(.Truncate)` and `Fs.write_all`, never `Fs.write`. See the
-  [write trap](RESEARCH.md#two-traps-to-design-around).
-- Write a manifest of generated files. The next build deletes only files in the old manifest that
-  are missing from the new one.
-- Refuse to write into a non-empty folder that has no manifest. This prevents
-  `--out ~/Documents` from doing damage.
+```mermaid
+flowchart LR
+    A[Write everything to<br/>.public.bloodleaf-new] --> B[Trade places with public<br/>one step]
+    B --> C[Delete the old site]
+```
+
+- **At every moment `public/` holds a complete site**, the old one or the new one. macOS and Linux
+  can swap two folders in one step (`Fs.exchange`). A disk that can't gives an error, not a
+  half-safe build.
+- **Only our own files are deleted.** Each output folder has a list of them, `.bloodleaf`, written
+  first and deleted last. A folder with anything else in it is refused, and so is the site's own
+  source. Links are never followed. Only `.DS_Store` is ignored.
+- **One build at a time:** a build locks `site.toml`.
+- **No two files in one place**, also when they differ only in upper and lower case, because macOS
+  and Windows can't tell them apart.
+- **Files are written with `Fs.open` and `Fs.write_all`, never `Fs.write`.** See the
+  [write trap](RESEARCH.md#two-traps-to-design-around). The smoke test checks the file modes.
+
+A `verify` model tries every order of steps and crashes, and a test fails the disk at each step of a
+real build in memory. The model also has two wrong designs, to show that it notices them.
 
 ## Assets
 

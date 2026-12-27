@@ -24,6 +24,20 @@ in `templates/`. A dot in a name stands for a folder: `layouts.post` is `templat
 | Lists | `count()` `first()` `last()` `take(5)` `reverse()` `join(', ')` `contains(x)` |
 | Dicts | `count()` `contains('key')` |
 
+## What a template can see
+
+A page uses `templates/page.html`, unless it says `template = "post"` for `templates/post.html`.
+
+| Name | Holds |
+| --- | --- |
+| `page.title`, `page.url`, `page.path`, `page.draft` | From the page and its file |
+| `page.date` | Text such as `2027-01-31`, or nothing |
+| `page.content` | The page's Markdown as HTML |
+| `page.extra` | What is under `[extra]` in the page |
+| `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
+| `site.title`, `site.language`, `site.extra` | From `site.toml` |
+| `site.pages` | All pages, newest first |
+
 ## Conditions and loops
 
 ```html
