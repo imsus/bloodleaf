@@ -73,6 +73,17 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
 priv fn newest_first(a: Page, b: Page) -> Ordering {
     match (a.date, b.date) {
         (.Some(x), .Some(y)) if x != y => y.cmp(x)
+        (.Some(_), .Some(_)) => newest_time_first(a, b)
+        (.Some(_), .None) => .Less
+        (.None, .Some(_)) => .Greater
+        _ => a.path.cmp(b.path)
+    }
+}
+
+/// For two pages of the same day.
+priv fn newest_time_first(a: Page, b: Page) -> Ordering {
+    match (a.moment, b.moment) {
+        (.Some(x), .Some(y)) if x.ns != y.ns => y.ns.cmp(x.ns)
         (.Some(_), .None) => .Less
         (.None, .Some(_)) => .Greater
         _ => a.path.cmp(b.path)

@@ -179,21 +179,41 @@ pub fn Fields.flag(f: Fields, path: [str], mut problems: Vec<Problem>) -> bool {
     }
 }
 
-/// TOML knows which days exist.
-priv fn is_date(text: str) -> bool {
-    if text.len != 10 { return false }
-    try { let v = toml.parse("d = $text")?; v.get("d") is .Some(.DateTime { kind: .LocalDate, .. }) } catch { toml.Error { .. } => false }
+/// The day as it is written, whatever the time zone. The form `2027-01-31` also sorts correctly as text.
+pub struct Written {
+    pub day: str,
+    /// Without a time zone, it counts as GMT.
+    pub moment: Option<std.time.Timestamp>,
 }
 
-/// A plain date, as written. The form `2027-01-31` also sorts correctly as text.
-pub fn Fields.date(f: Fields, path: [str], mut problems: Vec<Problem>) -> Option<str> {
-    match f.find(path) {
-        .None => .None,
-        .Some(.DateTime { raw, kind: .LocalDate }) => .Some(raw),
-        // YAML has no dates, so there it is a text that has to look like one.
-        .Some(.Str { v }) if f.yaml && is_date(v) => .Some(v),
-        .Some(_) => { f.wrong_type(path, if f.yaml { "a date such as 2027-01-31, without a time" } else { "a date such as 2027-01-31, without quotes or a time" }, mut problems); .None }
-    }
+pub fn Fields.date(f: Fields, path: [str], mut problems: Vec<Problem>) -> Option<Written> {
+    let v = f.find(path) ?? return .None
+    // YAML has no dates, so there it is a text that has to look like one.
+    let text = match v { .DateTime { raw, .. } => raw, .Str { v: t } if f.yaml => t, _ => "" }
+    let out = read_date(text)
+    if out is .None { f.wrong_type(path, if f.yaml { "a date such as 2027-01-31 or 2027-01-31 10:00 +0700" } else { "a date such as 2027-01-31 or 2027-01-31T10:00:00+07:00, without quotes" }, mut problems) }
+    out
+}
+
+/// `2027-01-31`, or with a time: `2027-01-31 10:00:59 +0700`. The seconds and the time zone can be left out.
+priv fn read_date(text: str) -> Option<Written> {
+    let b: [u8] = text
+    for c in b { if c >= 128 { return .None } }
+    if b.len < 10 { return .None }
+    let day = text[0..10].clone()
+    if b.len == 10 { return try { let _ = std.time.parse_date(day)?; .Some(Written { day, moment: .None }) } catch { std.Malformed { .. } => .None } }
+    let clock = if b[10] == ' ' { text[11..b.len].trim().clone() } else if b[10] == 'T' || b[10] == 't' { text[11..b.len].clone() } else { return .None }
+    let c: [u8] = clock
+    if c.len < 5 { return .None }
+    let end = 5u64
+    if c.len >= 8 && c[5] == ':' { end = 8 }
+    if end == 8 && c.len > 8 && c[8] == '.' { end = 9; while end < c.len && c[end] >= '0' && c[end] <= '9' { end += 1 } }
+    let zone = clock[end..c.len].trim().clone()
+    if zone.is_empty() { zone = "Z" }
+    if zone.len == 5 { zone = "${zone[0..3]}:${zone[3..5]}" }
+    // The strict form that Blood reads, which also knows which days and times exist.
+    let strict = "${day}T${clock[0..end]}${if end == 5 { ":00" } else { "" }}$zone"
+    try { let moment = std.time.parse_rfc3339(strict)?; .Some(Written { day, moment: .Some(moment) }) } catch { std.Malformed { .. } => .None }
 }
 
 pub fn Fields.table(f: Fields, path: [str], mut problems: Vec<Problem>) -> Option<toml.Value> {

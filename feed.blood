@@ -41,7 +41,7 @@ priv fn feed(p: Page, about: str, items: Vec<Page>, config: Config, address: str
     out.push("<atom:link href=\"${web_address(address, "${p.url}$FEED")}\" rel=\"self\" type=\"application/rss+xml\"/>\n")
     for x in items {
         let to = web_address(address, x.url)
-        out.push("<item>\n<title>${xml(x.title)}</title>\n<link>$to</link>\n<guid>$to</guid>\n<pubDate>${feed_date(x.date ?? "")}</pubDate>\n")
+        out.push("<item>\n<title>${xml(x.title)}</title>\n<link>$to</link>\n<guid>$to</guid>\n<pubDate>${feed_date(x.date ?? "", x.moment)}</pubDate>\n")
         let html = resolve_links(content_html(x, config), x.path, urls)
         if !html.trim().is_empty() { out.push("<description>${xml(with_full_addresses(html, x.url, address))}</description>\n") }
         out.push("</item>\n")
@@ -79,27 +79,11 @@ priv fn xml(text: str) -> str {
     out.replace("\u{FFFE}", "").replace("\u{FFFF}", "")
 }
 
-priv const DAYS: [str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-priv const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-
-/// `2027-01-31` is `Sun, 31 Jan 2027 00:00:00 GMT`. Pages have no time, and the format needs one.
-priv fn feed_date(date: str) -> str {
-    let parts = date.split("-")
-    let year = number_in(parts[0])
-    let month = number_in(parts[1])
-    let day = number_in(parts[2])
-    // Counts from March, so that a leap day comes last. 400 years are a whole number of weeks.
-    let y = year + 400 - (if month < 3 { 1 } else { 0 })
-    let m = (month + 9) % 12
-    let weekday = (y + y / 4 - y / 100 + y / 400 + (13 * m + 2) / 5 + day + 2) % 7
-    "${DAYS[weekday]}, ${parts[2]} ${MONTHS[month - 1]} ${parts[0]} 00:00:00 GMT"
-}
-
-priv fn number_in(digits: str) -> u64 {
-    let n = 0u64
-    let b: [u8] = digits
-    for c in b { n = n * 10 + (c - '0').to_u64() }
-    n
+/// `Sun, 31 Jan 2027 10:00:00 GMT`. A page without a time counts as midnight, because the format needs one.
+priv fn feed_date(date: str, moment: Option<std.time.Timestamp>) -> str {
+    if moment is .Some(m) { return std.time.format_civil(std.time.utc(m), "%a, %d %b %Y %T GMT") }
+    let day = try { std.time.parse_date(date)? } catch { std.Malformed { .. } => return "" }
+    std.time.format_civil(std.time.DateTime { date: day, time: std.time.TimeOfDay { hour: 0, minute: 0, second: 0, nano: 0 } }, "%a, %d %b %Y %T GMT")
 }
 
 /// Feeds are read apart from the site, so `/a`, `b/c` and `#d` need the whole address.

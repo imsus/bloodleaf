@@ -64,7 +64,8 @@ test "every wrong key and type is reported at once" {
     assert problems_in("+++\ntitel = \"T\"\ndraft = \"no\"\ndate = \"2027-01-31\"\n+++\n") == "unknown-key@2:1 missing-key wrong-type@4:8 wrong-type@3:9"
     assert problems_in("+++\ntitle = \" \"\n+++\n") == "empty-value@2:9"
     assert problems_in("+++\ntitle = 1\n+++\n") == "wrong-type@2:9"
-    assert problems_in("+++\ntitle = \"T\"\ndate = 2027-01-31T10:00:00Z\n+++\n") == "wrong-type@3:8"
+    assert problems_in("+++\ntitle = \"T\"\ndate = 10:00:00\n+++\n") == "wrong-type@3:8"
+    for good in ["2027-01-31T10:00:00Z", "2027-01-31 10:00:00.5+07:00", "2027-01-31T10:00:00"] { assert problems_in("+++\ntitle = \"T\"\ndate = $good\n+++\n") == "" }
     assert problems_in("+++\ntitle = \"T\"\nextra = 1\n+++\n") == "wrong-type@3:9"
 }
 

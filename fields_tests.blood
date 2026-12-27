@@ -1,0 +1,46 @@
+namespace bloodleaf
+
+/// The day and the moment in GMT.
+priv fn day_and_moment(text: str) -> str {
+    let w = read_date(text) ?? return "no"
+    if w.moment is .Some(m) { return "${w.day} ${std.time.format_rfc3339(m)}" }
+    w.day.clone()
+}
+
+test "a date can have a time and a time zone" {
+    let cases: Vec<(str, str)> = [
+        ("2027-01-31", "2027-01-31"), ("2027-01-31 10:00", "2027-01-31 2027-01-31T10:00:00Z"), ("2027-01-31T10:00:59", "2027-01-31 2027-01-31T10:00:59Z"),
+        ("2027-01-31 10:00 +0700", "2027-01-31 2027-01-31T03:00:00Z"), ("2027-01-31  10:00:59  -08:30", "2027-01-31 2027-01-31T18:30:59Z"),
+        ("2027-01-31t10:00:59z", "2027-01-31 2027-01-31T10:00:59Z"), ("2027-01-31 10:00Z", "2027-01-31 2027-01-31T10:00:00Z"),
+        ("2013-05-06 02:12:52 +0200", "2013-05-06 2013-05-06T00:12:52Z"), ("2027-01-31 00:30:00.25+0700", "2027-01-31 2027-01-30T17:30:00.25Z"),
+    ]
+    for c in cases { std.test.assert_eq(c.0, day_and_moment(c.0), c.1) }
+    for bad in [
+        "", "2027", "2027-02-30", "2027-02-30 10:00", "2027-01-31 ", "2027-01-31 25:00", "2027-01-31 10:60", "2027-01-31 9:05", "2027-01-31 10", "2027-01-31 10:00:5",
+        "2027-01-31 10:00 0700", "2027-01-31 10:00 +7", "2027-01-31 10:00 +2500", "2027-01-31 10:00 WIB", "2023-01-29 18:30:22 2023 -0800", "2027-01-31x10:00", "2027-01-31T 10:00", "2027-01-3é", "2027-01-31 10:00é", "2027-01-31 10:00:00.",
+    ] { std.test.assert_eq(bad, day_and_moment(bad), "no") }
+}
+
+test "the newest day comes first, and then the newest time" {
+    let pages: Vec<Page> = []
+    // By file name, `a` would be the first of each day.
+    for p in [("a", "2027-01-31"), ("b", "2027-01-31 08:00"), ("c", "2027-01-31 09:00 +0700"), ("d", "2027-01-31 09:00"), ("e", "2027-02-01 00:30 +0700"), ("f", "2027-01-31 08:00"), ("g", "")] {
+        let got = parse("${p.0}.md", "---\ntitle: T\ndate: ${p.1}\n---\n")
+        assert got.problems.is_empty()
+        if got.page is .Some(page) { pages.push(page) }
+    }
+    pages.sort_by({ (a: Page, b: Page) -> Ordering => newest_first(a, b) })
+    let order = ""
+    for p in pages { order.push(p.path[0..1]) }
+    // `e` is the earlier moment of the two days, but its day is written as the later one.
+    std.test.assert_eq("order", order, "edbfcag")
+}
+
+test "reading a date never traps, and the day is always the written one" {
+    let pieces: Vec<str> = ["2027-01-31", " ", "T", "10:00", ":59", ".5", "Z", "+0700", "-08:00", "+", ":", "é", "1", ""]
+    verify.property(seed: 2041, trials: 4_000) { mut t =>
+        let text = if t.pick(4) == 0 { "" } else { "2027-01-31" }
+        for _ in 0..t.pick(7) { text.push(pieces[t.pick(14)]) }
+        if read_date(text) is .Some(w) { text.starts_with(w.day) && w.day.len == 10 } else { true }
+    }
+}

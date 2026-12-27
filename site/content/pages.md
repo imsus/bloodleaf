@@ -30,7 +30,7 @@ Text in **Markdown**, with a [link](../about.md).
 | Setting | Means |
 | --- | --- |
 | `title` | Required |
-| `date` | Lists show the newest first |
+| `date` | Lists show the newest first. It can have [a time](#dates-with-a-time) |
 | `template` | `post` uses `templates/post.html`. Without it, `templates/page.html` |
 | `slug` | Another last part for the address |
 | `draft` | `true` leaves the page out, unless you add `--drafts` |
@@ -65,7 +65,6 @@ surprises:
   `title: "1984"`, and around a text that starts with a character such as `@`, `[`, `*` or `&`.
 - **` #` starts a comment.** `title: Jerry's #1` is only "Jerry's". Put it in quotes, and it is all there.
 - **`yes` and `no` are texts.** Write `draft: true`.
-- **A date has no time.** Remove the time from `2027-01-31 10:00`.
 - A setting with nothing after it counts as not there.
 
 When you move a site, Bloodleaf reports every setting that it doesn't know, such as `layout` or `author`. Remove those,
@@ -156,7 +155,8 @@ So that feed readers find it, put its address in the `<head>` of your layout:
 
 In the template of the `index.md` itself, `page.feed` has this address.
 
-A date has no time, so a post counts as published at midnight GMT, and readers in America can show the day before.
+A post whose date has [a time](#dates-with-a-time) counts as published at that moment. Without one, it is midnight GMT,
+and readers in America can show the day before.
 When a post gets another address, feed readers show it as new.
 
 ## Links
@@ -228,6 +228,19 @@ With `unsafe_html = true`, you can write comments in Markdown. They stay out of 
 
 This doesn't find text that is hidden with a style or a script, or that is in `static/`. It also can't tell whether
 visible text means harm.
+
+## Dates with a time
+
+[Since v0.5.0] A date can have a time, which puts posts of the same day in the right order, newest first. A post without
+a time comes after those with one.
+
+- **In TOML:** `date = 2027-01-31T10:00:00+07:00`, without quotes
+- **In YAML:** `date: 2027-01-31 10:00 +0700`
+
+You can leave out the time zone. The time then counts as GMT.
+
+The day always stays as you wrote it, wherever the site is built. So `page.date` is the day alone, such as `2027-01-31`.
+Only the order and [the feed](#feeds) use the time.
 
 ## HTML in a page
 

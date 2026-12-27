@@ -8,6 +8,8 @@ pub struct Page {
     pub title: str,
     /// `YYYY-MM-DD`
     pub date: Option<str>,
+    /// When the date has a time. Only for the order and the feed.
+    pub moment: Option<std.time.Timestamp>,
     pub draft: bool,
     pub tags: Vec<str>,
     /// Where they are written.
@@ -56,11 +58,14 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
             fix: .Some("remove `feed`, or move it to the index.md of the folder"),
         })
     }
+    let title = f.required_text(["title"], mut problems)
+    let written = f.date(["date"], mut problems)
     .Some(Page {
         path: path.clone(),
         url,
-        title: f.required_text(["title"], mut problems),
-        date: f.date(["date"], mut problems),
+        title,
+        date: if written is .Some(w) { .Some(w.day.clone()) } else { .None },
+        moment: if written is .Some(w) { w.moment } else { .None },
         draft: f.flag(["draft"], mut problems),
         tags: page_tags(f, mut problems),
         tags_at: f.value_at(["tags"]),

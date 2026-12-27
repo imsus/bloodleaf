@@ -30,7 +30,7 @@ test "a page in YAML is the same as in TOML" {
 
 test "what YAML writes in other ways" {
     let cases: Vec<(str, str)> = [
-        ("title: Hi\ndate: \"2027-01-31\"", ""), ("title: Hi\ndate: 2027-01-31 10:00", "wrong-type@3:7"), ("title: Hi\ndate: 2027-01-31T10:00:00Z", "wrong-type@3:7"),
+        ("title: Hi\ndate: \"2027-01-31\"", ""), ("title: Hi\ndate: 2027-01-31 10:00", ""), ("title: Hi\ndate: 2027-01-31 25:00", "wrong-type@3:7"),
         ("title: Hi\ndate: 2027-02-30", "wrong-type@3:7"), ("title: Hi\ndate: 31-01-2027", "wrong-type@3:7"), ("title: Hi\ndate: 20270131", "wrong-type@3:7"),
         ("title: Hi\ndraft: yes", "wrong-type@3:8"), ("title: 1984", "wrong-type@2:8"), ("title: '1984'", ""), ("title: true", "wrong-type@2:8"),
         ("title: Hi\ndate:\ntags:\nfeed:\nextra:", ""), ("title:", "missing-key"), ("", "missing-key"), ("# title: Hi", "missing-key"), ("title: \"\"", "empty-value@2:8"),

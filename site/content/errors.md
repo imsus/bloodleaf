@@ -47,7 +47,7 @@ These are about `site.toml`, and about the part at the top of a page.
 | `missing-key` | A setting that is required isn't there |
 | `toml-syntax` | This isn't correct TOML |
 | `unknown-key` | There is no setting with this name. Your own go under `[extra]` |
-| `wrong-type` | The value is of the wrong kind, such as text where `true` or `false` belongs, or a `date` that isn't a day such as `2027-01-31` |
+| `wrong-type` | The value is of the wrong kind, such as text where `true` or `false` belongs, or a `date` that isn't like `2027-01-31` or `2027-01-31 10:00`, or a day or time that doesn't exist |
 
 ## Templates
 
