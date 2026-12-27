@@ -128,12 +128,18 @@ priv fn line_end(text: str, from: u64) -> (u64, u64) {
 }
 
 /// Hosts show this page for an address that leads nowhere, when it has exactly this name.
-priv const NOT_FOUND: str = "404.md"
+priv fn is_not_found(path: str) -> bool { without_ending(path) == .Some("404") }
+
+/// `blog/hi` for `blog/hi.md` and `blog/hi.markdown`. Other files aren't pages.
+priv fn without_ending(path: str) -> Option<str> {
+    for ending in [".md", ".markdown"] { if path.ends_with(ending) { return .Some(path[0..path.len - ending.len].clone()) } }
+    .None
+}
 
 /// `blog/hi.md` is `/blog/hi/`, and `blog/index.md` is `/blog/`. A slug replaces the last part.
 priv fn page_url(file: str, path: str, slug: Option<str>, slug_at: Option<Position>, mut problems: Vec<Problem>) -> str {
     let parts: Vec<str> = []
-    for part in (path.strip_suffix(".md") ?? path).split("/") { parts.push(part.clone()) }
+    for part in (without_ending(path) ?? path).split("/") { parts.push(part.clone()) }
     for part in parts {
         if !is_url_part(part) {
             problems.push(Problem {
@@ -143,7 +149,7 @@ priv fn page_url(file: str, path: str, slug: Option<str>, slug_at: Option<Positi
     }
     let name = parts.pop() ?? ""
     let is_index = name == "index"
-    if path == NOT_FOUND && slug is .None { return "/404.html" }
+    if is_not_found(path) && slug is .None { return "/404.html" }
     if slug is .Some(s) {
         if is_index {
             problems.push(Problem {

@@ -1,0 +1,37 @@
+namespace bloodleaf
+
+test "files that end in .markdown are pages like any other" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("site/content/notes")?
+        example([
+            ("site.toml", "title = \"S\"\naddress = \"https://e.id\"\nmarkdown.copies = true\n"),
+            ("templates/page.html", "{{ page.content }}@foreach(page.pages as p)[{{ p.url }}]@endforeach"),
+            ("content/blog/e.markdown", "+++\ntitle = \"E\"\ndate = 2028-01-01\n+++\n[b](b.md) [f](f.markdown#x) [up](../notes/index.markdown)\n"),
+            ("content/blog/f.markdown", "+++\ntitle = \"F\"\ndate = 2028-01-02\n+++\nF\n"),
+            ("content/notes/index.markdown", "+++\ntitle = \"Notes\"\nfeed = \"N\"\nper_page = 1\n+++\n[e](/blog/e.markdown)\n"),
+            ("content/notes/g.md", "+++\ntitle = \"G\"\ndate = 2028-01-03\n+++\nG\n"),
+            ("content/404.markdown", "+++\ntitle = \"Gone\"\n+++\nGone\n"),
+        ])?
+        std.test.assert_eq("problems", built(false), "")
+        std.test.assert_eq("page", page_of("/blog/e/")?, "<p><a href=\"/blog/b/\">b</a> <a href=\"/blog/f/#x\">f</a> <a href=\"/notes/\">up</a></p>\n")
+        std.test.assert_eq("index", page_of("/notes/")?, "<p><a href=\"/blog/e/\">e</a></p>\n[/notes/g/]")
+        assert page_of("/blog/")?.contains("[/blog/f/][/blog/e/]")
+        assert std.sys.Fs.read_text("site/public/404.html")?.contains("Gone") && !std.sys.Fs.read_text("site/public/sitemap.xml")?.contains("404")
+        assert std.sys.Fs.exists("site/public/notes/feed.xml")? && std.sys.Fs.exists("site/public/blog/e/index.md")?
+    }
+}
+
+test "a page can't be there with both endings, and a link names the exact file" {
+    provide { std.sys.MemFs } {
+        example([("content/blog/a.markdown", page_text("A", "x"))])?
+        let both = built(false)
+        assert both.contains("[output-clash]") && both.contains("site/content/blog/a.markdown") && both.contains("site/content/blog/a.md")
+        example([("content/blog/a.markdown", page_text("A2", "[b](b.markdown)")), ("content/blog/z.mdown", "z"), ("content/blog/y.html", "y")])?
+        let wrong = built(false)
+        assert wrong.contains("site/content/blog/z.mdown: only .md and .markdown files belong in content/") && wrong.contains("site/content/blog/y.html: only")
+        std.sys.Fs.remove("site/content/blog/z.mdown")?
+        std.sys.Fs.remove("site/content/blog/y.html")?
+        std.sys.Fs.remove("site/content/blog/a.md")?
+        assert built(false).contains("`b.markdown` leads nowhere: there is no page `content/blog/b.markdown`")
+    }
+}

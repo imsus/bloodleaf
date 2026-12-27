@@ -130,10 +130,13 @@ priv fn exists(path: str) -> bool needs { std.sys.Fs } {
 /// What belongs in a folder of a site.
 priv struct Kind { ending: str, hidden: bool, code: str, message: str }
 
-priv const CONTENT: Kind = Kind { ending: ".md", hidden: false, code: "content-not-markdown", message: "only .md files belong in content/" }
+priv const CONTENT: Kind = Kind { ending: ".md", hidden: false, code: "content-not-markdown", message: "only .md and .markdown files belong in content/" }
 priv const TEMPLATES: Kind = Kind { ending: ".html", hidden: false, code: "template-not-html", message: "only .html files belong in templates/" }
 /// Hidden files count here, because hosts look for some, such as `.well-known/` and `.nojekyll`.
 priv const STATIC: Kind = Kind { ending: "", hidden: true, code: "static-name", message: "this name can't be published" }
+
+/// `.md` stands for both endings of a page.
+priv fn has_ending(name: str, ending: str) -> bool { if ending == ".md" { without_ending(name) is .Some(_) } else { name.ends_with(ending) } }
 
 priv fn walk(root: str, inside: str, belongs: Kind, mut out: Vec<str>, mut problems: Vec<Problem>) needs { std.sys.Fs } {
     let folder = if inside.is_empty() { root.clone() } else { std.path.join(root, inside) }
@@ -148,7 +151,7 @@ priv fn walk(root: str, inside: str, belongs: Kind, mut out: Vec<str>, mut probl
         let path = if inside.is_empty() { e.name.clone() } else { "$inside/${e.name}" }
         if e.kind is .Dir {
             walk(root, path, belongs, mut out, mut problems)
-        } else if e.kind is .File && e.name.ends_with(belongs.ending) && path != MANIFEST && !e.name.contains("\n") {
+        } else if e.kind is .File && has_ending(e.name, belongs.ending) && path != MANIFEST && !e.name.contains("\n") {
             out.push(path)
         } else {
             let link = e.kind is .Symlink

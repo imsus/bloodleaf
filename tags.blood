@@ -42,7 +42,7 @@ priv fn find_tags(dir: str, pages: Vec<Page>, mut problems: Vec<Problem>) -> Vec
     let known: Map<str, u64> = Map.new()
     for i in 0..pages.len() {
         // Lists leave this one out.
-        if pages[i].path == NOT_FOUND { continue }
+        if is_not_found(pages[i].path) { continue }
         for title in pages[i].tags {
             let url = tag_url(title) ?? continue
             if known.get_view(url) is .Some(n) {

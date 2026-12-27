@@ -174,7 +174,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.2 | Checked links and links to `.md` files, a base address, a sitemap, a homepage and docs site, Markdown copies, line-level `trace`, hidden-text checks. Released |
 | 0.3 | Tags, pagination, RSS, promises. Released |
 | 0.4 | YAML frontmatter, evidence, syntax highlighting. Released |
-| 0.5 | What [moving a real site](docs/TRIAL.md) showed: report leftover code and blocked HTML (built), dates with a time (built), `.markdown` files, old addresses that send people on, own names for headings |
+| 0.5 | What [moving a real site](docs/TRIAL.md) showed: report leftover code and blocked HTML (built), dates with a time (built), `.markdown` files (built), old addresses that send people on, own names for headings |
 | Later | Fingerprinted assets, collection schemas, MCP server |
 | Only if needed | Incremental builds, extensions |
 

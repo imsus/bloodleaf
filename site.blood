@@ -43,7 +43,7 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
         }
     }
     let all: Vec<template.Ref> = []
-    for i in order { if pages[i].path != NOT_FOUND { all.push(refs[i]) } }
+    for i in order { if !is_not_found(pages[i].path) { all.push(refs[i]) } }
     let tag_list: Vec<template.Ref> = []
     let tag_refs: Vec<template.Ref> = []
     for t in tags {
@@ -94,10 +94,14 @@ pub fn Page.is_index(p: Page) -> bool { is_index_path(p.path) }
 
 /// An index page lists the pages in its folder and below, without other index pages.
 pub fn Page.is_in_list_of(p: Page, index: Page) -> bool {
-    !p.is_index() && p.path != NOT_FOUND && p.path.starts_with(index.path[0..index.path.len - "index.md".len])
+    let name = without_ending(index.path) ?? return false
+    !p.is_index() && !is_not_found(p.path) && p.path.starts_with(name.strip_suffix("index") ?? name)
 }
 
-priv fn is_index_path(path: str) -> bool { path == "index.md" || path.ends_with("/index.md") }
+priv fn is_index_path(path: str) -> bool {
+    let name = without_ending(path) ?? return false
+    name == "index" || name.ends_with("/index")
+}
 
 /// In the order of `PAGE_KEYS`.
 priv fn page_values(mut s: template.Store, p: Page, config: Config, urls: Map<str, str>, listed: Vec<template.Ref>) -> Vec<template.Ref> {

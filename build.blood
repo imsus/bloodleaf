@@ -127,7 +127,7 @@ priv fn jobs(site: Site, shared: Shared) -> Vec<Job> {
         files.push(file.clone())
         add_jobs(mut out, Job {
             template: (page.template ?? "page").clone(), url: page.url.clone(), values: shared.refs[i], source: file.clone(), files: [file],
-            part: .None, not_found: page.path == NOT_FOUND,
+            part: .None, not_found: is_not_found(page.path),
         }, shared.parts[i])
     }
     let tags = tag_pages(site)
@@ -195,6 +195,6 @@ priv fn clash(a: Output, b: Output) -> Problem {
 /// The file to blame for an output.
 priv fn source_of(o: Output) -> str {
     if o.content is .Copy { from } { return from.clone() }
-    for i in o.inputs { if i.ends_with(".md") { return i.clone() } }
+    for i in o.inputs { if without_ending(i) is .Some(_) { return i.clone() } }
     o.path.clone()
 }

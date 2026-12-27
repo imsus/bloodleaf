@@ -40,6 +40,9 @@ Text in **Markdown**, with a [link](../about.md).
 | `[[evidence]]` | [Since v0.4.0] Where the page has its facts from. See [Evidence](evidence.md) |
 | `[extra]` | Anything you like. Templates read it as `page.extra` |
 
+[Since v0.5.0] A page can also end in `.markdown`, with the same address. Links name the file as it is, such as
+`[x](other.markdown)`.
+
 [Since v0.1.1] `content/404.md` is what visitors see at an address that leads nowhere. Lists leave it out.
 
 ## Settings in YAML

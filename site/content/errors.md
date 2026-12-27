@@ -18,7 +18,7 @@ change, so scripts can rely on them.
 | `comment-visible` | Readers would see this HTML comment as text |
 | `content-link` | A link in the file system, which isn't followed because it can lead out of the site |
 | `content-missing` | There is no `content/` folder |
-| `content-not-markdown` | Only `.md` files belong in `content/`. Others go in `static/` |
+| `content-not-markdown` | Only `.md` and `.markdown` files belong in `content/`. Others go in `static/` |
 | `footnote-unsupported` | Markdown footnotes don't work yet |
 | `frontmatter-missing` | The page doesn't start with a part between two `+++` or two `---` lines |
 | `frontmatter-unclosed` | The second `+++` or `---` line is missing |
