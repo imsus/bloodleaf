@@ -22,8 +22,9 @@ If any stage reports an error, nothing is written, so a failed build leaves the 
 place. Blood's `needs` clause keeps this honest: a render function that tries to read a file won't
 compile unless its signature says so.
 
-Nothing runs in parallel yet. A build of 5,000 pages takes about 4 s on a Mac, and only 0.5 s of that
-is our own work. The rest is the system creating and deleting files.
+Nothing runs in parallel yet. A build of 5,000 pages takes 1.3 to 1.7 s on a Mac, and only about 0.3 s of
+that is our own work. The rest is the system creating and deleting files. [BENCHMARK.md](docs/BENCHMARK.md)
+compares it with other generators.
 
 ## Modules
 
@@ -231,5 +232,5 @@ their own binary. If demand appears, evaluate in this order:
 ## Performance
 
 Parse each template once and share it. Avoid copying scopes for every loop iteration, as the probe
-did. Keep output in memory until the write stage: 5,000 pages of 5 KB is about 25 MB. Add a
-1,000-page benchmark before optimising anything.
+did. Keep output in memory until the write stage: 5,000 pages of 5 KB is about 25 MB. Run
+[the benchmark](docs/BENCHMARK.md) before and after optimising anything.
