@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: linux-x86_64 }
+          - { runner: macos-15, target: macos-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      ARCHIVE: blood-0.0.24-${{ matrix.target }}.tar.gz # Keep in step with package.blood
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Blood
+        run: |
+          gh release download v0.0.24 -R anomalyco/blood -p "$ARCHIVE" -p SHA256SUMS.txt -D "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          grep -F "  $ARCHIVE" SHA256SUMS.txt | shasum -a 256 --check
+          mkdir blood
+          tar -xzf "$ARCHIVE" -C blood
+          dirname "$(find "$PWD/blood" -type f -name blood | head -1)" >> "$GITHUB_PATH"
+      - run: blood check
+      - run: blood test
+      - run: blood lint
+      - run: blood build bloodleaf.main -o bloodleaf
+      - name: Smoke test the binary
+        run: sh smoke.sh ./bloodleaf

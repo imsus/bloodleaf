@@ -1,0 +1,23 @@
+namespace bloodleaf
+
+test "text shows the place, message, code and fix" {
+    let p = Problem {
+        code: "bad-date", file: "content/a.md", at: .Some(Position { line: 3, column: 9 }),
+        message: "expected a date", fix: .Some("write it as 2027-01-31"),
+    }
+    assert p.to_text() == "content/a.md:3:9: expected a date [bad-date]\n  fix: write it as 2027-01-31"
+}
+
+test "text leaves out what is unknown" {
+    let p = Problem { code: "config-missing", file: "site.toml", message: "not found" }
+    assert p.to_text() == "site.toml: not found [config-missing]"
+}
+
+test "the JSON shape is stable" {
+    let report = Report { problems: [
+        Problem { code: "a", file: "x\"y.md", at: .Some(Position { line: 1, column: 2 }), message: "m", fix: .Some("f") },
+        Problem { code: "b", file: "z.md", message: "n" },
+    ] }
+    let want = r#"{"schema":1,"problems":[{"code":"a","file":"x\"y.md","at":{"line":1,"column":2},"message":"m","fix":"f"},{"code":"b","file":"z.md","at":null,"message":"n","fix":null}]}"#
+    std.test.assert_eq("json", std.json.encode(report), want)
+}

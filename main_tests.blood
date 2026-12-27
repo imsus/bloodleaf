@@ -1,0 +1,71 @@
+namespace bloodleaf
+
+priv struct Ran { status: u8, out: str, err: str }
+
+priv fn ran(line: str) -> Ran needs { std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl } fails { cli.Usage, std.Malformed } {
+    let args: Vec<str> = []
+    for word in line.split(" ") { args.push(word.clone()) }
+    let status = run(cli.parse_versioned<Command>("bloodleaf", VERSION, args)?)
+    Ran { status, out: std.sys.Stdio.Capture.stdout_text()?, err: std.sys.Stdio.Capture.stderr_text()? }
+}
+
+priv fn refused(line: str) -> cli.Usage {
+    let args: Vec<str> = []
+    for word in line.split(" ") { args.push(word.clone()) }
+    try {
+        let _ = cli.parse_versioned<Command>("bloodleaf", VERSION, args)?
+        cli.refuse("nothing was refused")
+    } catch { usage => usage }
+}
+
+test "a folder with site.toml has no problems" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.make_dir_all("site")?
+        std.sys.write_text("site/site.toml", "")?
+        let r = ran("check site")?
+        assert r.status == 0 && r.out == "No problems found.\n" && r.err == ""
+    }
+}
+
+test "a missing site.toml is reported on stderr" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        let r = ran("check site")?
+        assert r.status == 1 && r.out == ""
+        assert r.err.starts_with("site/site.toml: every site needs this file, and it is missing [config-missing]\n  fix: ")
+    }
+}
+
+test "the current folder is not spelled out" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        assert ran("check")?.err.starts_with("site.toml: ")
+    }
+}
+
+test "--json puts the report on stdout" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        let r = ran("check site --json")?
+        assert r.status == 1 && r.err == ""
+        assert r.out.starts_with("{\"schema\":1,\"problems\":[{\"code\":\"config-missing\"")
+    }
+}
+
+test "bad usage exits 2 and says what was wrong" {
+    let flag = refused("check --jsn")
+    assert flag.code == 2 && flag.message.contains("--jsn")
+    let command = refused("chek")
+    assert command.code == 2 && command.message.contains("chek")
+}
+
+test "help and version exit 0" {
+    assert refused("--version").code == 0
+    let help = refused("--help")
+    assert help.code == 0 && help.message.contains("check")
+}
+
+test "a report that can't be written is a failure" {
+    provide { std.sys.MemFs, std.sys.Stdio.Full } {
+        std.sys.Fs.make_dir_all("site")?
+        std.sys.write_text("site/site.toml", "")?
+        assert run(.Check { dir: "site", json: true }) == 1
+    }
+}

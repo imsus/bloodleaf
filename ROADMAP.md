@@ -1,0 +1,123 @@
+# Roadmap
+
+Each milestone ends with something you can run. M0 to M8 are the MVP. Every milestone also needs
+`blood check`, `blood test` and `blood lint` to pass.
+
+```mermaid
+flowchart LR
+    M0 --> M1 --> M2 --> M4
+    M0 --> M3 --> M4
+    M4 --> M5 --> M6 --> M8
+    M4 --> M7 --> M8
+```
+
+## M0: Skeleton
+
+**Built.** All criteria pass on macOS. CI is written but hasn't run, so Linux is still unproven.
+`check` only looks for `site.toml` so far; M1 gives it real work.
+
+- **Objective:** a pinned, tested project with a working CLI.
+- **Files:** `package.blood`, `main.blood`, `problem.blood`, `smoke.sh`, CI.
+- **Depends on:** the name (see [NAMING.md](NAMING.md)).
+- **Accept when:** `--help` and `--version` work, bad usage exits 2, `--json` prints problems with stable
+  codes, and CI passes on macOS and Linux.
+- **Tests:** argument parsing, problem formatting.
+- **Blood risk:** none left. `@derive(cli.Command)` gave help, suggestions and exit codes for free.
+
+## M1: Load a site
+
+- **Objective:** read `site.toml` and `content/` into typed pages.
+- **Files:** `config.blood`, `source.blood`, `content.blood`.
+- **Depends on:** M0.
+- **Accept when:** three broken files produce three errors in one run, each with file, line and
+  column; an unknown frontmatter key is an error.
+- **Tests:** missing or unclosed frontmatter, CRLF, byte-order mark, invalid UTF-8, drafts. A
+  property test that no input traps.
+- **Blood risk:** slicing a `str` inside a character traps.
+
+## M2: Markdown
+
+- **Objective:** page bodies become HTML.
+- **Files:** `markdown.blood`.
+- **Depends on:** M1.
+- **Accept when:** GFM works, headings have IDs, and raw HTML is escaped unless enabled.
+- **Tests:** golden files for tables, code, links and escaping.
+- **Blood risk:** `md` has no footnotes or render hooks. Document it; don't work around it yet.
+
+## M3: Templates
+
+- **Objective:** variables, `if`, `for`, `include`, `extends`/`block`, filters.
+- **Files:** `template.blood`, `template/`.
+- **Depends on:** M0. Can be built alongside M1 and M2.
+- **First step:** a short spike on `blood-html-template`, then decide.
+- **Accept when:** an unknown variable names the template, line and column; include cycles are
+  errors; text is escaped by default.
+- **Tests:** each construct, each error, and a property test for escaping. Property tests: no template traps,
+  and text from a page is always escaped in the HTML.
+- **Blood risk:** the largest unknown. The evaluator is proven; the parser and inheritance aren't.
+
+## M4: Build
+
+- **Objective:** `build` writes a complete site.
+- **Files:** `site.blood`, `build.blood`, `output.blood`.
+- **Depends on:** M2, M3.
+- **Accept when:** static files are copied; two builds are byte-identical; a failed build changes
+  nothing; stale files go; an unknown non-empty output folder is refused; files are `0644`; every page lists its inputs;
+  `check` reports problems without writing.
+- **Tests:** whole builds in `MemFs`; modes and cleanup on a real disk; duplicate URLs.
+- **Model check:** describe the output swap as a small `verify` model and try every failure point. The
+  old or new site is always complete, and files we didn't write are never deleted. This proves the
+  design, not the code, so also run the real code in `MemFs` with a failure at each step.
+- **Blood risk:** the `Fs.write` trap. Add a test or lint so nobody reintroduces it.
+
+## M5: New site
+
+- **Objective:** `new my-site` creates a site that builds.
+- **Files:** `new.blood`, embedded starter files.
+- **Depends on:** M4.
+- **Accept when:** `new` then `build` succeeds, and an existing non-empty folder is refused.
+- **Tests:** scaffold and build in one test.
+- **Blood risk:** how to embed files in a binary is unchecked. String constants are the fallback.
+
+## M6: Dev server
+
+- **Objective:** `dev` serves, watches and reloads; `preview` serves the built output.
+- **Files:** `dev.blood`.
+- **Depends on:** M4.
+- **Accept when:** saving a file reloads a real browser; a broken file shows its error and the
+  server recovers after the fix; a busy port gives a clear message; Ctrl-C exits cleanly.
+- **Tests:** loopback requests, one socket test, and a watch test on macOS and Linux.
+- **Blood risk:** `watch` needs an FFI declaration, and any trap kills the server.
+
+## M7: Diff
+
+- **Objective:** `diff main` shows what a change does to the finished site, and why.
+- **Files:** `diff.blood`.
+- **Depends on:** M4, including its per-page record of inputs.
+- **Accept when:** a one-line template edit across 100 pages is reported as one group naming the
+  template; a price change shows old and new text; a removed URL lists the pages linking to it; no
+  change reports nothing.
+- **Tests:** each case above in `MemFs`; text and `--json` agree.
+- **Blood risk:** reading the old version from Git. `pkg/git` is marked early; running `git` is the
+  fallback.
+- **Then try it:** the planted-mistakes test in [AGENTIC.md](AGENTIC.md#what-could-prove-this-wrong).
+
+## M8: Release 0.1
+
+- **Objective:** someone else can use it.
+- **Files:** `README.md`, `LICENSE`, `examples/blog/`, release workflow.
+- **Depends on:** M5, M6, M7.
+- **Accept when:** a person who hasn't seen the project publishes a site using only the README, and
+  a real site has been moved to it.
+- **Tests:** CI builds the example site from the release binary.
+- **Blood risk:** a compiler release may land mid-way. Stay on the pin until 0.1 ships.
+
+## After the MVP
+
+| Version | Adds |
+| --- | --- |
+| 0.2 | Line-level `trace`, checked internal links, Markdown copies, `llms.txt`, hidden-text checks |
+| 0.3 | Promises, tags, pagination, RSS, sitemap |
+| 0.4 | Evidence, YAML frontmatter, syntax highlighting |
+| Later | Fingerprinted assets, collection schemas, MCP server |
+| Only if needed | Incremental builds, extensions |
