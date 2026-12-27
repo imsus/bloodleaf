@@ -205,3 +205,19 @@ pub fn Fields.table(f: Fields, path: [str], mut problems: Vec<Problem>) -> Optio
 
 /// Where the value of `path` was written.
 pub fn Fields.value_at(f: Fields, path: [str]) -> Option<Position> { f.place(path, true) }
+
+/// One table of a list such as `[[promise]]`, as if it were a file of its own.
+pub fn Fields.entry(f: Fields, name: str, table: toml.Value, wanted: u64) -> Fields {
+    let places: Vec<Place> = []
+    let n = 0u64
+    // In YAML, the list has a place of its own before those of its entries.
+    let mine = if f.yaml { wanted + 2 } else { wanted + 1 }
+    for p in f.places {
+        if p.path.len() == 1 && p.path[0] == name { n += 1; if n == mine { places.push(Place { path: [""], key: p.key, value: p.value }) }; continue }
+        if n != mine { continue }
+        let path: Vec<str> = []
+        for i in 1..p.path.len() { path.push(p.path[i].clone()) }
+        places.push(Place { path, key: p.key, value: p.value })
+    }
+    Fields { file: f.file.clone(), root: table.clone(), places, yaml: f.yaml }
+}

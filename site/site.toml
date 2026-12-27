@@ -25,6 +25,10 @@ name = "Promises"
 url = "/promises/"
 
 [[extra.menu]]
+name = "Evidence"
+url = "/evidence/"
+
+[[extra.menu]]
 name = "Commands"
 url = "/commands/"
 

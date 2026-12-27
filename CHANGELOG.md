@@ -6,6 +6,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 
 - Pages can have their settings in YAML, between two `---` lines. The code `frontmatter-yaml` is gone, because it said
   that this didn't work.
+- `[[evidence]]` at the top of a page says which file a fact comes from. The build stops when that file no longer has
+  the text, or the page no longer says the claim. `diff` puts evidence that is gone or changed first.
 
 ## 0.3.0 (2026-12-27)
 

@@ -18,6 +18,7 @@ pub struct Page {
     /// On an index page: what its feed is about, when it has one.
     pub feed: Option<str>,
     pub feed_at: Option<Position>,
+    pub evidence: Vec<Evidence>,
     pub extra: Option<toml.Value>,
     pub body: str,
     /// The line of the file where `body` starts, for problems found in it later.
@@ -38,7 +39,7 @@ priv struct Split { start: u64, end: u64, body: u64, yaml: bool }
 pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -> Option<Page> {
     let split = split_frontmatter(file, text, mut problems)?
     let f = page_fields(file, text, split, mut problems)?
-    f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "per_page", "feed", "extra"], mut problems)
+    f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "per_page", "feed", "evidence", "extra"], mut problems)
     let slug = f.text(["slug"], mut problems)
     let url = page_url(file, path, slug, f.value_at(["slug"]), mut problems)
     let per_page = f.count(["per_page"], mut problems)
@@ -67,6 +68,7 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
         per_page,
         feed: about,
         feed_at: f.value_at(["feed"]),
+        evidence: page_evidence(f, mut problems),
         extra: f.table(["extra"], mut problems),
         body: text[split.body..text.len].clone(),
         body_line: position(text, split.body).line,

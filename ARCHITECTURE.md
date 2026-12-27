@@ -51,6 +51,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `pager.blood` | Splits long lists over several pages | none |
 | `tags.blood` | Groups pages by their tags | none |
 | `trace.blood` | Finds the file and line behind a text on a page | `Fs` |
+| `evidence.blood` | Checks that the files a page names still have the text it leans on | `Fs` |
 | `promises.blood` | Checks the rules in `promises.toml` on the finished site | `Fs` |
 | `hidden.blood` | Finds text that only programs would read, and starts the other checks of the finished site | `Fs` |
 | `history.blood` | Read an earlier version from Git | `Fs` |

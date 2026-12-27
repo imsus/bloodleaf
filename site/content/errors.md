@@ -74,6 +74,17 @@ These are about [`promises.toml`](promises.md).
 | `promise-no-pages` | [Since v0.3.0] The promise is about no page at all, so it checks nothing |
 | `promise-setting` | [Since v0.3.0] `must_have` asks for something that isn't a setting of a page |
 
+## Evidence
+
+These are about the [evidence](evidence.md) at the top of a page.
+
+| Code | Means |
+| --- | --- |
+| `evidence-claim` | [Since v0.4.0] The page doesn't say this, or not in these words |
+| `evidence-no-file` | [Since v0.4.0] The file isn't there |
+| `evidence-path` | [Since v0.4.0] The path doesn't start from the site folder, or it is a web address |
+| `evidence-stale` | [Since v0.4.0] The file no longer has the text, so the page may be wrong |
+
 ## Files and builds
 
 | Code | Means |

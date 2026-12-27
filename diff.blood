@@ -14,6 +14,8 @@ priv struct Version {
     /// The folder on the host. Pages are compared without it, or a move would change every link.
     folder: str = "",
     promises: Vec<Promise> = [],
+    /// By the address of the page.
+    evidence: Vec<(str, Vec<Evidence>)> = [],
 }
 
 @derive(std.Eq, std.Show, std.Json)
@@ -69,6 +71,7 @@ pub struct Changes {
     /// Lists where entries went to the next or the previous part, because others came or went.
     pub shifted: Vec<Shift>,
     pub promises: Vec<PromiseChange>,
+    pub evidence: Vec<EvidenceChange>,
 }
 
 priv fn compare(old: Version, new: Version) -> Changes {
@@ -80,7 +83,7 @@ priv fn compare(old: Version, new: Version) -> Changes {
     let users: Map<str, u64> = Map.new()
     for o in new.outputs { for f in o.inputs { if touched.contains(f) { users.insert(f.clone(), (users.get_cloned(f) ?? 0) + 1) } } }
 
-    let out = Changes { removed: [], lost: [], edits: [], added: [], changed: 0, shifted: [], promises: compare_promises(old.promises, new.promises) }
+    let out = Changes { removed: [], lost: [], edits: [], added: [], changed: 0, shifted: [], promises: compare_promises(old.promises, new.promises), evidence: compare_evidence(old, new) }
     if old.folder != new.folder { out.moved = .Some(Move { from: "${old.folder}/", to: "${new.folder}/" }) }
     for o in new.outputs { if !was.contains(o.path) { out.added.push(address(o.path)) } }
     for o in old.outputs { if !is.contains(o.path) { out.removed.push(Gone { url: address(o.path), linked_from: [] }) } }
@@ -508,9 +511,14 @@ priv fn explain(mut e: Edit, sources: Vec<Vec<str>>, touched: Set<str>, users: M
 
 pub fn Changes.to_text(c: Changes) -> str {
     let with = "${c.base} (${c.commit})"
-    if c.changed == 0 && c.shifted.is_empty() && c.added.is_empty() && c.removed.is_empty() && c.moved is .None && c.promises.is_empty() { return "The finished site is the same as in $with.\n" }
+    if c.changed == 0 && c.shifted.is_empty() && c.added.is_empty() && c.removed.is_empty() && c.moved is .None && c.promises.is_empty() && c.evidence.is_empty() { return "The finished site is the same as in $with.\n" }
     let out = "Compared with $with: ${c.changed} changed, ${c.added.len()} added, ${c.removed.len()} removed\n"
-    if !c.removed.is_empty() || !c.lost.is_empty() || c.moved is .Some(_) || !c.promises.is_empty() { out.push("\nLook at these first\n") }
+    if !c.removed.is_empty() || !c.lost.is_empty() || c.moved is .Some(_) || !c.promises.is_empty() || !c.evidence.is_empty() { out.push("\nLook at these first\n") }
+    for e in c.evidence {
+        out.push("  evidence ${if e.gone { "is gone" } else { "changed" }} on ${e.url}: \"${one_line(e.claim)}\"\n")
+        for l in e.removed { out.push("    - $l\n") }
+        for l in e.added { out.push("    + $l\n") }
+    }
     for p in c.promises {
         out.push("  a promise ${if p.gone { "is gone" } else { "changed" }}: \"${p.name}\"\n")
         for r in p.removed { out.push("    - $r\n") }

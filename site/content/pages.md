@@ -1,6 +1,11 @@
 +++
 title = "Pages and settings"
 
+[[evidence]]
+claim = "the newest 20 pages"
+file = "../feed.blood"
+has = "FEED_LENGTH: u64 = 20"
+
 [extra]
 description = "How Markdown files become pages, and everything you can set."
 +++
@@ -32,6 +37,7 @@ Text in **Markdown**, with a [link](../about.md).
 | `tags` | [Since v0.3.0] A list such as `["Garden", "Winter birds"]`. See [Tags](#tags) |
 | `per_page` | [Since v0.3.0] On an `index.md`: how many pages to list before the list goes on at another address. See [Long lists](#long-lists) |
 | `feed` | [Since v0.3.0] On an `index.md`: what its feed is about. See [Feeds](#feeds) |
+| `[[evidence]]` | [Since v0.4.0] Where the page has its facts from. See [Evidence](evidence.md) |
 | `[extra]` | Anything you like. Templates read it as `page.extra` |
 
 [Since v0.1.1] `content/404.md` is what visitors see at an address that leads nowhere. Lists leave it out.

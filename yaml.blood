@@ -82,8 +82,18 @@ priv fn Reader.value(mut r: Reader, doc: yaml.Doc, id: yaml.NodeId, path: Vec<st
         .Seq => {
             let items: Vec<toml.Value> = []
             let next = doc.first_child(id)
+            // Only the lists that `Fields.entry` reads need the lines of their entries.
+            let dashes = if path.len() == 1 && !doc.is_flow(id) { r.dash_lines(inside) } else { [] }
             while next is .Some(item) {
-                // Places inside a list are those of the list.
+                if items.len() < dashes.len() && doc.kind(item) is .Map && !doc.is_flow(item) && !is_marked(doc, item) {
+                    let dash = dashes[items.len()]
+                    let at = position(r.text, dash)
+                    r.places.push(Place { path: path.clone(), key: at, value: at })
+                    items.push(r.map(doc, item, path, dash + 1))
+                    next = doc.next_child(id, item)
+                    continue
+                }
+                // Places inside other lists are those of the list.
                 items.push(r.value(doc, item, path, r.end) ?? toml.Value.Str { v: "" })
                 next = doc.next_child(id, item)
             }
@@ -121,7 +131,10 @@ priv fn Reader.key_lines(r: Reader, from: u64) -> Vec<u64> {
         let (stop, next) = line_end(r.text, at)
         let i = at
         while i < stop && b[i] == ' ' { i += 1 }
-        let indent = i - at
+        // The first key can be behind the `-` of a list, in the middle of a line.
+        let line = at
+        while line > 0 && b[line - 1] != '\n' { line -= 1 }
+        let indent = i - line
         at = next
         if i >= stop || b[i] == '#' || b[i] == '\r' || b[i] == '\t' { continue }
         let left = wanted ?? indent
@@ -129,6 +142,28 @@ priv fn Reader.key_lines(r: Reader, from: u64) -> Vec<u64> {
         if wanted is .None { wanted = .Some(indent) }
         let lone = i + 1 >= stop || b[i + 1] == ' ' || b[i + 1] == '\t' || b[i + 1] == '\r'
         if indent > left || ((b[i] == '-' || b[i] == ':') && lone) { continue }
+        out.push(i)
+    }
+    out
+}
+
+/// Where each `-` of a list is.
+priv fn Reader.dash_lines(r: Reader, from: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let b: [u8] = r.text
+    let left: Option<u64> = .None
+    let at = from
+    while at < r.end {
+        let (stop, next) = line_end(r.text, at)
+        let i = at
+        while i < stop && b[i] == ' ' { i += 1 }
+        let indent = i - at
+        at = next
+        if i >= stop || b[i] == '#' || b[i] == '\r' || b[i] == '\t' { continue }
+        let wanted = left ?? indent
+        if left is .None { left = .Some(indent) }
+        if indent > wanted { continue }
+        if indent < wanted || b[i] != '-' { break }
         out.push(i)
     }
     out
