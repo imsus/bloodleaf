@@ -2,7 +2,7 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
-## Unreleased
+## 0.1.1 (2026-12-27)
 
 - A link to a page, an image or a file that isn't there stops the build. `dev` shows the page with a warning.
 - Links can name the file of a page: `[text](other.md)`.
