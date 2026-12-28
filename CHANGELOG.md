@@ -2,7 +2,9 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
-## Unreleased
+## 0.8.0 (2026-12-28)
+
+Templates can do much more. [The documentation](https://imsus.github.io/bloodleaf/templates/) has examples.
 
 - **Templates can give a value a name:** `@set(posts = page.pages.take(5))`, or a block up to `@endset`.
 - **Lists can be filtered, sorted and grouped,** with the names of Laravel's collections: `where`, `whereIn`,
@@ -12,6 +14,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   `endsWith`, `explode`, `trim`, `squish`, `title`, `ucfirst`, `slug`, `words`, `wordCount`, `stripTags` and `markdown`.
   `page.content.readingTime()` gives the minutes that a page takes to read.
 - **A table of contents:** `page.headings` lists the headings of a page, with `title`, `level` and `url`.
+
+If a template has the word `@set` as plain text, write `@@set` now.
 
 ## 0.7.0 (2026-12-28)
 
