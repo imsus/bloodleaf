@@ -1,7 +1,7 @@
 /// Bloodleaf: a static site generator.
 Package {
     name: "bloodleaf"
-    version: "0.6.0"
+    version: "0.7.0"
     entry: "bloodleaf.main"
     caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
     // `watch` calls the operating system. We declare no foreign functions of our own.
