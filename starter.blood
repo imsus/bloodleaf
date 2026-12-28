@@ -4,7 +4,7 @@ namespace bloodleaf
 
 priv struct Starter { path: str, text: str }
 
-priv const STARTER: [Starter; 11] = [
+priv const STARTER: [Starter; 13] = [
     Starter { path: ".gitignore", text: "/public/\n" },
     Starter { path: "content/index.md", text: STARTER_HOME },
     Starter { path: "content/about.md", text: STARTER_ABOUT },
@@ -15,6 +15,9 @@ priv const STARTER: [Starter; 11] = [
     Starter { path: "templates/page.html", text: STARTER_PAGE },
     Starter { path: "templates/post.html", text: STARTER_POST_PAGE },
     Starter { path: "static/style.css", text: STARTER_CSS },
+    // Claude Code reads one, and most other agents the other.
+    Starter { path: ".claude/skills/bloodleaf/SKILL.md", text: SKILL },
+    Starter { path: ".agents/skills/bloodleaf/SKILL.md", text: SKILL },
     // Last, because this is what makes the folder a site.
     Starter { path: "site.toml", text: STARTER_CONFIG },
 ]

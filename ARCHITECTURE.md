@@ -48,6 +48,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `output.blood` | Write the site and swap it in. Only this, `update.blood` and `new.blood` write or delete | `Fs` |
 | `update.blood` | Changes only some files of a finished site. `output.blood` calls it | `Fs` |
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
+| `manual.blood` | The documentation and the agent skill as text, for `docs` and `new`. Made by `manual.sh`, never by hand | none |
 | `diff.blood` | Compare two builds and group the changes | none |
 | `html.blood` | Split finished pages into tags and texts, find links | none |
 | `links.blood` | Turn `other.md` into an address, report links that lead nowhere, put the folder of `address` before links. That is the last step, so `dev` and `diff` work without the folder | none |

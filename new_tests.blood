@@ -31,6 +31,7 @@ test "a new site builds, and its links lead somewhere" {
         let blog = std.sys.Fs.read_text("work/my-site/public/blog/index.html")?
         assert blog.contains("<a href=\"/blog/hello/\">Hello</a>") && blog.contains("<title>Blog - My site</title>")
         assert blog.split("aria-current").len() == 2
+        for folder in [".claude", ".agents"] { assert std.sys.Fs.read_text("work/my-site/$folder/skills/bloodleaf/SKILL.md")?.starts_with("---\nname: bloodleaf\ndescription: ") }
     }
 }
 

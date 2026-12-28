@@ -47,6 +47,22 @@ Open <http://127.0.0.1:4000/> and change a file. The page reloads when you save.
 
 There is also [a small blog](https://github.com/imsus/bloodleaf/tree/main/examples/blog) to copy from.
 
+## Work with an AI agent
+
+[Since v0.9.0] A new site has a skill for AI agents: a short text that tells them how to change the site, check it and
+compare the result. It is there twice, because Claude Code looks in `.claude/skills/` and most other agents in
+`.agents/skills/`. Agents that know skills read it when they need it, so you can just say what you want.
+
+The skill sends them to the manual in the program, `bloodleaf docs`, which always matches your version. To add the
+skill to a site you already have, or to renew it:
+
+```sh
+mkdir -p .claude/skills/bloodleaf .agents/skills/bloodleaf
+bloodleaf docs skill | tee .claude/skills/bloodleaf/SKILL.md > .agents/skills/bloodleaf/SKILL.md
+```
+
+Put rules of your own, such as how your texts should sound, in a file such as `AGENTS.md` or `CLAUDE.md`.
+
 ## Review a change
 
 With your site in Git, on a branch:
@@ -89,3 +105,4 @@ instead of deleting them.
 that short moment, some files can be new and others old. Build again, which repairs it.
 
 [Since v0.7.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.9.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

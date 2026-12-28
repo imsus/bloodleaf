@@ -13,6 +13,7 @@ description = "What each command does, its options, and what it answers to scrip
 | Command | Does |
 | --- | --- |
 | `bloodleaf new DIR` | Makes a new site |
+| `bloodleaf docs PAGE` | [Since v0.9.0] Shows a page of this manual, for the version you have. Without a page, lists them |
 | `bloodleaf dev` | Shows the site while you work on it, and reloads on each change |
 | `bloodleaf check` | Looks for problems and writes nothing |
 | `bloodleaf diff COMMIT` | Shows what your changes do to the finished site. Without a name, since your last commit |
@@ -86,3 +87,4 @@ Without `--text`, it lists the files a page is made from. With a template, such 
 [code](errors.md) never changes once it is released.
 
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.9.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

@@ -98,3 +98,25 @@ test "a report that can't be written is a failure" {
         assert run(.Check { dir: "site", json: true, drafts: false }) == 1
     }
 }
+
+test "the manual is in the program" {
+    provide { Machine, std.sys.MemFs, std.sys.Stdio.Capture } {
+        let list = ran("docs")?
+        assert list.status == 0 && list.out.contains("\n  bloodleaf docs templates   The template language")
+        let page = ran("docs templates")?
+        assert page.status == 0 && page.out.contains("# Templates\n\nBloodleaf's template language")
+        let wrong = ran("docs template")?
+        assert wrong.status == 2 && wrong.err == "there is no page `template` in the manual: did you mean `templates`?\n"
+    }
+}
+
+test "the skill only sends agents to pages and commands that exist" {
+    let parts = SKILL.split("`bloodleaf docs ")
+    assert parts.len() >= MANUAL.len
+    for i in 1..parts.len() {
+        let name = parts[i].split("`")[0].clone()
+        assert MANUAL.to_vec().any({ m => m.name == name })
+    }
+    for m in MANUAL { if m.name == "skill" { continue }; assert SKILL.contains("`bloodleaf docs ${m.name}`") && !m.text.contains("Since v") && m.text.starts_with("# ") }
+    for command in ["build", "check", "diff", "dev"] { assert SKILL.contains("`bloodleaf $command`") || SKILL.contains("`$command`") }
+}

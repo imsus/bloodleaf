@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
+sh manual.sh | cmp -s - manual.blood || { echo "manual.blood is out of date: sh manual.sh > manual.blood"; exit 1; }
+
 blood check
 blood lint >"$logs/lint" 2>&1 & lint=$!
 blood test >"$logs/test" 2>&1 & tests=$!
@@ -22,3 +24,11 @@ kinds='alias|bad|build|comment|config|content|diff|empty|evidence|feed|file|foot
 ls *.blood template/*.blood | grep -v _tests | xargs grep -ohE "\"($kinds)(-[a-z0-9]+)+\"" | tr -d '"' | sort -u >"$logs/codes"
 grep -oE '^\| `[a-z0-9-]+`' site/content/errors.md | tr -d '|` ' | sort >"$logs/documented"
 diff "$logs/codes" "$logs/documented" || { echo "site/content/errors.md: < is missing, > doesn't exist"; exit 1; }
+
+# The manual names every method of the template language, and everything that `page` has.
+for name in $(sed -n '/^priv const METHODS/,/^]/p' template/methods.blood | grep -oE '"[A-Za-z]+"' | tr -d '"'); do
+  grep -q "[\`.]$name(" site/content/templates.md || { echo "site/content/templates.md: the method $name is missing"; exit 1; }
+done
+for name in $(sed -n '/^priv const PAGE_KEYS/s/.*= //p' site.blood | grep -oE '[a-z]+'); do
+  grep -q "\`page.$name\`" site/content/templates.md || { echo "site/content/templates.md: page.$name is missing"; exit 1; }
+done

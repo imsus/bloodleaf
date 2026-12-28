@@ -102,10 +102,12 @@ With thousands of pages, don't sort `site.pages` in a layout: that sorts all of 
 first:
 
 ```html
-<meta name="description" content="{{ page.extra.description ?? page.content.stripTags().words(30) }}">
+<meta name="description" content="{{ page.extra.description ?? (page.content ? page.content.stripTags().words(30) : site.title) }}">
 <p>{{ page.content.readingTime() }} min read</p>
 ```
 
+- `??` only helps when there is no value. A page without text, such as a list, has an empty `page.content`, so ask for
+  that with `?` and `:` as above.
 - `markdown()` is for text in your settings, such as `{{ site.extra.about.markdown() }}`. It gives whole paragraphs, so
   put it in a `<div>` and not in a `<p>`. Write its links from the top, such as `/about/`, not `about.md`.
 - Chinese, Japanese and Thai have no spaces between words, so `words`, `wordCount` and `readingTime` don't suit them.
@@ -152,6 +154,9 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 
 Write addresses inside the site from its top, such as `/style.css` and `{{ page.url }}`. When the site is
 published in a folder, `build` puts that folder before them.
+
+The page of a [tag](pages.md#tags) has the same names. Its `page.content` and `page.extra` are empty, and its
+`page.pages` has the pages with that tag.
 
 ## Previous and next
 
@@ -240,7 +245,8 @@ condition: `@continue(post.draft)`.
 - `:title="page.title"` gives a value, and `title="Hi {{ page.author }}"` gives text.
 - A component sees only its props, its slots and what every template sees. It doesn't see `page`
   unless you pass it.
-- What isn't in `@props` ends up in `attributes`. `merge` adds classes up.
+- What isn't in `@props` ends up in `attributes`. `merge` adds classes up, and
+  `attributes.only(['href'])` leaves out all but the ones you name.
 
 ## What is refused, and why
 

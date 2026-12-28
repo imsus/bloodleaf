@@ -30,7 +30,7 @@ Text in **Markdown**, with a [link](../about.md).
 | Setting | Means |
 | --- | --- |
 | `title` | Required |
-| `date` | Lists show the newest first. It can have [a time](#dates-with-a-time) |
+| `date` | Lists show the newest first. It can have [a time](#dates-with-a-time). A page with a date in the future is published too, so use `draft` to hold it back |
 | `template` | `post` uses `templates/post.html`. Without it, `templates/page.html` |
 | `slug` | Another last part for the address |
 | `draft` | `true` leaves the page out, unless you add `--drafts` |
@@ -276,17 +276,16 @@ changes, the name does too, and links to it lead to the top of the page.
 [Since v0.5.0] A heading can have a name of its own, which stays:
 
 ```markdown
-
-[Since v0.6.0] A link such as `start.md#install` stops the build when nothing on that page has the name `install`. An
-`id` in a template or in your own HTML counts too, and so does a link inside a page. Capitals matter, as in browsers.
-Bloodleaf can't see names that a script adds later, so give such a place an `id` in the template.
-
 ## Installing on a Mac {#install}
 ```
 
 Readers don't see it. It comes last in the heading, after a space, and has letters, digits, `-`, `_` and `.`. It also
 helps when a heading has no name, because names from the text only keep the letters `a` to `z` and digits. A name that
 something else on the page has too stops the build.
+
+[Since v0.6.0] A link such as `start.md#install` stops the build when nothing on that page has the name `install`. An
+`id` in a template or in your own HTML counts too, and so does a link inside a page. Capitals matter, as in browsers.
+Bloodleaf can't see names that a script adds later, so give such a place an `id` in the template.
 
 To show `{#install}` in a heading, put it between backticks, or write `\{#install}`.
 
