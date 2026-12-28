@@ -186,3 +186,12 @@ test "looking through broken HTML never traps" {
         solid_before(html, html.len) <= html.len
     }
 }
+
+test "a value with a name of its own leads to that line too" {
+    provide { std.sys.MemFs } {
+        traceable([("templates/page.html", "@set(name = page.title.upper())\n@set(box)\n<b>{{ page.title }}</b>\n@endset\n<p>{{ name }}</p>\n{{ box }}\n@set(some = site.pages.where('draft', false).sortBy('title'))\n@foreach(some as p)\n<i>{{ p.title.lower() }}</i>\n@endforeach\n")])?
+        assert places_of("/blog/hi/", "HI & BYE") == "templates/page.html:5 templates/page.html:1 content/blog/hi.md:2"
+        assert places_of("/blog/hi/", "Hi & bye") == "templates/page.html:3 content/blog/hi.md:2"
+        assert places_of("/blog/hi/", "home") == "templates/page.html:9 content/index.md:2"
+    }
+}

@@ -158,7 +158,9 @@ priv fn unary(mut c: Cursor) -> Term fails { Fault } {
     }
     let base = primary(mut c)?
     while true {
-        // No blanks before these, so `a . b` stays an error.
+        // No blanks before these, so `a . b` stays an error. A chain can go on in the next line.
+        let next = blank_end(c)
+        if byte_at(c.src, next) == '.' && is_letter(byte_at(c.src, next + 1)) && c.src[c.at..next].contains("\n") { c.at = next }
         if byte_at(c.src, c.at) == '.' {
             c.at += 1
             let name_at = c.at

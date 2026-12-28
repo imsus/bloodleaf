@@ -1,0 +1,224 @@
+/// What lists can do with the values in their items, as in `posts.where('draft', false).sortBy('title')`.
+/// The names are those of Laravel's collections.
+namespace template
+
+/// `.None` when `name` isn't one of the methods here.
+priv fn on_list(g: Globals, mut s: State, items: Vec<Ref>, name: str, args: Vec<Ref>, at: u64) -> Option<Ref> fails { Fault } {
+    let out: Vec<Ref> = []
+    match name {
+        "where" | "firstWhere" => {
+            let (op, wanted) = if args.len() == 3 { (comparison(text_of(g, s, args[1], at)?, at)?, args[2]) } else { (Op.Equal, args[1]) }
+            let found = each(g, mut s, items, args[0], name, at)?
+            for i in 0..items.len() {
+                if !fits(g, s, op, found[i], wanted, at)? { continue }
+                if name == "firstWhere" { return .Some(items[i]) }
+                out.push(items[i])
+            }
+            if name == "firstWhere" { return .Some(s.page.null()) }
+        }
+        "whereIn" => {
+            let options: Vec<Ref> = match look(g.store, s.page, args[1]) {
+                .List { items: options } => options.clone()
+                other => fail bad_value(at, "`whereIn` needs a list of values, not ${kind_of(other)}", "write `whereIn('name', ['a', 'b'])`")
+            }
+            let found = each(g, mut s, items, args[0], name, at)?
+            for i in 0..items.len() {
+                for option in options { if fits(g, s, .Equal, found[i], option, at)? { out.push(items[i]); break } }
+            }
+        }
+        "whereNotNull" => {
+            let found = each(g, mut s, items, args[0], name, at)?
+            for i in 0..items.len() { if found[i] is .Some(_) { out.push(items[i]) } }
+        }
+        "pluck" => for found in each(g, mut s, items, args[0], name, at)? { if found is .Some(r) { out.push(r) } }
+        "skip" => {
+            let n = amount(look(g.store, s.page, args[0]), at)?
+            for i in std.num.min(n, items.len())..items.len() { out.push(items[i]) }
+        }
+        "chunk" => {
+            let size = amount(look(g.store, s.page, args[0]), at)?
+            if size == 0 { fail bad_value(at, "`chunk` needs a number of 1 or more") }
+            let part: Vec<Ref> = []
+            for item in items {
+                part.push(item)
+                if part.len() == size { out.push(s.page.list(std.mem.take(mut part))) }
+            }
+            if !part.is_empty() { out.push(s.page.list(part)) }
+        }
+        "sort" => return .Some(sorted(g, mut s, items, each_itself(g, s, items), false, at)?)
+        "sortBy" | "sortByDesc" => {
+            let found = each(g, mut s, items, args[0], name, at)?
+            return .Some(sorted(g, mut s, items, found, name == "sortByDesc", at)?)
+        }
+        "unique" => {
+            let found = if args.is_empty() { each_itself(g, s, items) } else { each(g, mut s, items, args[0], name, at)? }
+            let seen: Map<str, bool> = Map.new()
+            for i in 0..items.len() {
+                let key = label(g, s, found[i], name, at)?
+                // The number 1 and the text "1" are different.
+                if found[i] is .Some(r) && look(g.store, s.page, r) is .Str { .. } { key = "\"$key" }
+                if seen.contains_str(key) { continue }
+                seen.insert(key, true)
+                out.push(items[i])
+            }
+        }
+        "groupBy" => {
+            let format = if args.len() == 2 { text_of(g, s, args[1], at)? } else { "" }
+            let found = each(g, mut s, items, args[0], name, at)?
+            let keys: Vec<str> = []
+            let groups: Vec<Vec<Ref>> = []
+            let places: Map<str, u64> = Map.new()
+            for i in 0..items.len() {
+                let key = label(g, s, found[i], name, at)?
+                if !format.is_empty() && found[i] is .Some(_) { key = date(key, format, at)? }
+                let place = places.get_str(key) ?? keys.len()
+                if place == keys.len() { places.insert(key.clone(), place); keys.push(key); groups.push([]) }
+                groups[place].push(items[i])
+            }
+            for group in groups { out.push(s.page.list(group.clone())) }
+            return .Some(s.page.dict(keys, out))
+        }
+        "sum" => {
+            let found = if args.is_empty() { each_itself(g, s, items) } else { each(g, mut s, items, args[0], name, at)? }
+            let whole_sum = 0i64
+            let rest = 0.0
+            let has_rest = false
+            for f in found {
+                let .Some(r) = f else { continue }
+                match look(g.store, s.page, r) {
+                    .Int { value } => whole_sum = whole(.Add, whole_sum, value, at)?
+                    .Float { value } => { rest = rest + value; has_rest = true }
+                    other => fail bad_value(at, "`sum` needs numbers, not ${kind_of(other)}")
+                }
+            }
+            return .Some(if has_rest { s.page.float(whole_sum.to_f64() + rest) } else { s.page.int(whole_sum) })
+        }
+        _ => return .None
+    }
+    .Some(s.page.list(out))
+}
+
+priv fn text_of(g: Globals, s: State, r: Ref, at: u64) -> str fails { Fault } {
+    match look(g.store, s.page, r) {
+        .Str { text } => text.clone()
+        other => fail bad_value(at, "this needs text in quotes, not ${kind_of(other)}")
+    }
+}
+
+/// The items themselves. Nothing counts as no value.
+priv fn each_itself(g: Globals, s: State, items: Vec<Ref>) -> Vec<Option<Ref>> {
+    let out: Vec<Option<Ref>> = []
+    for item in items { out.push(if look(g.store, s.page, item) is .Null { .None } else { .Some(item) }) }
+    out
+}
+
+/// The value called `path` in each item, such as `title` or `extra.author`. A name that no item has is a mistake, but
+/// what is below it can be missing.
+priv fn each(g: Globals, mut s: State, items: Vec<Ref>, path: Ref, method: str, at: u64) -> Vec<Option<Ref>> fails { Fault } {
+    let names: Vec<str> = []
+    for part in text_of(g, s, path, at)?.split(".") { names.push(part.clone()) }
+    let out: Vec<Option<Ref>> = []
+    let known: Vec<str> = []
+    let exists = items.is_empty()
+    for item in items {
+        let r: Option<Ref> = .Some(item)
+        for i in 0..names.len() {
+            let .Some(base) = r else { break }
+            match look(g.store, s.page, base) {
+                .Dict { keys, values } => {
+                    let place = find_key(keys, names[i])
+                    if i == 0 && place is .Some(_) { exists = true }
+                    if i == 0 && known.is_empty() && !exists { known = keys.clone() }
+                    r = if place is .Some(p) { .Some(values[p]) } else { .None }
+                }
+                .Null if i > 0 => r = .None
+                // `[]` is an empty dict too.
+                .List { items: none } if none.is_empty() => r = .None
+                other => {
+                    let what = if i == 0 { "in a list with ${kind_of(other)}" } else { "in ${kind_of(other)}" }
+                    fail bad_value(at, "`$method` can't look for `${names[i]}` $what")
+                }
+            }
+        }
+        if r is .Some(found) && look(g.store, s.page, found) is .Null { r = .None }
+        out.push(r)
+    }
+    if !exists {
+        fail bad_name(at, "there is no `${names[0]}` in the items of this list", did_you_mean(names[0], known, if known.is_empty() { "they are empty" } else { "they have: ${std.text.join(known, ", ")}" }))
+    }
+    out
+}
+
+priv fn comparison(op: str, at: u64) -> Op fails { Fault } {
+    match op {
+        "=" | "==" => .Equal
+        "!=" => .NotEqual
+        "<" => .Less
+        "<=" => .LessOrEqual
+        ">" => .Greater
+        ">=" => .GreaterOrEqual
+        _ => fail bad_value(at, "`$op` doesn't compare anything", "use '=', '!=', '<', '<=', '>' or '>='")
+    }
+}
+
+/// An item without a value is equal to nothing else, and neither larger nor smaller.
+priv fn fits(g: Globals, s: State, op: Op, found: Option<Ref>, wanted: Ref, at: u64) -> bool fails { Fault } {
+    let b = look(g.store, s.page, wanted)
+    let .Some(r) = found else {
+        return match op { .Equal => b is .Null, .NotEqual => !(b is .Null), _ => false }
+    }
+    let a = look(g.store, s.page, r)
+    match op {
+        .Equal => is_equal(a, b, at)?
+        .NotEqual => !is_equal(a, b, at)?
+        _ => holds(op, compare(a, b, at)?)
+    }
+}
+
+/// A value as the name of a group. No value has an empty name.
+priv fn label(g: Globals, s: State, found: Option<Ref>, method: str, at: u64) -> str fails { Fault } {
+    let .Some(r) = found else { return "" }
+    match look(g.store, s.page, r) {
+        .Str { text } => text.clone()
+        .Int { value } => "$value"
+        .Float { value } => "$value"
+        .Bool { value } => "$value"
+        other => fail bad_value(at, "`$method` needs text or numbers, not ${kind_of(other)}", if other is .Dict { .. } && method == "unique" { "say which value counts: `unique('title')`" } else { "" })
+    }
+}
+
+/// An item, and what it is sorted by.
+priv struct Sorting { item: Ref, lower: str, text: str, number: f64, whole: i64 }
+
+/// Text goes from A to Z without looking at capitals. Items that are equal keep their order, and those without a value
+/// come last, both ways.
+priv fn sorted(g: Globals, mut s: State, items: Vec<Ref>, found: Vec<Option<Ref>>, down: bool, at: u64) -> Ref fails { Fault } {
+    let list: Vec<Sorting> = []
+    let last: Vec<Ref> = []
+    let first: Option<Ref> = .None
+    for i in 0..items.len() {
+        let .Some(r) = found[i] else { last.push(items[i]); continue }
+        if first is .None { first = .Some(r) }
+        let a = look(g.store, s.page, r)
+        // Fails when the kinds don't go together.
+        if first is .Some(f) { let _ = compare(look(g.store, s.page, f), a, at)? }
+        list.push(match a {
+            .Str { text } => Sorting { item: items[i], lower: text.lower(), text: text.clone(), number: 0.0, whole: 0 }
+            .Int { value } => Sorting { item: items[i], lower: "", text: "", number: value.to_f64(), whole: value }
+            _ => Sorting { item: items[i], lower: "", text: "", number: number(a), whole: 0 }
+        })
+    }
+    list.sort_by({ (a: Sorting, b: Sorting) -> Ordering => if down { in_order(b, a) } else { in_order(a, b) } })
+    let out: Vec<Ref> = []
+    for x in list { out.push(x.item) }
+    for r in last { out.push(r) }
+    s.page.list(out)
+}
+
+priv fn in_order(a: Sorting, b: Sorting) -> Ordering {
+    if a.lower != b.lower { return a.lower.cmp(b.lower) }
+    if a.text != b.text { return a.text.cmp(b.text) }
+    if a.number < b.number { return .Less }
+    if a.number > b.number { return .Greater }
+    a.whole.cmp(b.whole)
+}

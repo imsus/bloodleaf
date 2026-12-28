@@ -19,6 +19,8 @@ priv enum NodeKind {
     Yield { name: str, otherwise: Option<Term>, place: Place }
     /// `show` prints the section here, unless a child template has filled it.
     Section { name: str, content: SectionContent, show: bool }
+    /// `@set(name = value)`, or a block up to `@endset`.
+    Set { name: str, content: SectionContent }
     /// `@parent`: what the section has in the layout.
     Parent
     Component { name: str, attributes: Vec<Attribute>, slots: Vec<Slot> }
@@ -72,10 +74,11 @@ priv struct Parser {
     in_section: bool,
 }
 
-priv const BLOCK_WORDS: [str; 27] = [
+priv const BLOCK_WORDS: [str; 29] = [
     "if", "elseif", "else", "endif", "unless", "endunless", "isset", "endisset", "empty", "endempty",
     "foreach", "endforeach", "forelse", "endforelse", "break", "continue", "extends", "section",
     "endsection", "show", "parent", "yield", "include", "props", "json", "class", "verbatim",
+    "set", "endset",
 ]
 
 /// Blade has these, and we don't.
@@ -104,7 +107,7 @@ priv fn parse(file: str, source: str) -> Template fails { Fault } {
     if !p.extends.is_empty() {
         for node in nodes {
             match node.kind {
-                .Section { .. } => {}
+                .Section { .. } | .Set { .. } => {}
                 .Text { text } if text.trim().is_empty() => {}
                 _ => fail syntax(node.at, "this is never shown, because the template extends `${p.extends}`", "put it in a `@section`")
             }
@@ -310,6 +313,7 @@ priv fn directive(mut p: Parser, mut out: Vec<Node>, name: str, at: u64, start: 
             return after_line(mut p, mut out, start, at)
         }
         "section" => return section(mut p, mut out, at, start)?
+        "set" => return set_name(mut p, mut out, at, start)?
         _ => {}
     }
     settle(p.html, at)?
@@ -406,6 +410,35 @@ priv fn section(mut p: Parser, mut out: Vec<Node>, at: u64, start: u64) -> u64 f
     let show = p.ended == "@show"
     if !show { never_shown(p, at, name)? }
     out.push(Node { at, kind: .Section { name, content: .Body { body: nodes }, show } })
+    p.c.at
+}
+
+priv fn set_name(mut p: Parser, mut out: Vec<Node>, at: u64, start: u64) -> u64 fails { Fault } {
+    settle(p.html, at)?
+    expect(mut p.c, "(")?
+    skip_blank(mut p.c)
+    let name_at = p.c.at
+    let name = word(mut p.c)
+    if name.is_empty() { fail syntax(name_at, "expected a name", if byte_at(p.c.src, name_at) == 0x24 { "names don't start with `$$`" } else { "write `@set(name = value)`" }) }
+    if name is "page" | "site" | "loop" | "attributes" | "true" | "false" | "null" { fail syntax(name_at, "`$name` is taken", "use another name") }
+    if take(mut p.c, "=") {
+        let value = expression(mut p.c)?
+        expect(mut p.c, ")")?
+        let from = after_line(mut p, mut out, start, at)
+        out.push(Node { at, kind: .Set { name, content: .Value { value } } })
+        return from
+    }
+    if !take(mut p.c, ")") { fail syntax(p.c.at, "expected `=` or `)`", "write `@set($name = value)`") }
+    if p.html.spot != .Text { fail bad_place(at, "a block for `@set` goes between tags", "write `@set($name = value)`") }
+    let _ = after_line(mut p, mut out, start, at)
+    let inside = p.in_section
+    let loops = std.mem.take(mut p.loops)
+    p.in_section = false
+    let nodes = closed(mut p, at, "set", ["@endset"])?
+    p.in_section = inside
+    p.loops = loops
+    if p.html.spot != .Text { fail bad_place(p.ended_at, "the block ends inside a tag, script, style or comment") }
+    out.push(Node { at, kind: .Set { name, content: .Body { body: nodes } } })
     p.c.at
 }
 

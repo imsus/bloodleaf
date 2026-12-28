@@ -1,7 +1,24 @@
 /// What can be called on a value, as in `page.title.upper()`.
 namespace template
 
-priv const METHODS: [str; 13] = ["upper", "lower", "limit", "count", "first", "last", "take", "reverse", "join", "contains", "date", "merge", "only"]
+priv const METHODS: [str; 28] = [
+    "upper", "lower", "limit", "count", "first", "last", "take", "reverse", "join", "contains", "date", "merge", "only",
+    "where", "whereIn", "whereNotNull", "firstWhere", "skip", "unique", "sort", "sortBy", "sortByDesc", "groupBy", "chunk",
+    "pluck", "sum", "isEmpty", "isNotEmpty",
+]
+
+/// How many values go in the brackets, at least and at most.
+priv fn takes(name: str) -> (u64, u64) {
+    match name {
+        "limit" | "take" | "join" | "contains" | "date" | "merge" | "only" => (1, 1)
+        "whereNotNull" | "skip" | "sortBy" | "sortByDesc" | "chunk" | "pluck" => (1, 1)
+        "where" | "firstWhere" => (2, 3)
+        "whereIn" => (2, 2)
+        "groupBy" => (1, 2)
+        "unique" | "sum" => (0, 1)
+        _ => (0, 0)
+    }
+}
 
 priv fn method_exists(name: str) -> bool {
     for m in METHODS { if m == name { return true } }
@@ -14,11 +31,24 @@ priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, a
         for m in METHODS { known.push(m.clone()) }
         fail bad_name(at, "there is no method `$name`", did_you_mean(name, known, "there are: ${std.text.join(known, ", ")}"))
     }
-    let wanted = match name { "limit" | "take" | "join" | "contains" | "date" | "merge" | "only" => 1u64, _ => 0u64 }
-    if args.len() != wanted { fail bad_value(at, "`$name` takes ${if wanted == 0 { "nothing" } else { "one value" }} in its brackets") }
+    let (least, most) = takes(name)
+    if args.len() < least || args.len() > most {
+        let wanted = match (least, most) { (0, 0) => "nothing", (1, 1) => "one value", (2, 2) => "two values", (0, _) => "nothing or one value", (1, _) => "one or two values", _ => "two or three values" }
+        fail bad_value(at, "`$name` takes $wanted in its brackets")
+    }
+    let wanted = most
     let v = evaluate(g, mut s, base)?
     if name == "merge" { return merge(g, mut s, v, args[0], at)? }
-    let arg = if wanted == 1 { evaluate(g, mut s, args[0])? } else { v }
+    let given_values: Vec<Ref> = []
+    for a in args { given_values.push(evaluate(g, mut s, a)?) }
+    let arg = if given_values.is_empty() { v } else { given_values[0] }
+    if name is "isEmpty" | "isNotEmpty" {
+        let d = look(g.store, s.page, v)
+        if !(d is .Str { .. } | .Html { .. } | .List { .. } | .Dict { .. }) { fail bad_value(at, "`$name` doesn't work on ${kind_of(d)}") }
+        let yes = is_true(d) == (name == "isNotEmpty")
+        return s.page.bool(yes)
+    }
+    if look(g.store, s.page, v) is .List { items } && on_list(g, mut s, items.clone(), name, given_values, at)? is .Some(r) { return r }
     let d = look(g.store, s.page, v)
     let a = look(g.store, s.page, arg)
     match d {

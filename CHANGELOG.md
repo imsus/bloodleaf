@@ -2,6 +2,13 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
+## Unreleased
+
+- **Templates can give a value a name:** `@set(posts = page.pages.take(5))`, or a block up to `@endset`.
+- **Lists can be filtered, sorted and grouped,** with the names of Laravel's collections: `where`, `whereIn`,
+  `whereNotNull`, `firstWhere`, `skip`, `unique`, `sort`, `sortBy`, `sortByDesc`, `groupBy`, `chunk`, `pluck`, `sum`,
+  `isEmpty` and `isNotEmpty`. A chain of them can go on in the next line.
+
 ## 0.7.0 (2026-12-28)
 
 - **Building again after an edit is about three times as fast.** With 5,000 posts it takes 0.5 seconds instead of 1.6,

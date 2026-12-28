@@ -76,7 +76,7 @@ priv fn collect(nodes: Vec<Node>, mut out: Vec<Use>) {
                 collect(otherwise, mut out)
             }
             .For { body: inner, otherwise, .. } => { collect(inner, mut out); collect(otherwise, mut out) }
-            .Section { content, .. } => if content is .Body { body: inner } { collect(inner, mut out) }
+            .Section { content, .. } | .Set { content, .. } => if content is .Body { body: inner } { collect(inner, mut out) }
             _ => {}
         }
     }
@@ -132,7 +132,7 @@ pub fn Set.render(set: Set, name: str, g: Globals, move store: Store, names: Vec
 }
 
 priv fn start(move store: Store, names: Vec<str>, values: Vec<Ref>) -> State {
-    State { page: store, names: names.clone(), values: values.clone(), base: 0, out: "", sections: [], parents: [], depth: 0, flow: .Next, trail: Trail.new() }
+    State { page: store, names: names.clone(), values: values.clone(), base: 0, own: names.len(), out: "", sections: [], parents: [], depth: 0, flow: .Next, trail: Trail.new() }
 }
 
 priv fn print_page(set: Set, name: str, g: Globals, mut s: State) fails { Error } {
@@ -153,7 +153,9 @@ priv fn run(set: Set, t: Template, g: Globals, mut s: State) fails { Error } {
             // Only blanks between the sections.
             s.out = ""
             let .Some(layout) = set.templates.get_view_str(t.extends) else { fail no_template(t.extends_at, t.extends) }
+            let own = std.mem.replace(mut s.own, s.names.len())
             run(set, layout, g, mut s)?
+            s.own = own
         }
     } catch {
         Fault { at, code, message, fix } => fail locate(t.file, t.source, Fault { at, code, message, fix })
@@ -166,10 +168,13 @@ priv fn run(set: Set, t: Template, g: Globals, mut s: State) fails { Error } {
 priv fn no_template(at: u64, name: str) -> Fault { bad_name(at, "there is no template `$name`") }
 
 priv fn print_nodes(set: Set, t: Template, g: Globals, mut s: State, nodes: Vec<Node>) fails { Error, Fault } {
+    // What `@set` adds ends with the block.
+    let count = s.names.len()
     for node in nodes {
         print_node(set, t, g, mut s, node)?
-        if s.flow != .Next { return }
+        if s.flow != .Next { break }
     }
+    unbind(mut s, count)
 }
 
 priv fn print_node(set: Set, t: Template, g: Globals, mut s: State, node: Node) fails { Error, Fault } {
@@ -219,6 +224,7 @@ priv fn print_plain(set: Set, t: Template, g: Globals, mut s: State, node: Node)
         .Continue { when } => if is_met(g, mut s, when)? { s.flow = .Continue }
         .Include { name, data } => {
             let count = s.names.len()
+            let own = std.mem.replace(mut s.own, count)
             if data is .Some(d) {
                 let r = evaluate(g, mut s, d)?
                 let (keys, values): (Vec<str>, Vec<Ref>) = match look(g.store, s.page, r) {
@@ -229,7 +235,18 @@ priv fn print_plain(set: Set, t: Template, g: Globals, mut s: State, node: Node)
             }
             let .Some(other) = set.templates.get_view_str(name) else { fail no_template(node.at, name) }
             run(set, other, g, mut s)?
+            s.own = own
             unbind(mut s, count)
+        }
+        .Set { name, content } => {
+            let r = match content {
+                .Value { value } => evaluate_given(g, mut s, value, value.at)?
+                .Body { body: inner } => {
+                    let (text, _) = apart(set, t, g, mut s, inner)?
+                    if s.page.traced { s.page.html(trim_marked(text)) } else { s.page.html(text.trim().clone()) }
+                }
+            }
+            assign(mut s, name, r)
         }
         .Section { name, content, show } => print_section(set, t, g, mut s, name, content, show)?
         .Parent => s.parents.push(s.out.len)
@@ -413,6 +430,7 @@ priv fn print_component(set: Set, t: Template, g: Globals, mut s: State, name: s
     }
     let count = s.names.len()
     let base = s.base
+    let own = std.mem.replace(mut s.own, count)
     s.base = count
     for i in 0..names.len() { bind(mut s, names[i], values[i]) }
     let extra = put(mut s.page, .Attributes { keys: rest_names, values: rest })
@@ -439,6 +457,7 @@ priv fn print_component(set: Set, t: Template, g: Globals, mut s: State, name: s
     run(set, other, g, mut s)?
     s.sections = sections
     s.base = base
+    s.own = own
     unbind(mut s, count)
 }
 

@@ -1,0 +1,142 @@
+namespace template
+
+/// Four posts. `c` has no date and no mood, and `b` and `d` have the same author.
+priv const POSTS: str = "@set(posts = [['title' => 'b', 'date' => '2026-05-01', 'n' => 2, 'draft' => false, 'extra' => ['by' => 'Ann', 'mood' => 'good']], ['title' => 'A', 'date' => '2027-01-31', 'n' => 10, 'draft' => true, 'extra' => ['by' => 'Bo']], ['title' => 'c', 'date' => null, 'n' => 3, 'draft' => false, 'extra' => []], ['title' => 'B', 'date' => '2026-01-02', 'n' => 2, 'draft' => false, 'extra' => ['by' => 'Ann']]])"
+
+priv fn wrong_with_posts(cases: Vec<(str, str)>) -> str {
+    let all: Vec<(str, str)> = []
+    for c in cases { all.push(("$POSTS${c.0}", c.1.clone())) }
+    wrong(all)
+}
+
+/// The titles of the list that `chain` gives.
+priv fn titles(chain: str) -> str { one("$POSTS{{ posts$chain.pluck('title').join(' ') }}") }
+
+test "lists can be filtered" {
+    assert titles(".where('draft', false)") == "b c B"
+    assert titles(".where('extra.by', 'Ann')") == "b B"
+    assert titles(".where('extra.by', '!=', 'Ann')") == "A c"
+    assert titles(".where('n', '>', 2)") == "A c"
+    assert titles(".where('n', '>=', 3)") == "A c"
+    assert titles(".where('n', '<', 3)") == "b B"
+    assert titles(".where('date', '<=', '2026-05-01')") == "b B"
+    assert titles(".where('date', null)") == "c"
+    assert titles(".whereNotNull('extra.by')") == "b A B"
+    assert titles(".whereIn('title', ['A', 'c', 'A'])") == "A c"
+    assert titles(".skip(1)") == "A c B" && titles(".skip(9)") == "" && titles(".skip(1).take(2)") == "A c"
+    assert titles(".unique('extra.by')") == "b A c"
+    assert wrong_with_posts([
+        ("{{ posts.firstWhere('n', 2).title }}{{ posts.firstWhere('n', 7).title ?? '-' }}", "b-"),
+        ("{{ ['a', 'b', 'a'].unique().join(',') }} {{ [1, '1', 1].unique().count() }}", "a,b 2"),
+        ("{{ [].where('x', 1).count() }}{{ [].isEmpty() ? 'y' : 'n' }}{{ 'a'.isNotEmpty() ? 'y' : 'n' }}{{ page.content.isEmpty() ? 'y' : 'n' }}", "0yyn"),
+    ]) == ""
+}
+
+test "lists can be sorted, without looking at capitals" {
+    assert titles(".sortBy('title')") == "A B b c"
+    assert titles(".sortByDesc('title')") == "c b B A"
+    // Equal ones keep their order.
+    assert titles(".sortBy('n')") == "b B c A"
+    assert titles(".sortByDesc('n')") == "A c b B"
+    // No date comes last, both ways.
+    assert titles(".sortBy('date')") == "B b A c"
+    assert titles(".sortByDesc('date')") == "A b B c"
+    assert one("{{ ['b', 'É', 'a', 'é', 'B'].sort().join('') }} {{ [10, 9, 2].sort().join(' ') }} {{ [].sort().count() }}") == "aBbÉé 2 9 10 0"
+}
+
+test "lists can be grouped and counted up" {
+    assert wrong_with_posts([
+        ("@foreach(posts.groupBy('date', 'Y') as year => some){{ year }}:{{ some.pluck('title').join('') }} @endforeach", "2026:bB 2027:A :c "),
+        ("@foreach(posts.groupBy('n') as n => some){{ n }}{{ some.count() }} @endforeach", "22 101 31 "),
+        ("@foreach(posts.groupBy('draft') as k => some){{ k }}{{ some.count() }} @endforeach", "false3 true1 "),
+        ("@foreach(posts.chunk(3) as row)[{{ row.pluck('title').join('') }}]@endforeach", "[bAc][B]"),
+        ("{{ posts.sum('n') }} {{ [1, 2].sum() }} {{ [].sum() }}", "17 3 0"),
+        ("{{ posts.pluck('extra.mood').join(',') }}", "good"),
+    ]) == ""
+}
+
+test "a chain can go on in the next line" {
+    assert titles("\n    .where('draft', false)\n\n    .sortBy('title')\r\n  .take(2)") == "B b"
+    assert one("{{ 'a' . 'b' }}").contains("expected `}}`")
+}
+
+test "a wrong name or value in a list says what is there" {
+    let at = "t:1:${POSTS.len + 10}: "
+    assert wrong_with_posts([
+        ("{{ posts.where('titel', 'x') }}", "${at}there is no `titel` in the items of this list | did you mean `title`?"),
+        ("{{ posts.pluck('words') }}", "${at}there is no `words` in the items of this list | they have: title, date, n, draft, extra"),
+        ("{{ posts.where('n', '~', 1) }}", "${at}`~` doesn't compare anything | use '=', '!=', '<', '<=', '>' or '>='"),
+        ("{{ posts.where('n') }}", "${at}`where` takes two or three values in its brackets"),
+        ("{{ posts.where('n', 'x') }}", "${at}a number and text can't be compared"),
+        ("{{ posts.chunk(0) }}", "${at}`chunk` needs a number of 1 or more"),
+        ("{{ posts.groupBy('title', 'Y') }}", "${at}`b` is not a date | dates look like 2027-01-31"),
+        ("{{ posts.unique() }}", "${at}`unique` needs text or numbers, not a dict | say which value counts: `unique('title')`"),
+        ("{{ posts.whereIn('n', 2) }}", "${at}`whereIn` needs a list of values, not a number | write `whereIn('name', ['a', 'b'])`"),
+        ("{{ posts.sum('title') }}", "${at}`sum` needs numbers, not text"),
+    ]) == ""
+    assert wrong([
+        ("{{ ['a'].where('x', 1) }}", "t:1:10: `where` can't look for `x` in a list with text"),
+        ("{{ [null].where('x', 1) }}", "t:1:11: `where` can't look for `x` in a list with nothing"),
+        ("{{ ['a', 1].sort() }}", "t:1:13: text and a number can't be put in order"),
+        ("{{ 'a'.sortBy('x') }}", "t:1:8: `sortBy` doesn't work on text with text"),
+        ("{{ [9223372036854775807, 1].sum() }}", "t:1:29: this number is too large"),
+    ]) == ""
+}
+
+test "`@set` gives a value a name, up to the end of the block" {
+    assert wrong([
+        ("@set(x = 1 + 2){{ x }}", "3"),
+        ("  @set(x = 'a')  \nb{{ x }}", "ba"),
+        ("@set(x = 1)@set(x = x + 1){{ x }}", "2"),
+        // It changes a name from around the block, and a new one ends with it.
+        ("@set(x = 1)@if(true)@set(x = 2)@endif{{ x }}", "2"),
+        ("@if(true)@set(x = 2){{ x }}@endif{{ x ?? '-' }}", "2-"),
+        ("@set(n = 0)@foreach(page.tags as t)@set(n = n + 1)@set(m = t)@endforeach{{ n }}{{ m ?? '-' }}", "2-"),
+        ("@foreach(page.tags as t)@set(m = t)@break(true)@endforeach{{ m ?? '-' }}", "-"),
+        ("<a @set(x = 'y') title=\"{{ x }}\">", "<a  title=\"y\">"),
+        // A block gives HTML.
+        ("@set(x)\n  <b>{{ page.author }}</b>\n@endset\n{{ x }}{{ x }}", "<b>Ann &lt;b&gt;</b><b>Ann &lt;b&gt;</b>"),
+        ("@set(x)<b>@endset<a title=\"{{ x }}\">", "t:1:31: HTML can't go here | use text without tags"),
+    ]) == ""
+}
+
+test "`@set` stays in its own template" {
+    // An include sees the names around it, but doesn't change them.
+    assert show([("t", "@set(x = 1)@include('u'){{ x }}{{ y ?? '-' }}"), ("u", "{{ x }}@set(x = 5)@set(y = 6){{ x }}")]) == "151-"
+    // Neither does a layout see them.
+    assert show([("t", "@extends('l')\n@set(x = 'a')\n@section('s'){{ x }}@endsection\n@section('v', x)"), ("l", "@yield('s')@yield('v'){{ x ?? '-' }}")]) == "aa-"
+    assert show([("t", "@set(x = 1)<x-c>{{ x }}</x-c>{{ x }}"), ("components.c", "@props(['k' => 'a'])@if(true)@set(k = 'b')@endif{{ k }}{{ slot }}{{ x ?? '-' }}@set(x = 2)")]) == "b1-1"
+    // What a block uses is checked too.
+    assert show([("t", "@if(page.draft)@set(x)@include('nope')@endset@endif")]).contains("there is no template `nope`")
+}
+
+test "mistakes with `@set`" {
+    assert wrong([
+        ("@set(page = 1)", "t:1:6: `page` is taken | use another name"),
+        ("@set($$x = 1)", "t:1:6: expected a name | names don't start with `$$`"),
+        ("@set(x == 1)", "t:1:9: expected a value"),
+        ("@set(x 1)", "t:1:8: expected `=` or `)` | write `@set(x = value)`"),
+        ("@set(x)a", "t:1:1: `@set` is never closed | add `@endset`"),
+        ("@set(x)<a @endset", "t:1:11: the block ends inside a tag, script, style or comment"),
+        ("<a title=\"@set(x)b@endset\">", "t:1:11: a block for `@set` goes between tags | write `@set(x = value)`"),
+        ("@foreach([1] as a)@set(x)@break @endset@endforeach", "t:1:26: `@break` is not in a loop"),
+    ]) == ""
+}
+
+test "a list with random items sorts, groups and never traps" {
+    verify.property(seed: 808, trials: 300) { mut t =>
+        let words = ["'a'", "'B'", "'b'", "null", "'É'", "''"]
+        let items: Vec<str> = []
+        for i in 0..t.pick(9) { items.push("['w' => ${words[t.pick(6)]}, 'i' => $i]") }
+        let list = "[${std.text.join(items, ", ")}]"
+        let n = items.len()
+        // Every item is still there, exactly once.
+        let all = one("{{ $list.sum('i') }} {{ $list.count() }}")
+        let same = true
+        for chain in ["sortBy('w')", "sortByDesc('w')"] {
+            if one("{{ $list.$chain.sum('i') }} {{ $list.$chain.unique('i').count() }}") != all { same = false }
+        }
+        let grouped = one("@set(n = 0)@foreach($list.groupBy('w') as k => part)@set(n = n + part.count())@endforeach{{ n }}")
+        same && (n == 0 || grouped == "$n")
+    }
+}

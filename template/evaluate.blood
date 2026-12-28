@@ -8,6 +8,8 @@ priv struct State {
     names: Vec<str>,
     values: Vec<Ref>,
     base: u64,
+    /// The names from here on belong to the template being printed, so `@set` can change them.
+    own: u64,
     out: str,
     sections: Vec<Filled>,
     /// Where `@parent` stands in the section being rendered, as offsets in `out`.
@@ -30,6 +32,16 @@ priv enum FilledContent {
 }
 
 priv fn bind(mut s: State, name: str, value: Ref) { s.names.push(name.clone()); s.values.push(value) }
+
+/// For `@set`. A name that this template already has gets the new value, so that `@set` works inside an `@if`.
+priv fn assign(mut s: State, name: str, value: Ref) {
+    let i = s.names.len()
+    while i > s.own {
+        i -= 1
+        if s.names[i] == name { s.values[i] = value; return }
+    }
+    bind(mut s, name, value)
+}
 
 priv fn unbind(mut s: State, count: u64) { s.names.truncate(count); s.values.truncate(count) }
 

@@ -102,7 +102,7 @@ flowchart LR
 | `expression.blood` | Reads what is between `{{ }}` and in brackets |
 | `html.blood` | Knows whether a value is in text, an attribute, a link or a script |
 | `parse.blood` | Builds the tree; finds every mistake that doesn't depend on data |
-| `evaluate.blood`, `methods.blood` | Work out values |
+| `evaluate.blood`, `methods.blood`, `lists.blood` | Work out values |
 | `render.blood` | `Set`: add, check and render templates |
 | `value.blood` | Data for templates |
 

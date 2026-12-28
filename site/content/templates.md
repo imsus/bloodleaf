@@ -29,6 +29,57 @@ in `templates/`. A dot in a name stands for a folder: `layouts.post` is `templat
 | Lists | `count()` `first()` `last()` `take(5)` `reverse()` `join(', ')` `contains(x)` |
 | Dicts | `count()` `contains('key')` |
 
+[Since v0.8.0] A chain can go on in the next line, when that line starts with the dot.
+
+## Names of your own
+
+[Since v0.8.0] `@set` gives a value a name, so you can use it more than once:
+
+```html
+@set(posts = page.pages
+    .where('draft', false)
+    .sortBy('title'))
+<p>{{ posts.count() }} posts</p>
+```
+
+- A new name lasts until the end of its block, such as an `@if`, a loop or a section. To choose a value in an `@if`,
+  use `@set` before it too. Inside, `@set` then changes that name.
+- Layouts, components and the templates around an `@include` don't see it.
+- Without a value, it keeps a block of HTML: `@set(badge) <b>New</b> @endset`, and later `{{ badge }}`.
+
+## Lists
+
+[Since v0.8.0] These work on every list, and have the names of Laravel's collections. The name in quotes is what to look
+at in each item. A dot goes deeper, as in `'extra.author'`.
+
+| Method | Gives |
+| --- | --- |
+| `where('draft', false)` | The items with that value. Compares too: `where('extra.price', '<', 20)` |
+| `whereIn('extra.kind', ['a', 'b'])` | The items with one of these values |
+| `whereNotNull('date')` | The items that have a value |
+| `firstWhere('url', '/about/')` | The first item with that value, or nothing |
+| `skip(5)` | All but the first five |
+| `unique()`, `unique('extra.author')` | Each value once |
+| `sort()`, `sortBy('title')`, `sortByDesc('title')` | In order. Capitals don't count, and items without a value come last |
+| `groupBy('extra.kind')`, `groupBy('date', 'Y')` | A dict with a list for each value. For dates, say [which part](#values) counts |
+| `chunk(3)` | Lists of three |
+| `pluck('title')` | Only that value of each item, for the items that have it |
+| `sum('extra.price')` | The numbers added up |
+| `isEmpty()`, `isNotEmpty()` | True or false. For text and dicts too |
+
+An archive by year:
+
+```html
+@foreach(page.pages.groupBy('date', 'Y') as year => posts)
+  <h2>{{ year }}</h2>
+  @foreach(posts as post)<a href="{{ post.url }}">{{ post.title }}</a>@endforeach
+@endforeach
+```
+
+A name that no item has is an error, so a typing mistake never gives an empty list. What is under `extra` may be missing.
+
+With thousands of pages, don't sort `site.pages` in a layout: that sorts all of them again for every page.
+
 ## What a template can see
 
 A page uses `templates/page.html`, unless it says `template = "post"` for `templates/post.html`.
@@ -80,7 +131,7 @@ To follow a menu of your own instead, such as `guide = ["/start/", "/pages/"]` u
 ## Conditions and loops
 
 ```html
-@if(page.draft) … @elseif(page.words > 500) … @else … @endif
+@if(page.draft) … @elseif(page.content) … @else … @endif
 @unless(page.draft) … @endunless
 @isset(page.date) … @endisset
 @empty(page.tags) … @endempty
@@ -163,3 +214,4 @@ Escaping makes a value safe in text and in quoted attributes. Elsewhere it is an
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.6.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.8.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
