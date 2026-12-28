@@ -22,9 +22,9 @@ If any stage reports an error, nothing is written, so a failed build leaves the 
 place. Blood's `needs` clause keeps this honest: a render function that tries to read a file won't
 compile unless its signature says so.
 
-Nothing runs in parallel yet. A build of 5,000 pages takes 1.3 to 1.7 s on a Mac, and only about 0.3 s of
-that is our own work. The rest is the system creating and deleting files. [BENCHMARK.md](docs/BENCHMARK.md)
-compares it with other generators.
+Nothing runs in parallel yet. A new site of 5,000 pages takes 1.4 s on a Mac, and 0.5 s after an edit. About
+0.3 s of that is our own work, and most of the rest is the system creating files.
+[BENCHMARK.md](docs/BENCHMARK.md) compares it with other generators.
 
 ## Modules
 

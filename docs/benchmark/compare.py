@@ -92,6 +92,20 @@ def measure(folder, programs, name, count):
     return seconds, used.ru_utime + used.ru_stime, memory
 
 
+def edit(folder, name, count):
+    """Adds a line to the post in the middle. Answers with its path and its old text."""
+    site = f'{folder}/{name}-{count}'
+    found = [p for p in glob.glob(f'{site}/**/p{count // 2}.md', recursive=True)
+             if not os.path.relpath(p, site).startswith(('node_modules', *OUTPUT[name]))]
+    if len(found) != 1:
+        sys.exit(f"can't find the post to edit for {name}")
+    with open(found[0]) as file:
+        text = file.read()
+    with open(found[0], 'a') as file:
+        file.write('\n\nAn edited line.\n')
+    return found[0], text
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
@@ -116,12 +130,20 @@ def main():
             for i in range(len(names)):
                 name = names[(turn + i) % len(names)]
                 forget(f'{folder}/{name}-{count}', name)
-                for kind in 'new', 'again':
+                for kind in 'new', 'again', 'edited':
+                    if kind == 'edited':
+                        post, text = edit(folder, name, count)
                     results.setdefault((name, kind), []).append(measure(folder, programs, name, count))
+                page = f'{folder}/{name}-{count}/{OUTPUT[name][0]}/blog/p{count // 2}/index.html'
+                shown = 'An edited line.' in text_of(page)
+                with open(post, 'w') as file:
+                    file.write(text)
+                if not shown:
+                    sys.exit(f"{name} doesn't show the edited line")
         for name in names:
             pages = len(glob.glob(f'{folder}/{name}-{count}/{OUTPUT[name][0]}/**/*.html', recursive=True))
             line = f'{count} posts  {name:10}{pages} pages'
-            for kind in 'new', 'again':
+            for kind in 'new', 'again', 'edited':
                 times, work, memory = zip(*results[name, kind])
                 line += (f' | {kind} {statistics.median(times):.2f} s ({min(times):.2f} to {max(times):.2f}),'
                          f' processor {statistics.median(work):.2f} s, {statistics.median(memory):.0f} MB')
