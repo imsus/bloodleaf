@@ -179,7 +179,8 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.6 | Check that links to a heading lead to one that is there, links to the previous and next post. Released |
 | 0.7 | Faster builds over an earlier site: only write what changed, and [the benchmark](docs/BENCHMARK.md) measured again. Released |
 | 0.8 | More for templates, with the names of Laravel: names of your own, lists, text and a table of contents. Released |
-| 0.9 | What [someone new](docs/FIRST_TRY.md) stumbles over |
+| 0.9 | A skill for AI agents, the manual in the program, and the right cause for each change in `diff` (built) |
+| 0.10 | What [someone new](docs/FIRST_TRY.md) stumbles over |
 | Later | Collection schemas, MCP server, [versions in the links to CSS and pictures](#changed-css-and-pictures-later) |
 | Only if needed | Incremental builds, extensions |
 

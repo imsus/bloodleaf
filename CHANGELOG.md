@@ -2,7 +2,7 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
-## Unreleased
+## 0.9.0 (2026-12-28)
 
 - **AI agents know how to work on your site.** `new` adds a skill for them. For a site you already have, see
   [Work with an AI agent](https://imsus.github.io/bloodleaf/start/#work-with-an-ai-agent).
