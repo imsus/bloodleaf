@@ -7,6 +7,9 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 - **AI agents know how to work on your site.** `new` adds a skill for them. For a site you already have, see
   [Work with an AI agent](https://imsus.github.io/bloodleaf/start/#work-with-an-ai-agent).
 - **The manual is in the program:** `bloodleaf docs templates` shows the page about templates, for the version you have.
+- **`diff` finds the right cause.** When more than one changed file could be behind a change, it now tries the site
+  without each of them, instead of guessing. "Probably" is only there when that proves nothing. On a site with
+  thousands of pages, this can take a few seconds longer.
 
 ## 0.8.0 (2026-12-28)
 

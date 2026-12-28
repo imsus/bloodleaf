@@ -1,0 +1,104 @@
+/// Finds which file caused an edit by trying the new site without it. Nothing on the disk is read or written.
+namespace bloodleaf
+
+/// Each file costs one more build in memory.
+priv const MOST_TRIES: u64 = 10
+
+/// An edit is the same on all its pages, so with more pages than this, these stand for the rest.
+priv const MOST_PAGES: u64 = 20
+
+/// For edits that can have more than one cause. `doubts` are their places in `edits`. A file without which an
+/// edit isn't there is a cause of it.
+priv fn settle(mut edits: Vec<Edit>, doubts: Vec<u64>, old: Version, new: Version, touched: Set<str>) {
+    if doubts.is_empty() { return }
+    let files = files_to_try(edits, doubts, old, new, touched)
+    let proven: Vec<Vec<str>> = []
+    // For each of the edits, the pages to look at, and those where it has a cause.
+    let pages: Vec<Vec<str>> = []
+    let known: Vec<Set<str>> = []
+    for i in doubts { proven.push([]); pages.push(some_pages(edits[i].urls)); known.push(Set.new()) }
+    let innocent: Vec<str> = []
+    let was = places_in(old)
+    let now = places_in(new)
+    provide { std.sys.MemFs } {
+        try {
+            for file in new.texts.keys_view() { put_source(file, new.texts.get_cloned(file))? }
+            for file in files {
+                put_source(file, old.texts.get_cloned(file))?
+                let (site, outputs) = printed("try", true)
+                put_source(file, new.texts.get_cloned(file))?
+                // Something else needs this file, so nothing can be said about it.
+                if !site.problems.is_empty() { continue }
+                innocent.push(file.clone())
+                let without = Version { outputs, hashes: Map.new(), texts: Map.new() }
+                let is = places_in(without)
+                for n in 0..doubts.len() {
+                    for url in pages[n] {
+                        let path = page_file(url)
+                        if same_text(new, now, without, is, path) || still_there(edits[doubts[n]], path, old, was, without, is) { continue }
+                        add_once(mut proven[n], file)
+                        known[n].insert(url.clone())
+                    }
+                }
+            }
+        } catch { std.sys.IoError { .. } => return }
+    }
+    for n in 0..doubts.len() {
+        let i = doubts[n]
+        if known[n].len() == pages[n].len() {
+            proven[n].sort()
+            edits[i].causes = []
+            for f in proven[n] { edits[i].causes.push(Cause { file: f.clone(), line: .None }) }
+            edits[i].certain = true
+            continue
+        }
+        edits[i].certain = false
+        let others: Vec<Cause> = []
+        for c in edits[i].causes { if !innocent.contains(c.file) || proven[n].contains(c.file) { others.push(c.clone()) } }
+        if !others.is_empty() { edits[i].causes = others }
+    }
+}
+
+/// Spread over the whole list.
+priv fn some_pages(urls: Vec<str>) -> Vec<str> {
+    if urls.len() <= MOST_PAGES { return urls.clone() }
+    let out: Vec<str> = []
+    for n in 0..MOST_PAGES { out.push(urls[n * urls.len() / MOST_PAGES].clone()) }
+    out
+}
+
+priv fn same_text(a: Version, x: Map<str, u64>, b: Version, y: Map<str, u64>, path: str) -> bool {
+    let i = x.get_cloned(path) ?? return false
+    let j = y.get_cloned(path) ?? return false
+    if a.outputs[i].content is .Text { text: s } && b.outputs[j].content is .Text { text: t } { s == t } else { false }
+}
+
+/// First those that look guilty, then what many pages are made with, then other pages.
+priv fn files_to_try(edits: Vec<Edit>, doubts: Vec<u64>, old: Version, new: Version, touched: Set<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in doubts { for c in edits[i].causes { add_once(mut out, c.file) } }
+    let rest: Vec<str> = []
+    for f in touched.items_view() { if old.texts.contains(f) || new.texts.contains(f) { rest.push(f.clone()) } }
+    rest.sort()
+    for f in rest { if !f.starts_with("content/") { add_once(mut out, f) } }
+    for f in rest { if out.len() < MOST_TRIES { add_once(mut out, f) } }
+    out.truncate(MOST_TRIES)
+    out
+}
+
+/// Writes one source of the site that is tried, or takes it away when there is no text.
+priv fn put_source(file: str, text: Option<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = "try/$file"
+    if text is .Some(t) {
+        let (folder, _) = split_path(path)
+        std.sys.Fs.make_dir_all(folder)?
+        std.sys.write_text(path, t)?
+    } else if std.sys.Fs.exists(path)? { std.sys.Fs.remove(path)? }
+}
+
+/// Whether a page has this edit too in another new version of the site.
+priv fn still_there(e: Edit, path: str, old: Version, was: Map<str, u64>, other: Version, is: Map<str, u64>) -> bool {
+    let i = was.get_cloned(path) ?? return false
+    let j = is.get_cloned(path) ?? return false
+    edits_on(old.outputs[i], other.outputs[j], old, was, other, is).edits.any({ x => x.kind == e.kind && x.before == e.before && x.after == e.after })
+}

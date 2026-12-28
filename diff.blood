@@ -80,10 +80,8 @@ pub struct Changes {
 }
 
 priv fn compare(old: Version, new: Version) -> Changes {
-    let was: Map<str, u64> = Map.new()
-    for i in 0..old.outputs.len() { was.insert(old.outputs[i].path.clone(), i) }
-    let is: Map<str, u64> = Map.new()
-    for i in 0..new.outputs.len() { is.insert(new.outputs[i].path.clone(), i) }
+    let was = places_in(old)
+    let is = places_in(new)
     let touched = touched_files(old, new)
     let users: Map<str, u64> = Map.new()
     for o in new.outputs { for f in o.inputs { if touched.contains(f) { users.insert(f.clone(), (users.get_cloned(f) ?? 0) + 1) } } }
@@ -106,20 +104,12 @@ priv fn compare(old: Version, new: Version) -> Changes {
         let before = old.outputs[i]
         if o.sends_to is .Some(_) || before.sends_to is .Some(_) { continue }
         let url = address(o.path)
-        let found = if (if o.part is .Some(_) { o.part.clone() } else { before.part.clone() }) is .Some(part) {
-            let beside: Vec<Beside> = []
-            for n in [part.number - 1, part.number + 1] {
-                if n == 0 { continue }
-                let path = page_file(part_url(part.list, n))
-                beside.push(Beside { was: lines_at(old, was, path), is: lines_at(new, is, path) })
-            }
-            let r = part_edits(before, o, beside)
-            if r.shifted {
-                if out.shifted.is_empty() || out.shifted[out.shifted.len() - 1].list != part.list { out.shifted.push(Shift { list: part.list.clone(), urls: [] }) }
-                out.shifted[out.shifted.len() - 1].urls.push(url.clone())
-            }
-            r.edits.clone()
-        } else { edits_of(before, o, old, new) }
+        let r = edits_on(before, o, old, was, new, is)
+        if r.shifted && part_of(before, o) is .Some(part) {
+            if out.shifted.is_empty() || out.shifted[out.shifted.len() - 1].list != part.list { out.shifted.push(Shift { list: part.list.clone(), urls: [] }) }
+            out.shifted[out.shifted.len() - 1].urls.push(url.clone())
+        }
+        let found = r.edits.clone()
         if found.is_empty() { continue }
         out.changed += 1
         let inputs: Vec<str> = []
@@ -154,11 +144,37 @@ priv fn compare(old: Version, new: Version) -> Changes {
     }
     let source_edits: Map<str, SourceEdit> = Map.new()
     for f in touched.items_view() { source_edits.insert(f.clone(), source_edit(f, old, new)) }
-    for g in 0..out.edits.len() { explain(mut out.edits[g], sources[g], touched, users, source_edits) }
+    let doubts: Vec<u64> = []
+    for g in 0..out.edits.len() { if !explain(mut out.edits[g], sources[g], touched, users, source_edits) { doubts.push(g) } }
+    settle(mut out.edits, doubts, old, new, touched)
+    for g in 0..out.edits.len() {
+        for n in 0..out.edits[g].causes.len() { if source_edits.get_view(out.edits[g].causes[n].file) is .Some(s) { out.edits[g].causes[n].line = s.line } }
+    }
     out.edits.sort_by({ (a: Edit, b: Edit) -> Ordering =>
         if a.urls.len() != b.urls.len() { b.urls.len().cmp(a.urls.len()) } else { "${a.urls[0]}\n${a.before}\n${a.after}".cmp("${b.urls[0]}\n${b.before}\n${b.after}") }
     })
     out
+}
+
+/// Where the output for each path is.
+priv fn places_in(v: Version) -> Map<str, u64> {
+    let out: Map<str, u64> = Map.new()
+    for i in 0..v.outputs.len() { out.insert(v.outputs[i].path.clone(), i) }
+    out
+}
+
+priv fn part_of(a: Output, b: Output) -> Option<Part> { if b.part is .Some(_) { b.part.clone() } else { a.part.clone() } }
+
+/// What is different between two versions of one output.
+priv fn edits_on(a: Output, b: Output, old: Version, was: Map<str, u64>, new: Version, is: Map<str, u64>) -> PartEdits {
+    let .Some(part) = part_of(a, b) else { return PartEdits { edits: edits_of(a, b, old, new), shifted: false } }
+    let beside: Vec<Beside> = []
+    for n in [part.number - 1, part.number + 1] {
+        if n == 0 { continue }
+        let path = page_file(part_url(part.list, n))
+        beside.push(Beside { was: lines_at(old, was, path), is: lines_at(new, is, path) })
+    }
+    part_edits(a, b, beside)
 }
 
 /// Files that were added, removed or changed.
@@ -484,8 +500,8 @@ priv fn has_words(lines: str, edit: str) -> bool {
 }
 
 /// Finds the files behind an edit. Best is a file whose own changed lines have the same words. Else it
-/// is the file that all these pages use, and as few others as possible.
-priv fn explain(mut e: Edit, sources: Vec<Vec<str>>, touched: Set<str>, users: Map<str, u64>, edits: Map<str, SourceEdit>) {
+/// is the file that all these pages use, and as few others as possible. Answers false when that leaves doubt.
+priv fn explain(mut e: Edit, sources: Vec<Vec<str>>, touched: Set<str>, users: Map<str, u64>, edits: Map<str, SourceEdit>) -> bool {
     let common: Vec<str> = []
     for f in sources[0] {
         let everywhere = for s in sources { if !s.contains(f) { break false } } else { true }
@@ -494,12 +510,14 @@ priv fn explain(mut e: Edit, sources: Vec<Vec<str>>, touched: Set<str>, users: M
     let files: Vec<str> = []
     // One file for all pages, then a file for each page.
     for f in common { if edits.get_view(f) is .Some(s) && shows(s, e) { files.push(f.clone()) } }
+    let clear = files.len() == 1 || e.kind == "file" || touched.len() == 1
     if files.is_empty() {
         for s in sources {
             let found = false
             for f in s { if edits.get_view(f) is .Some(x) && shows(x, e) { add_once(mut files, f); found = true } }
             if !found { files.clear(); break }
         }
+        if !files.is_empty() { clear = true }
     }
     if files.is_empty() {
         let fewest = u64.MAX
@@ -516,7 +534,8 @@ priv fn explain(mut e: Edit, sources: Vec<Vec<str>>, touched: Set<str>, users: M
         e.certain = files.len() == 1
     }
     files.sort()
-    for f in files { e.causes.push(Cause { file: f.clone(), line: if edits.get_view(f) is .Some(s) { s.line } else { .None } }) }
+    for f in files { e.causes.push(Cause { file: f.clone(), line: .None }) }
+    clear
 }
 
 pub fn Changes.to_text(c: Changes) -> str {

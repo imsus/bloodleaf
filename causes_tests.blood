@@ -1,0 +1,74 @@
+namespace bloodleaf
+
+priv const MENU: str = "title = \"S\"\n[[extra.menu]]\nname = \"Home\"\nurl = \"/\"\n"
+priv const MENU_PAGE: str = "<title>{{ page.title }}</title><nav>@foreach(site.extra.menu ?? [] as m)<a href=\"{{ m.url }}\">{{ m.name }}</a>@endforeach</nav>\n<h1>{{ page.title }}</h1>\n{{ page.content }}\n@foreach(page.pages as p)<a href=\"{{ p.url }}\">{{ p.title }}</a>@endforeach\n"
+
+/// The files that `changes` names for the edit with `words`, and `?` when it isn't sure.
+priv fn blamed(changes: Changes, words: str) -> str {
+    for e in changes.edits {
+        if !"${e.before} ${e.after}".contains(words) { continue }
+        let names: Vec<str> = []
+        for c in e.causes { names.push(c.file.clone()) }
+        return "${std.text.join(names, " ")}${if e.certain { "" } else { " ?" }}"
+    }
+    "no such edit"
+}
+
+test "a cause is found even when its words aren't on the page" {
+    provide { std.sys.MemFs } {
+        // The menu is printed by a template that changed too, elsewhere.
+        let c = after([("site.toml", MENU), ("templates/page.html", MENU_PAGE), ("templates/post.html", POST.replace("<p>Updated</p>", "<p>{{ page.content.readingTime() + 6 }} min</p>"))])?
+        std.test.assert_eq("two files are needed", blamed(c, "Home"), "site.toml templates/page.html")
+        std.test.assert_eq("a number that is worked out", blamed(c, "7 min"), "templates/post.html")
+        let d = after([("content/index.md", "+++\ntitle = \"Home\"\n+++\nHi\n"), ("content/blog/index.md", "+++\ntitle = \"B\"\n+++\n"), ("content/blog/p7.md", "+++\ntitle = \"Seven\"\ntemplate = \"post\"\n+++\nText has 7 files\n")])?
+        std.test.assert_eq("a title", blamed(d, "Post 7 Seven"), "content/blog/p7.md")
+        std.test.assert_eq("a list where there was none, with a new title", blamed(d, "See <a"), "content/blog/p7.md content/index.md")
+    }
+}
+
+test "a file that other files need is not blamed, and never stops the comparison" {
+    provide { std.sys.MemFs } {
+        let c = after([
+            ("templates/components/note.html", "<b>{{ 'xx'.count() }}</b>"),
+            ("templates/post.html", POST.replace("<p>Updated</p>", "<x-note />")), ("content/pricing.md", "+++\ntitle = \"Costs\"\n+++\nHello.\n"),
+        ])?
+        std.test.assert_eq("component", blamed(c, "<b> 2 </b>"), "templates/post.html")
+        std.test.assert_eq("page", blamed(c, "Costs"), "content/pricing.md")
+    }
+}
+
+test "with many changed files the most likely ones are tried" {
+    provide { std.sys.MemFs } {
+        let files: Vec<(str, str)> = [("site.toml", "title = \"Shop\"\n"), ("templates/post.html", POST.replace("<p>Updated</p>", "<p>{{ site.title.upper() }}</p>"))]
+        for i in 1..30 { files.push(("content/blog/p$i.md", "+++\ntitle = \"Post $i\"\ntemplate = \"post\"\n+++\nWords has $i files\n")) }
+        let c = after(files)?
+        std.test.assert_eq("template", blamed(c, "SHOP"), "site.toml templates/post.html")
+        assert c.edits.any({ e => e.after == "Words" && e.certain && e.causes.len() == 29 })
+        let versions = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
+        let touched: Set<str> = Set.new()
+        for f in files { versions.texts.insert(f.0.clone(), f.1.clone()); touched.insert(f.0.clone()) }
+        let tried = files_to_try([], [], versions, versions, touched)
+        assert tried.len() == MOST_TRIES && tried[0] == "site.toml" && tried[1] == "templates/post.html"
+    }
+}
+
+test "a file with the same words is not blamed when it did nothing" {
+    provide { std.sys.MemFs } {
+        // No page shows the title of the site.
+        let c = after([("site.toml", "title = \"<p>Updated</p>\"\n"), ("templates/post.html", POST)])?
+        std.test.assert_eq("words", blamed(c, "Updated"), "templates/post.html")
+    }
+}
+
+test "when no file proves to be the cause, the guess stays a guess" {
+    provide { std.sys.MemFs } {
+        shop("a")?
+        let v = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
+        assert version_of("a", false, mut v)?.is_empty()
+        let edits: Vec<Edit> = [Edit { kind: "text", before: "a", after: "b", left: "", right: "", causes: [Cause { file: "content/docs/setup.md", line: .None }], certain: true, urls: ["/pricing/"] }]
+        let touched: Set<str> = Set.new()
+        touched.insert("content/docs/setup.md")
+        settle(mut edits, [0], v, v, touched)
+        assert !edits[0].certain && edits[0].causes.len() == 1
+    }
+}

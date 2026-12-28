@@ -27,9 +27,9 @@ A link in it such as `pages.md#tags` means the part "Tags" of `bloodleaf docs pa
 2. **Edit** the source. `public/` is output, and `build` replaces it. To find the source of a text on a page, run
    `bloodleaf trace /blog/hello/ --text "the text"`.
 3. **Check** with `bloodleaf check` until it finds no problems. Each one names the file, the line and a fix.
-4. **Compare** with `bloodleaf diff`, which shows what your work does to the finished pages since the last commit. It
-   needs Git. A file named after "Probably" is a guess, which `trace` can settle. You are done when you can explain every
-   page it lists. Tell the person about pages that changed beyond what they asked for.
+4. **Compare** with `bloodleaf diff`, which shows what your work does to the finished pages since the last commit, and
+   the file behind each change. It needs Git. You are done when you can explain every page it lists. Tell the person about
+   pages that changed beyond what they asked for.
 
 `bloodleaf dev` shows the site at <http://127.0.0.1:4000/> and keeps running, so start it in the background.
 

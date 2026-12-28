@@ -50,6 +50,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `manual.blood` | The documentation and the agent skill as text, for `docs` and `new`. Made by `manual.sh`, never by hand | none |
 | `diff.blood` | Compare two builds and group the changes | none |
+| `causes.blood` | Try the new site without a changed file, to be sure what caused an edit. `diff.blood` calls it | none |
 | `html.blood` | Split finished pages into tags and texts, find links | none |
 | `links.blood` | Turn `other.md` into an address, report links that lead nowhere, put the folder of `address` before links. That is the last step, so `dev` and `diff` work without the folder | none |
 | `copies.blood` | Each page as Markdown, with full addresses | none |
@@ -142,9 +143,10 @@ doesn't have to be installed, and nothing is written. It is the commit where the
 one you name, so later work there doesn't look undone.
 
 - **Edits are grouped, not pages.** Two edits are the same when the same words or tags changed.
-- **The cause of an edit** is a changed file whose own changed lines hold the same words. Without one, it
-  is the changed file that all these pages use and the fewest others do, and we say "Probably" when that
-  leaves doubt.
+- **The cause of an edit** is a changed file whose own changed lines hold the same words. When that
+  leaves doubt, `causes.blood` builds the new site again in memory with one changed file as it was before. If the edit
+  is gone, that file is a cause. It tries at most 10 files, and looks at 20 pages of an edit that is on more. If nothing
+  is proven, it is the changed file that all these pages use and the fewest others do, and we say "Probably".
 
 Line-level tracing comes in 0.2 and needs our own Markdown renderer over `md.EventStream`. Keeping
 all Markdown work in `markdown.blood` means that swap touches one file.
