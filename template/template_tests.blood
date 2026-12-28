@@ -8,7 +8,7 @@ priv fn show_with(files: Vec<(str, str)>, author: str) -> str {
     try {
         for f in files { set.add(f.0, f.0, f.1)? }
         for e in set.check() { return described(e) }
-        let g = Globals.new()
+        let g = Globals.new({ s => "<md>$s</md>" })
         let name = g.store.text("My site")
         let site = g.store.dict(["title"], [name])
         g.set("site", site)
@@ -276,7 +276,7 @@ test "no template traps, and every error is inside the file" {
             set.add("t", "t", source)?
             set.add("components.a", "a", "{{ slot }}{{ attributes.x ?? 1 }}")?
             if !set.check().is_empty() { return true }
-            let g = Globals.new()
+            let g = Globals.new({ s => "<md>$s</md>" })
             let s = g.page_store()
             let title = s.text("<x>")
             let page = s.dict(["title"], [title])

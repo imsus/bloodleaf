@@ -99,3 +99,25 @@ priv fn check_names(names: Vec<HeadingName>, html: str) -> Vec<HeadingName> {
     }
     out
 }
+
+/// A heading on a finished page. `name` is its ID, when it has one.
+priv struct Heading { level: i64, title: str, name: Option<str> }
+
+/// The headings in `html`, from top to bottom.
+priv fn headings_in(html: str) -> Vec<Heading> {
+    let out: Vec<Heading> = []
+    let b: [u8] = html
+    let at = 0u64
+    while at < b.len {
+        if !starts_tag(b, at) { at += 1; continue }
+        let start = at
+        at = tag_end(html, start)
+        let name = tag_name(html[start..at])
+        let n: [u8] = name
+        if n.len != 2 || n[0] != 'h' || n[1] < '1' || n[1] > '6' { continue }
+        let from = at
+        at = code_end(html, from, name)
+        out.push(Heading { level: (n[1] - '0').to_i64(), title: template.plain_text(html[from..at]), name: attribute(html[start..from], "id") })
+    }
+    out
+}

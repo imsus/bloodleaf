@@ -19,7 +19,7 @@ priv fn pieces(page: str) -> Vec<str> {
             out.push(tag)
             if name == "script" || name == "style" {
                 let from = at
-                while at < b.len && !(b[at] == '<' && at + 1 < b.len && b[at + 1] == '/' && tag_name(page[at..tag_end(page, at)]) == "/$name") { at += 1 }
+                at = code_end(page, at, name)
                 let code = one_line(page[from..at])
                 if !code.is_empty() { out.push(code) }
             }
@@ -62,6 +62,14 @@ priv fn tag_end(page: str, start: u64) -> u64 {
         at += 1
     }
     b.len
+}
+
+/// Where `</script>` or `</style>` is, for code that starts at `at`.
+priv fn code_end(page: str, at: u64, name: str) -> u64 {
+    let b: [u8] = page
+    let i = at
+    while i < b.len && !(b[i] == '<' && i + 1 < b.len && b[i + 1] == '/' && tag_name(page[i..tag_end(page, i)]) == "/$name") { i += 1 }
+    i
 }
 
 priv fn is_space(c: u8) -> bool { c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == 12 }
@@ -115,9 +123,7 @@ priv fn address_spans(page: str, names: Vec<str>) -> Vec<(u64, u64)> {
         let tag = page[start..at]
         for name in names { if attribute_span(tag, name) is .Some(s) { out.push((start + s.0, start + s.1)) } }
         let name = tag_name(tag)
-        if name == "script" || name == "style" {
-            while at < b.len && !(b[at] == '<' && at + 1 < b.len && b[at + 1] == '/' && tag_name(page[at..tag_end(page, at)]) == "/$name") { at += 1 }
-        }
+        if name == "script" || name == "style" { at = code_end(page, at, name) }
     }
     out
 }

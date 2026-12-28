@@ -42,7 +42,7 @@ priv fn feed(p: Page, about: str, items: Vec<Page>, config: Config, address: str
     for x in items {
         let to = web_address(address, x.url)
         out.push("<item>\n<title>${xml(x.title)}</title>\n<link>$to</link>\n<guid>$to</guid>\n<pubDate>${feed_date(x.date ?? "", x.moment)}</pubDate>\n")
-        let html = resolve_links(content_html(x, config), x.path, urls)
+        let html = resolve_links(markdown_html(x.body, config.unsafe_html), x.path, urls)
         if !html.trim().is_empty() { out.push("<description>${xml(with_full_addresses(html, x.url, address))}</description>\n") }
         out.push("</item>\n")
     }

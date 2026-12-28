@@ -1,0 +1,169 @@
+/// The methods of text, with the names of Laravel's strings.
+namespace template
+
+/// `.None` when `name` isn't one of these. `is_html` says that `text` comes from HTML.
+priv fn on_text(g: Globals, mut s: State, text: str, is_html: bool, name: str, args: Vec<Ref>, at: u64) -> Option<Ref> fails { Fault } {
+    match name {
+        "stripTags" => return .Some(s.page.text(if is_html { plain_text(text) } else { squish(without_tags(text)) }))
+        "wordCount" => return .Some(s.page.int(word_count(if is_html { plain_text(text) } else { text.clone() })))
+        // Rounded up.
+        "readingTime" => return .Some(s.page.int((word_count(if is_html { plain_text(text) } else { text.clone() }) + WORDS_A_MINUTE - 1) / WORDS_A_MINUTE))
+        _ => if is_html { return .None }
+    }
+    let out: str = match name {
+        "trim" => text.trim().clone()
+        "squish" => squish(text)
+        "title" => title(text)
+        "ucfirst" => ucfirst(text)
+        "slug" => slug(text)
+        "words" => words(text, amount(look(g.store, s.page, args[0]), at)?)
+        "replace" => {
+            let new = match look(g.store, s.page, args[1]) { .Str { text: t } => t.clone(), other => printable(other, at)? }
+            text.replace(wanted_text(g, s, args[0], name, at)?, new)
+        }
+        "before" => { let part = wanted_text(g, s, args[0], name, at)?; try { text.split_once(part)?.before.clone() } catch { std.NotFound { .. } => text.clone() } }
+        "after" => { let part = wanted_text(g, s, args[0], name, at)?; try { text.split_once(part)?.after.clone() } catch { std.NotFound { .. } => text.clone() } }
+        "startsWith" => { let yes = text.starts_with(wanted_text(g, s, args[0], name, at)?); return .Some(s.page.bool(yes)) }
+        "endsWith" => { let yes = text.ends_with(wanted_text(g, s, args[0], name, at)?); return .Some(s.page.bool(yes)) }
+        "markdown" => { let make = g.markdown; return .Some(s.page.html(make(text).clone())) }
+        "explode" => {
+            let parts: Vec<Ref> = []
+            for part in text.split(wanted_text(g, s, args[0], name, at)?) { parts.push(s.page.text(part.clone())) }
+            return .Some(s.page.list(parts))
+        }
+        _ => return .None
+    }
+    .Some(s.page.text(out))
+}
+
+priv const WORDS_A_MINUTE: i64 = 200
+
+/// Something to look for.
+priv fn wanted_text(g: Globals, s: State, r: Ref, name: str, at: u64) -> str fails { Fault } {
+    match look(g.store, s.page, r) {
+        .Str { text } if !text.is_empty() => text.clone()
+        .Str { .. } => fail bad_value(at, "`$name` has nothing to look for", "write at least one character between the quotes")
+        other => fail bad_value(at, "`$name` looks for text, not ${kind_of(other)}")
+    }
+}
+
+/// What people read in `source`, on one line.
+pub fn plain_text(source: str) -> str { squish(html.decode_entities(without_tags(source))) }
+
+/// Without tags, comments, scripts and styles. A tag that starts a new line leaves a space.
+priv fn without_tags(text: str) -> str {
+    let out = ""
+    let b: [u8] = text
+    let from = 0u64
+    let i = 0u64
+    while i < b.len {
+        let next = byte_at(text, i + 1)
+        if b[i] != '<' || !(is_letter(next) || next is '/' | '!' | '?') { i += 1; continue }
+        let end = tag_stop(text, i)
+        // A lone `<` is text.
+        if end == 0 { i += 1; continue }
+        out.push(text[from..i])
+        let start = if next == '/' { i + 2 } else { i + 1 }
+        let stop = start
+        while is_letter(byte_at(text, stop)) || is_digit(byte_at(text, stop)) { stop += 1 }
+        let name = text[start..stop].lower()
+        if !is_in_line(name) { out.push(" ") }
+        i = end
+        if next != '/' && (name == "script" || name == "style") { while i < b.len && !closes(text, i, name) { i += 1 } }
+        from = i
+    }
+    out.push(text[from..b.len])
+    out
+}
+
+/// Just after the tag or comment that starts at `at`, or 0 when it never ends.
+priv fn tag_stop(text: str, at: u64) -> u64 {
+    let b: [u8] = text
+    let i = at + 1
+    if starts_at(text, at, "<!--") {
+        while i < b.len { if starts_at(text, i, "-->") { return i + 3 }; i += 1 }
+        return 0
+    }
+    let quote: u8 = 0
+    while i < b.len {
+        if quote != 0 { if b[i] == quote { quote = 0 } }
+        else if (b[i] == '"' || b[i] == '\'') && b[i - 1] == '=' { quote = b[i] }
+        else if b[i] == '>' { return i + 1 }
+        i += 1
+    }
+    0
+}
+
+/// Tags that can be in the middle of a word. Comments have no name.
+priv fn is_in_line(tag: str) -> bool {
+    match tag {
+        "" | "a" | "abbr" | "b" | "bdi" | "bdo" | "cite" | "code" | "data" | "del" | "dfn" | "em" | "font" | "i" | "ins" | "kbd" | "mark" | "q" | "s" => true
+        "samp" | "small" | "span" | "strike" | "strong" | "sub" | "sup" | "time" | "tt" | "u" | "var" | "wbr" => true
+        _ => false
+    }
+}
+
+/// The words, without the blanks around them.
+priv fn split_words(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let word = ""
+    for c in text.chars() {
+        if !std.text.is_whitespace(c) { std.text.push_char(mut word, c); continue }
+        if !word.is_empty() { out.push(std.mem.take(mut word)) }
+    }
+    if !word.is_empty() { out.push(word) }
+    out
+}
+
+priv fn squish(text: str) -> str { std.text.join(split_words(text), " ") }
+
+/// A dash between two words is no word.
+priv fn word_count(text: str) -> i64 {
+    let n = 0i64
+    for w in split_words(text) { for c in w.chars() { if std.text.is_alphanumeric(c) { n += 1; break } } }
+    n
+}
+
+/// The first `count` words, with `…` when some are left out.
+priv fn words(text: str, count: u64) -> str {
+    let all = split_words(text)
+    if all.len() <= count { return text.clone() }
+    all.truncate(count)
+    "${std.text.join(all, " ")}…"
+}
+
+/// A capital for each word, and small letters for the rest.
+priv fn title(text: str) -> str {
+    let out = ""
+    let inside = false
+    for c in text.chars() {
+        std.text.push_char(mut out, if inside { std.text.lower_char(c) } else { std.text.upper_char(c) })
+        // `it's` is one word, and an accent of its own belongs to its letter.
+        inside = std.text.is_alphanumeric(c) || is_mark(c) || (inside && (c == '\'' || c == 0x2019))
+    }
+    out
+}
+
+priv fn ucfirst(text: str) -> str {
+    let out = ""
+    let first = true
+    for c in text.chars() { std.text.push_char(mut out, if first { std.text.upper_char(c) } else { c }); first = false }
+    out
+}
+
+/// Small letters and digits with `-` between the words. Letters of every language stay.
+priv fn slug(text: str) -> str {
+    let out = ""
+    let gap = false
+    for c in text.chars() {
+        if std.text.is_whitespace(c) || c == '-' || c == '_' { gap = true; continue }
+        if !std.text.is_alphanumeric(c) && !is_mark(c) { continue }
+        if gap && !out.is_empty() { out.push("-") }
+        gap = false
+        std.text.push_char(mut out, std.text.lower_char(c))
+    }
+    out
+}
+
+/// Signs that belong to the letter before them: accents, and those of Indian and Thai scripts.
+priv fn is_mark(c: u32) -> bool { (c >= 0x300 && c <= 0x36F) || (c >= 0x900 && c <= 0xE4E && c != 0x964 && c != 0x965) }

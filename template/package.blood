@@ -3,5 +3,7 @@ Package {
     name: "template"
     version: "0.1.0"
     caps: []
+    // For `&mdash;` and the 2,000 others in `stripTags()`. `md` brings it along anyway.
+    deps: [Dep { name: "html", source: .Blood }]
     test_deps: [Dep { name: "verify", source: .Blood }]
 }

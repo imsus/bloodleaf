@@ -25,8 +25,8 @@ in `templates/`. A dot in a name stands for a folder: `layouts.post` is `templat
 
 | On | Methods |
 | --- | --- |
-| Text | `upper()` `lower()` `limit(20)` `count()` `contains('x')` `date('j F Y')` |
-| Lists | `count()` `first()` `last()` `take(5)` `reverse()` `join(', ')` `contains(x)` |
+| Text | `upper()` `lower()` `limit(20)` `count()` `contains('x')` `date('j F Y')`, and [more](#text) |
+| Lists | `count()` `first()` `last()` `take(5)` `reverse()` `join(', ')` `contains(x)`, and [more](#lists) |
 | Dicts | `count()` `contains('key')` |
 
 [Since v0.8.0] A chain can go on in the next line, when that line starts with the dot.
@@ -80,6 +80,53 @@ A name that no item has is an error, so a typing mistake never gives an empty li
 
 With thousands of pages, don't sort `site.pages` in a layout: that sorts all of them again for every page.
 
+## Text
+
+[Since v0.8.0] These work on every text, and have the names of Laravel's strings. Only `readingTime` is our own.
+
+| Method | Gives |
+| --- | --- |
+| `replace('a', 'b')` | Every `a` changed into `b` |
+| `before('/')`, `after('/')` | What comes before or after the first `/`. Without a `/`, the whole text |
+| `startsWith('/blog/')`, `endsWith('.pdf')` | True or false |
+| `explode(',')` | A list of the parts between the commas |
+| `trim()`, `squish()` | Without spaces around it. `squish` also makes one space of several |
+| `title()`, `ucfirst()` | A capital for each word and small letters for the rest, or only a capital for the first letter |
+| `slug()` | `My first post!` as `my-first-post`, for an `id` or a class. `é` stays `é` |
+| `words(30)` | The first 30 words, with `…` when there are more |
+| `wordCount()`, `readingTime()` | How many words, and how many minutes they take: 200 words a minute, rounded up |
+| `stripTags()` | Only the text of some HTML, on one line |
+| `markdown()` | HTML, made from Markdown |
+
+`page.content` is HTML. `stripTags`, `wordCount` and `readingTime` work on it directly. For the others, take the text out
+first:
+
+```html
+<meta name="description" content="{{ page.extra.description ?? page.content.stripTags().words(30) }}">
+<p>{{ page.content.readingTime() }} min read</p>
+```
+
+- `markdown()` is for text in your settings, such as `{{ site.extra.about.markdown() }}`. It gives whole paragraphs, so
+  put it in a `<div>` and not in a `<p>`. Write its links from the top, such as `/about/`, not `about.md`.
+- Chinese, Japanese and Thai have no spaces between words, so `words`, `wordCount` and `readingTime` don't suit them.
+- The address of a tag's page can differ from `slug()`. Use the `url` in `page.tags`.
+
+## Table of contents
+
+[Since v0.8.0] `page.headings` lists the headings in `page.content`, each with `title`, `level` and `url`. `level` is 2 for
+`## Install`, and `url` is a link such as `#install`:
+
+```html
+<nav>
+  @foreach(page.headings.where('level', '<=', 3) as heading)
+    <a class="level-{{ heading.level }}" href="{{ heading.url }}">{{ heading.title }}</a>
+  @endforeach
+</nav>
+```
+
+A heading without any letter from `a` to `z` or digit, such as `## 日本語`, has no `url` until you
+[give it a name](pages.md#links-to-a-heading): `## 日本語 {#japanese}`.
+
 ## What a template can see
 
 A page uses `templates/page.html`, unless it says `template = "post"` for `templates/post.html`.
@@ -92,6 +139,7 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 | `page.date` | Text such as `2027-01-31`, or nothing |
 | `page.tags` | [Since v0.3.0] The page's [tags](pages.md#tags), each with `title` and `url` |
 | `page.content` | The page's Markdown as HTML |
+| `page.headings` | [Since v0.8.0] The headings in it, for a [table of contents](#table-of-contents) |
 | `page.extra` | What is under `[extra]` in the page |
 | `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
 | `page.pager` | [Since v0.3.0] For a [split list](pages.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |

@@ -1,10 +1,12 @@
 /// What can be called on a value, as in `page.title.upper()`.
 namespace template
 
-priv const METHODS: [str; 28] = [
+priv const METHODS: [str; 44] = [
     "upper", "lower", "limit", "count", "first", "last", "take", "reverse", "join", "contains", "date", "merge", "only",
     "where", "whereIn", "whereNotNull", "firstWhere", "skip", "unique", "sort", "sortBy", "sortByDesc", "groupBy", "chunk",
     "pluck", "sum", "isEmpty", "isNotEmpty",
+    "replace", "trim", "squish", "title", "ucfirst", "slug", "stripTags", "words", "wordCount", "readingTime", "explode",
+    "startsWith", "endsWith", "before", "after", "markdown",
 ]
 
 /// How many values go in the brackets, at least and at most.
@@ -12,8 +14,9 @@ priv fn takes(name: str) -> (u64, u64) {
     match name {
         "limit" | "take" | "join" | "contains" | "date" | "merge" | "only" => (1, 1)
         "whereNotNull" | "skip" | "sortBy" | "sortByDesc" | "chunk" | "pluck" => (1, 1)
+        "words" | "explode" | "startsWith" | "endsWith" | "before" | "after" => (1, 1)
         "where" | "firstWhere" => (2, 3)
-        "whereIn" => (2, 2)
+        "whereIn" | "replace" => (2, 2)
         "groupBy" => (1, 2)
         "unique" | "sum" => (0, 1)
         _ => (0, 0)
@@ -49,6 +52,8 @@ priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, a
         return s.page.bool(yes)
     }
     if look(g.store, s.page, v) is .List { items } && on_list(g, mut s, items.clone(), name, given_values, at)? is .Some(r) { return r }
+    let words: Option<(str, bool)> = match look(g.store, s.page, v) { .Str { text } => .Some((text.clone(), false)), .Html { text } => .Some((text.clone(), true)), _ => .None }
+    if words is .Some(w) && on_text(g, mut s, w.0, w.1, name, given_values, at)? is .Some(r) { return r }
     let d = look(g.store, s.page, v)
     let a = look(g.store, s.page, arg)
     match d {
@@ -107,7 +112,7 @@ priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, a
         _ => {}
     }
     let given = if wanted == 1 { " with ${kind_of(a)}" } else { "" }
-    fail bad_value(at, "`$name` doesn't work on ${kind_of(d)}$given")
+    fail bad_value(at, "`$name` doesn't work on ${kind_of(d)}$given", if d is .Html { .. } { "take the text out of it first: `.stripTags().$name(…)`" } else { "" })
 }
 
 priv fn amount(d: Data, at: u64) -> u64 fails { Fault } {

@@ -59,7 +59,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `promises.blood` | Checks the rules in `promises.toml` on the finished site | `Fs` |
 | `anchors.blood` | Finds links whose part after `#` names nothing on the page they lead to. `links.blood` calls it | none |
 | `neighbours.blood` | Finds the pages before and after a page in its list. `site.blood` calls it | none |
-| `headings.blood` | Gives a heading the name in `{#name}`. `markdown.blood` calls it before and after `md` | none |
+| `headings.blood` | Gives a heading the name in `{#name}`. `markdown.blood` calls it before and after `md`. Lists them for `page.headings` | none |
 | `leftover.blood` | Find code from other generators and blocked HTML that readers would see. `markdown.blood` calls it for each block | none |
 | `hidden.blood` | Finds text that only programs would read, and starts the other checks of the finished site | `Fs` |
 | `history.blood` | Read an earlier version from Git | `Fs` |
@@ -88,7 +88,8 @@ The language works like Laravel's Blade, with both of its styles: sections (`@ex
 `@yield`) and components (`<x-card>`, slots, `@props`). [The documentation](site/content/templates.md) describes it.
 
 It is our own package, `template/`, in this repository's workspace. It takes text and gives HTML,
-has no capabilities, and knows nothing about sites.
+has no capabilities, and knows nothing about sites. It uses the package `html` to read `&mdash;` and the like in
+`stripTags()`, which `md` already brings along. For `markdown()`, the site hands it a function.
 
 ```mermaid
 flowchart LR
@@ -102,7 +103,7 @@ flowchart LR
 | `expression.blood` | Reads what is between `{{ }}` and in brackets |
 | `html.blood` | Knows whether a value is in text, an attribute, a link or a script |
 | `parse.blood` | Builds the tree; finds every mistake that doesn't depend on data |
-| `evaluate.blood`, `methods.blood`, `lists.blood` | Work out values |
+| `evaluate.blood`, `methods.blood`, `lists.blood`, `texts.blood` | Work out values |
 | `render.blood` | `Set`: add, check and render templates |
 | `value.blood` | Data for templates |
 

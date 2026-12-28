@@ -8,6 +8,10 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 - **Lists can be filtered, sorted and grouped,** with the names of Laravel's collections: `where`, `whereIn`,
   `whereNotNull`, `firstWhere`, `skip`, `unique`, `sort`, `sortBy`, `sortByDesc`, `groupBy`, `chunk`, `pluck`, `sum`,
   `isEmpty` and `isNotEmpty`. A chain of them can go on in the next line.
+- **Text has more methods too,** with the names of Laravel's strings: `replace`, `before`, `after`, `startsWith`,
+  `endsWith`, `explode`, `trim`, `squish`, `title`, `ucfirst`, `slug`, `words`, `wordCount`, `stripTags` and `markdown`.
+  `page.content.readingTime()` gives the minutes that a page takes to read.
+- **A table of contents:** `page.headings` lists the headings of a page, with `title`, `level` and `url`.
 
 ## 0.7.0 (2026-12-28)
 

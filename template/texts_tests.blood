@@ -1,0 +1,58 @@
+namespace template
+
+test "text can be changed, with the names of Laravel" {
+    assert wrong([
+        ("[{{ '  a  b '.trim() }}] [{{ \"  a \n b\t\".squish() }}]", "[a  b] [a b]"),
+        ("{{ 'the JSON of élan, it\\'s jean-luc 2nd'.title() }}", "The Json Of Élan, It&#39;s Jean-Luc 2nd"),
+        ("{{ 'it’s'.title() }} {{ ''.title() }}{{ ''.ucfirst() }}{{ 'éa BC'.ucfirst() }}", "It’s Éa BC"),
+        ("{{ 'a.b.c'.replace('.', '-') }} {{ 'v1'.replace('1', 2) }} {{ 'abc'.replace('b', '') }}", "a-b-c v2 ac"),
+        ("{{ 'a/b/c'.before('/') }} {{ 'a/b/c'.after('/') }} {{ 'abc'.before('/') }} {{ 'abc'.after('/') }}", "a b/c abc abc"),
+        ("{{ 'abc'.startsWith('ab') ? 'y' : 'n' }}{{ 'abc'.startsWith('b') ? 'y' : 'n' }}{{ 'abc'.endsWith('bc') ? 'y' : 'n' }}{{ 'abc'.endsWith('b') ? 'y' : 'n' }}", "ynyn"),
+        ("{{ 'a, b,c'.explode(',').count() }}{{ 'a, b'.explode(', ').join('|') }}{{ ''.explode(',').count() }}", "3a|b1"),
+        ("{{ 'one  two three'.words(2) }} {{ 'one two'.words(2) }} [{{ 'one'.words(0) }}] [{{ ''.words(3) }}]", "one two… one two […] []"),
+        ("{{ 'one two - 3 …'.wordCount() }}{{ ''.wordCount() }}", "30"),
+        ("{{ page.title.lower()\n  .before('&')\n  .ucfirst()\n  .trim() }}", "Tom"),
+    ]) == ""
+}
+
+test "a slug keeps the letters of every language" {
+    assert wrong([
+        ("{{ ' Hello,  World_wide - Web! '.slug() }} {{ 'Émile & 日本語 C++'.slug() }} [{{ '!?'.slug() }}]", "hello-world-wide-web émile-日本語-c []"),
+        ("{{ \"e\u{301}te\u{301}\".slug() }} {{ 'हिन्दी'.slug() }} {{ '“Hi” – you'.slug() }}", "e\u{301}te\u{301} हिन्दी hi-you"),
+    ]) == ""
+}
+
+test "tags can be taken out" {
+    for c in [
+        ("<p>One</p>\n<p>T<b>w</b>o &amp; 3 &lt; 4 &mdash; &#x41;</p>", "One Two & 3 < 4 — A"), ("a<br>b<td>c</td><td>d</td>", "a b c d"),
+        ("a<!-- <b> x --><script>if (a<b) \"</p>\"</script><style>b{}</style>c", "a c"), ("<img alt=\"a > b\" src=x>c", "c"),
+        ("1 < 2 <3 a<", "1 < 2 <3 a<"), ("a <b", "a <b"), ("a <!-- b", "a <!-- b"), ("<a title=\"b>c", "<a title=\"b>c"), ("", ""), ("é</p>é", "é é"), ("&amp;lt;b&amp;gt;", "&lt;b&gt;"),
+    ] { std.test.assert_eq(c.0, plain_text(c.0), c.1) }
+    assert wrong([
+        ("{{ page.content.stripTags() }} {{ page.content.stripTags().words(30) }}", "Hi Hi"),
+        // What comes out is text, so it is escaped again.
+        ("{{ page.author.stripTags() }} {{ 'a &amp; <i>b</i> &lt;b>'.stripTags() }}", "Ann a &amp;amp; b &amp;lt;b&gt;"),
+        ("<meta content=\"{{ page.content.stripTags() }}\">", "<meta content=\"Hi\">"),
+        ("{{ page.content.wordCount() }}{{ page.content.readingTime() }}{{ ''.readingTime() }}", "110"),
+    ]) == ""
+    let long = "a ".repeat(200)
+    assert one("{{ '$long'.readingTime() }}{{ '${long}b'.readingTime() }}") == "12"
+}
+
+test "text can become Markdown" {
+    assert wrong([("{{ '*a*'.markdown() }}", "<md>*a*</md>"), ("{{ '*a*'.markdown().stripTags() }}", "*a*")]) == ""
+    assert one("<a title=\"{{ 'a'.markdown() }}\">").contains("HTML can't go here")
+}
+
+test "mistakes with text say what to do" {
+    assert wrong([
+        ("{{ page.content.words(3) }}", "t:1:17: `words` doesn't work on HTML with a number | take the text out of it first: `.stripTags().words(…)`"),
+        ("{{ 'a'.replace('', 'b') }}", "t:1:8: `replace` has nothing to look for | write at least one character between the quotes"),
+        ("{{ 'a'.explode(1) }}", "t:1:8: `explode` looks for text, not a number"),
+        ("{{ 'a'.words('b') }}", "t:1:8: this needs a number of 0 or more, not text"),
+        ("{{ 'a'.replace('b') }}", "t:1:8: `replace` takes two values in its brackets"),
+        ("{{ page.words.trim() }}", "t:1:15: `trim` doesn't work on a number"),
+        ("{{ page.tags.slug() }}", "t:1:14: `slug` doesn't work on a list"),
+        ("{{ 'a'.striptags() }}", ""),
+    ]).contains("did you mean `stripTags`?")
+}

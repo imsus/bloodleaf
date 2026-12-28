@@ -33,9 +33,11 @@ pub struct Globals {
     pub store: Store,
     priv names: Vec<str>,
     priv values: Vec<Ref>,
+    /// Makes HTML that is safe to print, for `markdown()`.
+    priv markdown: fn(str) -> str,
 }
 
-pub fn Globals.new() -> Globals { Globals { store: Store { first: 0, items: [], traced: false }, names: [], values: [] } }
+pub fn Globals.new(markdown: fn(str) -> str) -> Globals { Globals { markdown, store: Store { first: 0, items: [], traced: false }, names: [], values: [] } }
 
 pub fn Globals.set(mut g: Globals, name: str, value: Ref) { g.names.push(name.clone()); g.values.push(value) }
 

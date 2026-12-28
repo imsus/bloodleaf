@@ -17,7 +17,7 @@ priv struct Shared {
 /// `pages` are the ones that are published. Listings are newest first, and pages without a date
 /// come last, by path.
 priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
-    let g = template.Globals.new()
+    let g = globals_for(config)
     let order: Vec<u64> = []
     for i in 0..pages.len() { order.push(i) }
     order.sort_by({ (a: u64, b: u64) -> Ordering => newest_first(pages[a], pages[b]) })
@@ -113,8 +113,9 @@ priv fn page_values(mut s: template.Store, p: Page, own: Short, config: Config, 
     let markdown = if copy_url(p, config) is .Some(u) { s.text(u) } else { s.null() }
     let path = s.text(p.path.clone())
     let draft = s.bool(p.draft)
-    let html = resolve_links(content_html(p, config), p.path, urls)
+    let html = resolve_links(markdown_html(p.body, config.unsafe_html), p.path, urls)
     // Feeds get none, because the CSS of the site isn't there.
+    let headings = heading_values(mut s, html)
     let content = s.html(if config.highlight { with_colours(html) } else { html })
     let extra = extra_value(mut s, p.extra)
     let pages = s.list(listed.clone())
@@ -128,10 +129,10 @@ priv fn page_values(mut s: template.Store, p: Page, own: Short, config: Config, 
     let tags = s.list(named)
     let pager = s.null()
     let feed = if feed_url(p) is .Some(u) { s.text(u) } else { s.null() }
-    [own.title, own.url, address, markdown, path, own.date, draft, tags, content, extra, pages, pager, feed]
+    [own.title, own.url, address, markdown, path, own.date, draft, tags, content, headings, extra, pages, pager, feed]
 }
 
-priv const PAGE_KEYS: [str; 15] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "extra", "pages", "pager", "feed", "previous", "next"]
+priv const PAGE_KEYS: [str; 16] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "headings", "extra", "pages", "pager", "feed", "previous", "next"]
 
 /// The page of a tag has the same names as any page, so that layouts work for both.
 priv fn tag_values(mut s: template.Store, t: Tag, config: Config, title: template.Ref, url: template.Ref, pages: template.Ref) -> Vec<template.Ref> {
@@ -140,8 +141,9 @@ priv fn tag_values(mut s: template.Store, t: Tag, config: Config, title: templat
     let draft = s.bool(false)
     let tags = s.list([])
     let content = s.html("")
+    let headings = s.list([])
     let extra = s.dict([], [])
-    [title, url, address, nothing, nothing, nothing, draft, tags, content, extra, pages, nothing, nothing, nothing, nothing]
+    [title, url, address, nothing, nothing, nothing, draft, tags, content, headings, extra, pages, nothing, nothing, nothing, nothing]
 }
 
 priv fn extra_value(mut s: template.Store, extra: Option<toml.Value>) -> template.Ref {
@@ -169,8 +171,31 @@ priv fn toml_value(mut s: template.Store, v: toml.Value) -> template.Ref {
     }
 }
 
+/// `page.headings`, for a table of contents. Without a name there is nothing to link to, so `url` is nothing.
+priv fn heading_values(mut s: template.Store, html: str) -> template.Ref {
+    let refs: Vec<template.Ref> = []
+    for h in headings_in(html) {
+        let title = s.text(h.title.clone())
+        let url = if h.name is .Some(n) && !n.is_empty() { s.text("#$n") } else { s.null() }
+        let level = s.int(h.level)
+        refs.push(s.dict(["title", "url", "level"], [title, url, level]))
+    }
+    s.list(refs)
+}
+
+/// `markdown()` in a template follows the same settings as pages. A function that is kept can't hold values in
+/// Blood, so there is one for each setting.
+priv fn globals_for(config: Config) -> template.Globals {
+    match (config.unsafe_html, config.highlight) {
+        (false, false) => template.Globals.new({ text => markdown_html(text, false) })
+        (true, false) => template.Globals.new({ text => markdown_html(text, true) })
+        (false, true) => template.Globals.new({ text => with_colours(markdown_html(text, false)) })
+        (true, true) => template.Globals.new({ text => with_colours(markdown_html(text, true)) })
+    }
+}
+
 /// Comments don't go along: readers can't see them, and agents can.
-priv fn content_html(p: Page, config: Config) -> str {
-    let html = render_markdown(p.body, config.unsafe_html).text
-    if config.unsafe_html { without(html, comment_spans(html)) } else { html }
+priv fn markdown_html(text: str, unsafe_html: bool) -> str {
+    let html = render_markdown(text, unsafe_html).text
+    if unsafe_html { without(html, comment_spans(html)) } else { html }
 }

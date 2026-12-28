@@ -64,3 +64,42 @@ test "names never break a page" {
         good
     }
 }
+
+test "templates can list the headings of a page" {
+    provide { std.sys.MemFs } {
+        let list = "@foreach(page.headings as h)[{{ h.level }} {{ h.title }} {{ h.url ?? 'none' }}]@endforeach"
+        example([
+            ("site.toml", "title = \"S\"\nmarkdown.unsafe_html = true\n"),
+            ("templates/page.html", "$list@foreach(page.headings.where('level', 2) as h)<a href=\"{{ h.url ?? '/' }}\">{{ h.title }}</a>@endforeach{{ page.content }}"),
+            ("templates/tag.html", "{{ page.headings.count() }}"),
+            ("content/index.md", page_text("Home", "# A *b* & `<c>`\n\n## Two {#t}\n\n### 日本\n\n```\n## no\n```\n\n<!-- <h2>no</h2> -->\n\n<h2 class=\"x\">Raw &mdash; one</h2>\n\n> ## [In](/)\n> text")),
+            ("content/blog/a.md", "+++\ntitle = \"A\"\ntags = [\"x\"]\n+++\n"),
+        ])?
+        std.test.assert_eq("build", built(false), "")
+        let page = page_of("/")?
+        let made = page.split("<h1")[0].clone()
+        std.test.assert_eq("headings", made, "[1 A b &amp; &lt;c&gt; #a-b-c][2 Two #t][3 日本 none][2 Raw — one none][2 In #in]<a href=\"#t\">Two</a><a href=\"/\">Raw — one</a><a href=\"#in\">In</a>")
+        std.test.assert_eq("tag", page_of("/tags/x/")?, "0")
+    }
+}
+
+test "markdown in a template follows the settings of the site" {
+    provide { std.sys.MemFs } {
+        for unsafe_html in [false, true] {
+            for highlight in [false, true] {
+                example([
+                    ("site.toml", "title = \"S\"\n[markdown]\nunsafe_html = $unsafe_html\nhighlight = $highlight\n[extra]\nbio = \"I *am* <i>x</i> [a](/blog/a/)<!-- c -->\\n\\n```toml\\nword = true\\n```\"\n"),
+                    ("templates/page.html", "{{ site.extra.bio.markdown() }}"),
+                ])?
+                std.test.assert_eq("build", built(false), "")
+                let page = page_of("/")?
+                assert page.starts_with("<p>I <em>am</em> ${if unsafe_html { "<i>x</i>" } else { "&lt;i&gt;x&lt;/i&gt;" }} <a href=\"/blog/a/\">a</a>")
+                assert page.contains("<span class=\"code-") == highlight
+                assert !(unsafe_html && page.contains("<!--"))
+            }
+        }
+        // It doesn't know in which page it is, so these can't be found.
+        std.sys.write_text("site/templates/page.html", "{{ '[a](a.md)'.markdown() }}")?
+        assert built(false).contains("`a.md` leads nowhere")
+    }
+}
