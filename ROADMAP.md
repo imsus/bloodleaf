@@ -177,7 +177,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.4 | YAML frontmatter, evidence, syntax highlighting. Released |
 | 0.5 | What [moving a real site](docs/TRIAL.md) showed: report leftover code and blocked HTML, dates with a time, `.markdown` files, old addresses that send people on, own names for headings. Released |
 | 0.6 | Check that links to a heading lead to one that is there, links to the previous and next post. Released |
-| 0.7 | Faster builds over an earlier site: only write what changed, and [the benchmark](docs/BENCHMARK.md) measured again (built) |
+| 0.7 | Faster builds over an earlier site: only write what changed, and [the benchmark](docs/BENCHMARK.md) measured again. Released |
 | 0.8 | What [someone new](docs/FIRST_TRY.md) stumbles over |
 | Later | Collection schemas, MCP server, [versions in the links to CSS and pictures](#changed-css-and-pictures-later) |
 | Only if needed | Incremental builds, extensions |
