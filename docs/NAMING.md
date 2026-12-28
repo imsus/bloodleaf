@@ -1,9 +1,9 @@
 # Naming
 
-Checked 2026-12-27.
+Checked 2026-12-27, and domains and trademarks on 2026-12-28.
 
 **Decision: Bloodleaf**, with the command `bloodleaf`. A leaf is a page, so the name says what the
-tool makes, and I found no Blood project using it. The trademark check below is still open.
+tool makes, and I found no Blood project using it. A first [trademark search](#trademarks) found nothing either.
 
 | Name | Other Blood projects | npm, crates.io, Homebrew | Verdict |
 | --- | --- | --- | --- |
@@ -20,10 +20,25 @@ tool makes, and I found no Blood project using it. The trademark check below is 
 
 - **GitHub:** the usernames `bloodleaf`, `bloodstone` and `bloodpress` are all taken. An
   organisation would need a variant.
-- **Domains:** `bloodleaf.dev` and `bloodstone.build` had no registration record, which suggests they
-  are free. A registrar has the final word. `bloodstone.dev`, `.com` and `.org` are registered, as
-  are `bloodpress.dev`, `.com` and `.org`.
-- **Trademarks:** not searched. Do this before spending money on the name.
+- **Domains:** `bloodleaf.dev`, `.org`, `.net`, `.io` and `bloodstone.build` had no registration record, which
+  suggests they are free. A registrar has the final word. `bloodleaf.com` is for sale by a dealer. `bloodstone.dev`,
+  `.com` and `.org` are registered, as are `bloodpress.dev`, `.com` and `.org`.
+
+## Trademarks
+
+A first search on 2026-12-28, not legal advice. "Redleaf", which exists, was found in all three registers, so an empty
+answer means something.
+
+| Register | "Bloodleaf" | "Blood Leaf" |
+| --- | --- | --- |
+| [United States](https://tmsearch.uspto.gov) | None | One for alcoholic drinks, abandoned |
+| [TMview](https://www.tmdn.org/tmview/), for Europe and many other countries | None | The same one. Four others only contain both words |
+| [Indonesia](https://pdki-indonesia.dgip.go.id) | None | Not searched |
+
+Not covered: names that only look or sound alike, the [international register](https://branddb.wipo.int/), whose page
+didn't load, and names in use without being registered. A web search found no software or company called Bloodleaf.
+
+Ask a trademark lawyer before spending real money on the name or selling something under it.
 
 ## Identity
 

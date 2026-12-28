@@ -157,7 +157,8 @@ gets no ID. Our own renderer in 0.2 fixes this.
 **Released as 0.1.0.** CI passes on macOS and Linux. Still open:
 
 - Let someone who hasn't seen the project follow the README. We moved [a real site](docs/TRIAL.md) ourselves.
-- Search for trademarks.
+- Ask a trademark lawyer before spending real money on the name. A [first search](docs/NAMING.md#trademarks) found
+  nothing.
 
 - **Objective:** someone else can use it.
 - **Files:** `README.md`, `LICENSE`, `examples/blog/`, release workflow.
