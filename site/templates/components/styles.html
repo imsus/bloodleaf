@@ -149,12 +149,26 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 /* Green when visitors get what you wrote. */
 .browser > p::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.55rem; border-radius: 50%; background: #c98a1b; }
 .browser > .new::before { background: #3d9a50; }
-/* A small page, always light, such as a browser would show it. */
-.mini { padding: 0.8rem 1rem; border-radius: 6px; background: #fff; color: #222; box-shadow: 0 0 0 1px rgb(42 15 26 / 0.08); font-size: 0.95rem; line-height: 1.5; }
-.mini div { display: flex; gap: 1rem; color: #1f5f8b; font-size: 0.85rem; }
-.mini b { display: block; margin-top: 0.4rem; font-size: 1.2rem; }
-.mini small { display: block; margin-top: 0.3rem; color: #666; font-size: 0.85rem; }
-.mini mark { padding: 0.05em 0.25em; border-radius: 3px; background: #c9efcf; color: #17401f; }
+/* The page of the café, with a look of its own: an awning, and a heron by a pond. In the dark it is night there. */
+.browser { container-type: inline-size; }
+.mini { --red: light-dark(#9c1233, #a62a48); --cream: light-dark(#f6dfb6, #e9d3ae); --water: light-dark(#a9cdd2, #1d3a4a); position: relative; min-height: 11.4rem; padding: 1.5rem 1.1rem 0.9rem; border-radius: 6px; background: light-dark(#fffaf1, #14191f); color: light-dark(#33231c, #e8e0d4); box-shadow: 0 0 0 1px light-dark(rgb(42 15 26 / 0.1), rgb(255 255 255 / 0.1)); font-size: 0.95rem; line-height: 1.5; overflow: hidden; }
+/* The awning: stripes that end in round flaps. */
+.mini div::before { content: ""; position: absolute; inset: 0 0 auto; height: 0.95rem; background: radial-gradient(circle at 0.5rem 0, var(--red) 0.48rem, transparent 0.5rem) 0 0.4rem / 2rem 0.5rem repeat-x, radial-gradient(circle at 1.5rem 0, var(--cream) 0.48rem, transparent 0.5rem) 0 0.4rem / 2rem 0.5rem repeat-x, repeating-linear-gradient(90deg, var(--red) 0 1rem, var(--cream) 1rem 2rem) 0 0 / 100% 0.45rem no-repeat; }
+.mini div { display: flex; align-items: baseline; gap: 1.1rem; padding-bottom: 0.5rem; border-bottom: 1px solid light-dark(#eadfce, #2c343c); color: light-dark(#7a2438, #f0a9b6); font-size: 0.88rem; }
+.mini div span:first-child { margin-right: auto; color: light-dark(#5c1023, #f3e3c6); font: 600 1.15rem var(--serif); }
+.mini b { display: block; margin-top: 0.8rem; font: 600 1.6rem/1.2 var(--serif); }
+.mini :is(b, p, small) { margin-right: 46%; }
+.mini small { display: block; margin-top: 0.6rem; color: light-dark(#6f5a4c, #b3a898); font-size: 0.88rem; }
+.mini mark { padding: 0.05em 0.25em; border-radius: 3px; background: light-dark(#c9efcf, #2c5a38); color: light-dark(#17401f, #dff5e2); }
+/* The sky with a sun or a moon, and the water. */
+.mini::before, .mini::after { content: ""; position: absolute; right: 1.1rem; bottom: 1rem; width: 42%; height: 6.2rem; }
+.mini::before { border-radius: 6px; background: radial-gradient(circle at 24% 34%, light-dark(#f6b95c, #f2ead2) 0.6rem, transparent 0.65rem), linear-gradient(light-dark(#fde3bd, #1a2536) 68%, var(--water) 68%); }
+.mini::after { background: light-dark(#4b2a36, #070b10); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath d='M38 24 72 19q9-3 14 3 5 7-1 15-7 8-5 15 3 8 0 15-6 14-26 17-14 2-34 14 5-22 21-31 13-8 25-9 6-1 5-7-1-7 5-14 5-6 1-10-4-3-9 0Z'/%3E%3Cpath d='M82 21q9-1 15 5-8-1-14 1ZM55 82h2.4v30H55ZM63 80h2.4v32H63Z'/%3E%3Cpath d='M12 120q1-32-4-58 8 26 7 58ZM18 120q0-24 7-42-3 20-4 42ZM5 120q-1-16-5-28 7 12 8 28ZM106 120q-1-30 5-50-1 22-2 50ZM112 120q1-20 8-32-5 16-5 32Z'/%3E%3C/svg%3E") right 1rem bottom / auto 100% no-repeat; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath d='M38 24 72 19q9-3 14 3 5 7-1 15-7 8-5 15 3 8 0 15-6 14-26 17-14 2-34 14 5-22 21-31 13-8 25-9 6-1 5-7-1-7 5-14 5-6 1-10-4-3-9 0Z'/%3E%3Cpath d='M82 21q9-1 15 5-8-1-14 1ZM55 82h2.4v30H55ZM63 80h2.4v32H63Z'/%3E%3Cpath d='M12 120q1-32-4-58 8 26 7 58ZM18 120q0-24 7-42-3 20-4 42ZM5 120q-1-16-5-28 7 12 8 28ZM106 120q-1-30 5-50-1 22-2 50ZM112 120q1-20 8-32-5 16-5 32Z'/%3E%3C/svg%3E") right 1rem bottom / auto 100% no-repeat; }
+@container (max-width: 24rem) {
+  .mini { padding-bottom: 6.6rem; }
+  .mini :is(b, p, small) { margin-right: 0; }
+  .mini::before, .mini::after { right: 0; bottom: 0; width: 100%; height: 5.6rem; border-radius: 0; }
+}
 
 /* "Break this site". The choice is a radio button, so it works without a script. */
 .try { min-width: 0; margin: 0; padding: 0; border: 0; }

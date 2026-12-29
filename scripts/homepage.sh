@@ -18,14 +18,14 @@ printf '+++\ntitle = "Welcome"\n+++\n\nBreakfast by the pond, every day from eig
 printf '+++\ntitle = "Menu"\n+++\n\nBread, soup and cake.\n' >content/menu.md
 printf '+++\ntitle = "Visit us"\n+++\n\nBehind the old mill.\n' >content/visit.md
 cat >templates/page.html <<'X'
-<nav>
-  <a href="/">Home</a>
+<header>
+  <a href="/">{{ site.title }}</a>
   <a href="/menu/">Menu</a>
   <a href="/visit/">Visit us</a>
-</nav>
+</header>
 <h1>{{ page.title }}</h1>
 {{ page.content }}
-<footer>Coffee {{ site.extra.coffee }}</footer>
+<footer>Fresh coffee {{ site.extra.coffee }}</footer>
 X
 printf 'public/\n' >.gitignore
 
@@ -39,7 +39,7 @@ g commit -qm site
 
 html() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 # The page as visitors see it, without links that would lead out of the example.
-shown() { sed -E 's#<a href="[^"]*">([^<]*)</a>#<span>\1</span>#g; s#<(/?)nav>#<\1div>#g; s#<h1>(.*)</h1>#<b>\1</b>#; s#<(/?)footer>#<\1small>#g' public/index.html; }
+shown() { sed -E 's#<a href="[^"]*">([^<]*)</a>#<span>\1</span>#g; s#<(/?)header>#<\1div>#g; s#<h1>(.*)</h1>#<b>\1</b>#; s#<(/?)footer>#<\1small>#g' public/index.html; }
 
 # What the program says, with the lines that matter in colour.
 said() {

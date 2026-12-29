@@ -19,56 +19,56 @@ templates/page.html:6:13: <mark>there is no `titel`</mark> in this (on the page 
 <ins>  fix: did you mean `title`?</ins>
 </code></pre>
 <div class="browser"><p class="old">The build stopped. Visitors <strong>still see the old page</strong>.</p><div class="mini"><div>
-  <span>Home</span>
+  <span>Heron Café</span>
   <span>Menu</span>
   <span>Visit us</span>
 </div>
 <b>Welcome</b>
 <p>Breakfast by the pond, every day from eight.</p>
 
-<small>Coffee €3</small></div></div>
+<small>Fresh coffee €3</small></div></div>
 </div>
 <div class="panel try-gone">
 <p class="file">content/visit.md, deleted</p>
 <pre class="edit"><code><del>- title = "Visit us"</del>
 <del>- Behind the old mill.</del></code></pre>
 <pre class="said" tabindex="0" aria-label="What Bloodleaf says"><code><span class="typed">bloodleaf diff main</span>
-Compared with main (fc6eb3f): 0 changed, 0 added, 1 removed
+Compared with main (ef78674): 0 changed, 0 added, 1 removed
 
 <b>Look at these first</b>
   <mark>/visit/ is gone</mark>, but 2 pages still link to it: /, /menu/
 </code></pre>
 <div class="browser"><p class="old">The build stopped. Visitors <strong>still see the old page</strong>.</p><div class="mini"><div>
-  <span>Home</span>
+  <span>Heron Café</span>
   <span>Menu</span>
   <span>Visit us</span>
 </div>
 <b>Welcome</b>
 <p>Breakfast by the pond, every day from eight.</p>
 
-<small>Coffee €3</small></div></div>
+<small>Fresh coffee €3</small></div></div>
 </div>
 <div class="panel try-price">
 <p class="file">site.toml</p>
 <pre class="edit"><code><del>- coffee = "€3"</del>
 <ins>+ coffee = "€4"</ins></code></pre>
 <pre class="said" tabindex="0" aria-label="What Bloodleaf says"><code><span class="typed">bloodleaf diff main</span>
-Compared with main (fc6eb3f): 3 changed, 0 added, 0 removed
+Compared with main (ef78674): 3 changed, 0 added, 0 removed
 
 site.toml:4
   3 times: /, /menu/, /visit/
-<del>    - Coffee €3</del>
-<ins>    + Coffee €4</ins>
+<del>    - Fresh coffee €3</del>
+<ins>    + Fresh coffee €4</ins>
 </code></pre>
 <div class="browser"><p class="new">All is well. Visitors <strong>see the new price</strong>.</p><div class="mini"><div>
-  <span>Home</span>
+  <span>Heron Café</span>
   <span>Menu</span>
   <span>Visit us</span>
 </div>
 <b>Welcome</b>
 <p>Breakfast by the pond, every day from eight.</p>
 
-<small>Coffee <mark>€4</mark></small></div></div>
+<small>Fresh coffee <mark>€4</mark></small></div></div>
 </div>
 </div>
 </div>

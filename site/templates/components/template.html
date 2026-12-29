@@ -1,22 +1,22 @@
 {{-- Made by homepage.sh. Change that, and not this file. --}}
 @verbatim
 <div class="window"><p class="file">templates/page.html</p>
-<pre class="edit" tabindex="0" aria-label="templates/page.html"><code>&lt;nav&gt;
-  &lt;a href="/"&gt;Home&lt;/a&gt;
+<pre class="edit" tabindex="0" aria-label="templates/page.html"><code>&lt;header&gt;
+  &lt;a href="/"&gt;<b>{{ site.title }}</b>&lt;/a&gt;
   &lt;a href="/menu/"&gt;Menu&lt;/a&gt;
   &lt;a href="/visit/"&gt;Visit us&lt;/a&gt;
-&lt;/nav&gt;
+&lt;/header&gt;
 &lt;h1&gt;<b>{{ page.title }}</b>&lt;/h1&gt;
 <b>{{ page.content }}</b>
-&lt;footer&gt;Coffee <b>{{ site.extra.coffee }}</b>&lt;/footer&gt;</code></pre>
+&lt;footer&gt;Fresh coffee <b>{{ site.extra.coffee }}</b>&lt;/footer&gt;</code></pre>
 <div class="browser"><p class="new">The page it makes</p><div class="mini"><div>
-  <span>Home</span>
+  <span>Heron Café</span>
   <span>Menu</span>
   <span>Visit us</span>
 </div>
 <b>Welcome</b>
 <p>Breakfast by the pond, every day from eight.</p>
 
-<small>Coffee €3</small></div></div>
+<small>Fresh coffee €3</small></div></div>
 </div>
 @endverbatim
