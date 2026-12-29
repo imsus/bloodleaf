@@ -44,3 +44,12 @@ priv fn leave_out(mut out: str, body: str, mut done: u64, comment: (u64, u64)) {
     out.push(body[done..comment.0])
     done = comment.1
 }
+
+/// Adds the copies, for pages that have one.
+priv fn add_copies(mut out: Vec<Output>, site: Site, config: Config, urls: Map<str, str>) {
+    for p in site.pages {
+        let url = copy_url(p, config) ?? continue
+        let file = std.path.join(under(site.dir, "content"), p.path)
+        out.push(Output { path: url[1..url.len].clone(), content: .Text { text: markdown_copy(p, config, urls) }, inputs: [file, under(site.dir, "site.toml")] })
+    }
+}

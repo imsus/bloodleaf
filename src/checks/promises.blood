@@ -18,6 +18,25 @@ priv fn check_promises(site: Site, outputs: Vec<Output>) -> Vec<Problem> needs {
     let files: Map<str, u64> = Map.new()
     for i in 0..outputs.len() { files.insert(outputs[i].path.clone(), i) }
     let shared = share(config, site.pages, site.tags, contents(site.pages))
+    let pages = read_pages(site, shared, outputs, files)
+    for p in site.promises {
+        check_must_exist(site, files, file, p, mut out)
+        if !p.is_about_pages() { continue }
+        let covered: Vec<u64> = []
+        for i in 0..pages.len() { if p.covers(pages[i].job.url) { covered.push(i) } }
+        if covered.is_empty() {
+            out.push(Problem { code: "promise-no-pages", file: file.clone(), at: p.place(if p.pages.is_empty() { "except" } else { "pages" }), message: "the promise \"${p.name}\" is about no page at all", fix: .Some("correct the addresses in `pages` and `except`") })
+            continue
+        }
+        check_must_have(site, p, pages, covered, mut out)
+        check_must_say(file, p, pages, covered, mut out)
+        check_must_not_say(site, config, shared, file, p, pages, covered, mut out)
+    }
+    out
+}
+
+/// All pages. Their text is only read when a promise is about text.
+priv fn read_pages(site: Site, shared: Shared, outputs: Vec<Output>, files: Map<str, u64>) -> Vec<ReadPage> {
     let texts = site.promises.any({ p => !p.must_say.is_empty() || !p.must_not_say.is_empty() })
     let pages: Vec<ReadPage> = []
     for job in jobs(site, shared) {
@@ -28,73 +47,79 @@ priv fn check_promises(site: Site, outputs: Vec<Output>) -> Vec<Problem> needs {
         }
         pages.push(page)
     }
+    pages
+}
+
+/// The end of each message.
+priv fn against(p: Promise) -> str { "against the promise \"${p.name}\"" }
+
+priv fn check_must_exist(site: Site, files: Map<str, u64>, file: str, p: Promise, mut out: Vec<Problem>) {
+    for url in p.must_exist {
+        let t = target(url, "/") ?? ""
+        if is_published(files, t) { continue }
+        let draft = hidden_draft(site, .None, t)
+        out.push(Problem {
+            code: "promise-broken", file: file.clone(), at: p.place("must_exist"), message: "`$url` isn't on the site${if draft { ", because it is a draft" } else { "" }}, ${against(p)}",
+            fix: .Some(if draft { "publish the draft, or add --drafts" } else { "bring the page back, so that links to it keep working" }),
+        })
+    }
+}
+
+priv fn check_must_have(site: Site, p: Promise, pages: Vec<ReadPage>, covered: Vec<u64>, mut out: Vec<Problem>) {
+    if p.must_have.is_empty() { return }
     let sources: Map<str, u64> = Map.new()
     for i in 0..site.pages.len() { sources.insert(site.pages[i].url.clone(), i) }
-    for p in site.promises {
-        let against = "against the promise \"${p.name}\""
-        for url in p.must_exist {
-            let t = target(url, "/") ?? ""
-            if is_published(files, t) { continue }
-            let draft = hidden_draft(site, .None, t)
-            out.push(Problem {
-                code: "promise-broken", file: file.clone(), at: p.place("must_exist"), message: "`$url` isn't on the site${if draft { ", because it is a draft" } else { "" }}, $against",
-                fix: .Some(if draft { "publish the draft, or add --drafts" } else { "bring the page back, so that links to it keep working" }),
-            })
+    for name in p.must_have {
+        let lacking: Vec<str> = []
+        for i in covered {
+            // The page of a tag has no file, and the other parts of a list have the same file as the first.
+            if sources.get_view(pages[i].job.url) is .Some(n) && !has_setting(site.pages[n], name) { lacking.push(pages[i].job.source.clone()) }
         }
-        if !p.is_about_pages() { continue }
-        let covered: Vec<u64> = []
-        for i in 0..pages.len() { if p.covers(pages[i].job.url) { covered.push(i) } }
-        if covered.is_empty() {
-            out.push(Problem { code: "promise-no-pages", file: file.clone(), at: p.place(if p.pages.is_empty() { "except" } else { "pages" }), message: "the promise \"${p.name}\" is about no page at all", fix: .Some("correct the addresses in `pages` and `except`") })
-            continue
-        }
-        for name in p.must_have {
-            let lacking: Vec<str> = []
-            for i in covered {
-                // The page of a tag has no file, and the other parts of a list have the same file as the first.
-                if sources.get_view(pages[i].job.url) is .Some(n) && !has_setting(site.pages[n], name) { lacking.push(pages[i].job.source.clone()) }
-            }
-            for i in 0..std.num.min(lacking.len(), MOST_BROKEN) {
-                let more = if i + 1 == MOST_BROKEN && lacking.len() > MOST_BROKEN { ". The same goes for ${counted(lacking.len() - MOST_BROKEN, "other page")}" } else { "" }
-                out.push(Problem { code: "promise-broken", file: lacking[i].clone(), message: "this page has no `$name`, $against$more", fix: .Some("add it at the top of the file") })
-            }
-        }
-        for text in p.must_say {
-            let wanted = one_line(text)
-            let lacking: Vec<str> = []
-            for i in covered { if !pages[i].shown.contains(wanted) { lacking.push(pages[i].job.url.clone()) } }
-            if lacking.is_empty() { continue }
-            out.push(Problem {
-                code: "promise-broken", file: file.clone(), at: p.place("must_say"), message: "\"$wanted\" isn't on ${some(lacking)}, $against",
-                fix: .Some("put it back, often in a template, or add the page to `except`"),
-            })
-        }
-        for text in p.must_not_say {
-            let unwanted = one_line(text)
-            let having: Vec<u64> = []
-            for i in covered { if pages[i].shown.contains(unwanted) || pages[i].said.contains(unwanted) { having.push(i) } }
-            // The same line can print it on many pages.
-            let places: Vec<(str, Option<u64>)> = []
-            let on: Vec<Vec<str>> = []
-            for i in having[0..std.num.min(having.len(), MOST_TRACED)] {
-                let job = pages[i].job
-                for s in written_at(site, config, shared, job, unwanted) {
-                    let known = for n in 0..places.len() { if places[n].0 == s.0 && places[n].1 == s.1 { break Option<u64>.Some(n) } } else { Option<u64>.None }
-                    if known is .Some(n) { add_once(mut on[n], job.url); continue }
-                    places.push((s.0.clone(), s.1))
-                    on.push([job.url.clone()])
-                }
-            }
-            for n in 0..places.len() {
-                let more = if n + 1 == places.len() && having.len() > MOST_TRACED { ". It is on ${counted(having.len() - MOST_TRACED, "more page")} too" } else { "" }
-                out.push(Problem {
-                    code: "promise-broken", file: places[n].0.clone(), at: if places[n].1 is .Some(line) { .Some(Position { line, column: 1 }) } else { .None },
-                    message: "\"$unwanted\" is on ${some(on[n])}, $against$more", fix: .Some("change it, or add the page to `except` in $file"),
-                })
-            }
+        for i in 0..std.num.min(lacking.len(), MOST_BROKEN) {
+            let more = if i + 1 == MOST_BROKEN && lacking.len() > MOST_BROKEN { ". The same goes for ${counted(lacking.len() - MOST_BROKEN, "other page")}" } else { "" }
+            out.push(Problem { code: "promise-broken", file: lacking[i].clone(), message: "this page has no `$name`, ${against(p)}$more", fix: .Some("add it at the top of the file") })
         }
     }
-    out
+}
+
+priv fn check_must_say(file: str, p: Promise, pages: Vec<ReadPage>, covered: Vec<u64>, mut out: Vec<Problem>) {
+    for text in p.must_say {
+        let wanted = one_line(text)
+        let lacking: Vec<str> = []
+        for i in covered { if !pages[i].shown.contains(wanted) { lacking.push(pages[i].job.url.clone()) } }
+        if lacking.is_empty() { continue }
+        out.push(Problem {
+            code: "promise-broken", file: file.clone(), at: p.place("must_say"), message: "\"$wanted\" isn't on ${some(lacking)}, ${against(p)}",
+            fix: .Some("put it back, often in a template, or add the page to `except`"),
+        })
+    }
+}
+
+/// Reports each line that prints the text, with the pages it is on. The same line can print it on many pages.
+priv fn check_must_not_say(site: Site, config: Config, shared: Shared, file: str, p: Promise, pages: Vec<ReadPage>, covered: Vec<u64>, mut out: Vec<Problem>) needs { std.sys.Fs } {
+    for text in p.must_not_say {
+        let unwanted = one_line(text)
+        let having: Vec<u64> = []
+        for i in covered { if pages[i].shown.contains(unwanted) || pages[i].said.contains(unwanted) { having.push(i) } }
+        let places: Vec<(str, Option<u64>)> = []
+        let on: Vec<Vec<str>> = []
+        for i in having[0..std.num.min(having.len(), MOST_TRACED)] {
+            let job = pages[i].job
+            for s in written_at(site, config, shared, job, unwanted) {
+                let known = for n in 0..places.len() { if places[n].0 == s.0 && places[n].1 == s.1 { break Option<u64>.Some(n) } } else { Option<u64>.None }
+                if known is .Some(n) { add_once(mut on[n], job.url); continue }
+                places.push((s.0.clone(), s.1))
+                on.push([job.url.clone()])
+            }
+        }
+        for n in 0..places.len() {
+            let more = if n + 1 == places.len() && having.len() > MOST_TRACED { ". It is on ${counted(having.len() - MOST_TRACED, "more page")} too" } else { "" }
+            out.push(Problem {
+                code: "promise-broken", file: places[n].0.clone(), at: if places[n].1 is .Some(line) { .Some(Position { line, column: 1 }) } else { .None },
+                message: "\"$unwanted\" is on ${some(on[n])}, ${against(p)}$more", fix: .Some("change it, or add the page to `except` in $file"),
+            })
+        }
+    }
 }
 
 /// Where the text is written that this page shows, once for each place.

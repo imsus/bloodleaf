@@ -28,18 +28,23 @@ priv fn method_exists(name: str) -> bool {
     false
 }
 
-priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, at: u64) -> Ref fails { Fault } {
+/// Whether there is such a method, and whether it takes that many values. Answers with the most it takes.
+priv fn check_method(name: str, given: u64, at: u64) -> u64 fails { Fault } {
     if !method_exists(name) {
         let known: Vec<str> = []
         for m in METHODS { known.push(m.clone()) }
         fail bad_name(at, "there is no method `$name`", did_you_mean(name, known, "there are: ${std.text.join(known, ", ")}"))
     }
     let (least, most) = takes(name)
-    if args.len() < least || args.len() > most {
+    if given < least || given > most {
         let wanted = match (least, most) { (0, 0) => "nothing", (1, 1) => "one value", (2, 2) => "two values", (0, _) => "nothing or one value", (1, _) => "one or two values", _ => "two or three values" }
         fail bad_value(at, "`$name` takes $wanted in its brackets")
     }
-    let wanted = most
+    most
+}
+
+priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, at: u64) -> Ref fails { Fault } {
+    let wanted = check_method(name, args.len(), at)?
     let v = evaluate(g, mut s, base)?
     if name == "merge" { return merge(g, mut s, v, args[0], at)? }
     let given_values: Vec<Ref> = []
@@ -54,6 +59,7 @@ priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, a
     if look(g.store, s.page, v) is .List { items } && on_list(g, mut s, items.clone(), name, given_values, at)? is .Some(r) { return r }
     let words: Option<(str, bool)> = match look(g.store, s.page, v) { .Str { text } => .Some((text.clone(), false)), .Html { text } => .Some((text.clone(), true)), _ => .None }
     if words is .Some(w) && on_text(g, mut s, w.0, w.1, name, given_values, at)? is .Some(r) { return r }
+    if look(g.store, s.page, v) is .List { .. } && on_any_list(g, mut s, v, name, arg, at)? is .Some(r) { return r }
     let d = look(g.store, s.page, v)
     let a = look(g.store, s.page, arg)
     match d {
@@ -64,34 +70,6 @@ priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, a
             "count" => { let n = std.text.char_count(text).to_i64(); return s.page.int(n) }
             "contains" => if a is .Str { text: part } { let yes = text.contains(part); return s.page.bool(yes) }
             "date" => if a is .Str { text: format } { let out = date(text, format, at)?; return s.page.text(out) }
-            _ => {}
-        }
-        .List { items } => match name {
-            "count" => { let n = items.len().to_i64(); return s.page.int(n) }
-            "first" | "last" => {
-                if items.is_empty() { return s.page.null() }
-                return if name == "first" { items[0] } else { items[items.len() - 1] }
-            }
-            "take" => {
-                let out: Vec<Ref> = []
-                let n = std.num.min(amount(a, at)?, items.len())
-                for i in 0..n { out.push(items[i]) }
-                return s.page.list(out)
-            }
-            "reverse" => { let out = items.clone(); out.reverse(); return s.page.list(out) }
-            "join" => if a is .Str { text: between } {
-                let out = ""
-                for i in 0..items.len() {
-                    if i > 0 { out.push(between) }
-                    out.push(printable(look(g.store, s.page, items[i]), at)?)
-                }
-                return s.page.text(out)
-            }
-            "contains" => {
-                let yes = false
-                for item in items { if is_equal(look(g.store, s.page, item), a, at)? { yes = true } }
-                return s.page.bool(yes)
-            }
             _ => {}
         }
         .Dict { keys, .. } => match name {
@@ -113,6 +91,38 @@ priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, a
     }
     let given = if wanted == 1 { " with ${kind_of(a)}" } else { "" }
     fail bad_value(at, "`$name` doesn't work on ${kind_of(d)}$given", if d is .Html { .. } { "take the text out of it first: `.stripTags().$name(…)`" } else { "" })
+}
+
+/// Methods that need nothing from the items of a list but the items. The others are in `lists.blood`.
+priv fn on_any_list(g: Globals, mut s: State, list: Ref, name: str, arg: Ref, at: u64) -> Option<Ref> fails { Fault } {
+    let .List { items } = look(g.store, s.page, list) else { return .None }
+    let a = look(g.store, s.page, arg)
+    let out = match name {
+        "count" => { let n = items.len().to_i64(); s.page.int(n) }
+        "first" => if items.is_empty() { s.page.null() } else { items[0] }
+        "last" => if items.is_empty() { s.page.null() } else { items[items.len() - 1] }
+        "take" => {
+            let n = std.num.min(amount(a, at)?, items.len())
+            s.page.list(items[0..n].to_vec())
+        }
+        "reverse" => { let back = items.clone(); back.reverse(); s.page.list(back) }
+        "join" => {
+            let .Str { text: between } = a else { return .None }
+            let text = ""
+            for i in 0..items.len() {
+                if i > 0 { text.push(between) }
+                text.push(printable(look(g.store, s.page, items[i]), at)?)
+            }
+            s.page.text(text)
+        }
+        "contains" => {
+            let yes = false
+            for item in items { if is_equal(look(g.store, s.page, item), a, at)? { yes = true } }
+            s.page.bool(yes)
+        }
+        _ => return .None
+    }
+    .Some(out)
 }
 
 priv fn amount(d: Data, at: u64) -> u64 fails { Fault } {

@@ -98,26 +98,7 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
                     find_blocked(body[at.start..at.end], at.start, unsafe_html, mut c.leftovers)
                     for s in comment_spans(body[at.start..at.end]) { comments.push((at.start + s.0, at.start + s.1)) }
                 }
-                .Table { text, layout } => {
-                    let table = text.slice(batch.text)
-                    for n in layout.start..layout.end {
-                        inlines.parse_cell(batch.columns[n].cell.slice(table), { ev => c.inline(ev, body, at, mut from) })
-                    }
-                    let cells: Vec<md.Span> = []
-                    let row_at = text.start + layout.body
-                    for row in std.text.lines(std.text.from_utf8_slice(table[layout.body..table.len]) ?? "") {
-                        md.split_table_row(row, mut cells)
-                        for n in layout.end - layout.start..cells.len() {
-                            let lost = std.text.from_utf8_slice(cells[n].slice(row)) ?? ""
-                            if lost.trim().is_empty() { continue }
-                            let place = batch.source_span(md.Span { start: row_at + cells[n].start, end: row_at + cells[n].end })
-                            cells_lost.push(c.hidden(body, place.start, "this cell is outside the table, so readers don't see it", "give the table one more column, or write \\| for a | that is text"))
-                            break
-                        }
-                        row_at += row.len + 1
-                        for cell in cells { inlines.parse_cell(cell.slice(row), { ev => c.inline(ev, body, at, mut from) }) }
-                    }
-                }
+                .Table { text, layout } => c.table(batch, mut inlines, text, layout, body, at, mut from, mut cells_lost)
                 .Code { .. } => code.push(at)
                 _ => {}
             }
@@ -133,16 +114,47 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
     // Copies of the page leave these out as well.
     for n in names { comments.push((n.start, n.end)) }
     comments.sort_by({ (a: (u64, u64), b: (u64, u64)) -> Ordering => a.0.cmp(b.0) })
-    let notes: Vec<Problem> = []
+    Found { leftovers: c.leftover_problems(body), links: c.links.clone(), definitions: find_definitions(body, code), comments, cells: cells_lost, notes: c.unused_lines(body, shown) }
+}
+
+/// Looks at the cells of a table. Those outside its columns go to `lost`, because HTML leaves them out.
+priv fn Checker.table(mut c: Checker, batch: md.Batch, mut inlines: md.Inlines, text: md.Span, layout: md.TableLayout, body: str, at: md.Span, mut from: u64, mut lost: Vec<Problem>) {
+    let table = text.slice(batch.text)
+    for n in layout.start..layout.end {
+        inlines.parse_cell(batch.columns[n].cell.slice(table), { ev => c.inline(ev, body, at, mut from) })
+    }
+    let cells: Vec<md.Span> = []
+    let row_at = text.start + layout.body
+    for row in std.text.lines(std.text.from_utf8_slice(table[layout.body..table.len]) ?? "") {
+        md.split_table_row(row, mut cells)
+        for n in layout.end - layout.start..cells.len() {
+            let outside = std.text.from_utf8_slice(cells[n].slice(row)) ?? ""
+            if outside.trim().is_empty() { continue }
+            let place = batch.source_span(md.Span { start: row_at + cells[n].start, end: row_at + cells[n].end })
+            lost.push(c.hidden(body, place.start, "this cell is outside the table, so readers don't see it", "give the table one more column, or write \\| for a | that is text"))
+            break
+        }
+        row_at += row.len + 1
+        for cell in cells { inlines.parse_cell(cell.slice(row), { ev => c.inline(ev, body, at, mut from) }) }
+    }
+}
+
+/// Lines such as `[name]: address` that nothing on the page uses.
+priv fn Checker.unused_lines(c: Checker, body: str, shown: Vec<md.Span>) -> Vec<Problem> {
+    let out: Vec<Problem> = []
     for at in unused_definitions(body, shown, c.uses) {
-        notes.push(c.hidden(body, at, "nothing on the page uses this line, so only programs that read the Markdown copy see it", "delete it"))
+        out.push(c.hidden(body, at, "nothing on the page uses this line, so only programs that read the Markdown copy see it", "delete it"))
     }
-    let leftovers: Vec<Problem> = []
+    out
+}
+
+priv fn Checker.leftover_problems(c: Checker, body: str) -> Vec<Problem> {
+    let out: Vec<Problem> = []
     for l in c.leftovers {
-        let (code, message, fix) = leftover_words(l, unsafe_html)
-        leftovers.push(c.problem(code, body, l.at, message, fix))
+        let (code, message, fix) = leftover_words(l, c.unsafe_html)
+        out.push(c.problem(code, body, l.at, message, fix))
     }
-    Found { leftovers, links: c.links, definitions: find_definitions(body, code), comments, cells: cells_lost, notes }
+    out
 }
 
 /// The addresses in lines such as `[name]: other.md`. `md` doesn't say where they are.

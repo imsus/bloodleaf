@@ -37,11 +37,27 @@ pub fn plan(mut site: Site, keep: bool) -> Vec<Output> {
     }
     site.tags = find_tags(site.dir, site.pages, mut site.problems)
     let shared = share(config, site.pages, site.tags, if keep { contents(site.pages) } else { take_contents(mut site.pages) })
-    let found: Vec<Problem> = []
-    // One mistake in a template shows up on every page that uses it.
-    let seen: Map<str, u64> = Map.new()
-    let more: Vec<u64> = []
     let all = jobs(site, shared)
+    print_pages(all, shared, mut site, mut out)
+    for f in site.files {
+        out.push(Output { path: f.clone(), content: .Copy { from: std.path.join(under(site.dir, "static"), f) }, inputs: [std.path.join(under(site.dir, "static"), f)] })
+    }
+    let urls: Map<str, str> = Map.new()
+    for p in site.pages { urls.insert(p.path.clone(), p.url.clone()) }
+    add_copies(mut out, site, config, urls)
+    add_feeds(mut out, site, config, urls, mut site.problems)
+    if config.address is .Some(address) && !site.files.contains(SITEMAP) {
+        out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, all) }, inputs: [under(site.dir, "site.toml")] })
+    }
+    add_aliases(mut out, site, config, mut site.problems)
+    out.sort_by({ (a: Output, b: Output) -> Ordering => a.path.cmp(b.path) })
+    find_clashes(out, mut site.problems)
+    out
+}
+
+/// Renders all pages. One mistake in a template shows up on every page that uses it, so it is reported once.
+priv fn print_pages(all: Vec<Job>, shared: Shared, mut site: Site, mut out: Vec<Output>) {
+    let repeats = Repeats.new()
     for job in all {
         let problem: Option<Problem> = if !site.templates.contains(job.template) {
             .Some(Problem {
@@ -59,41 +75,14 @@ pub fn plan(mut site: Site, keep: bool) -> Vec<Output> {
                 .None
             } catch { e => .Some(template_problem(e)) }
         }
-        if problem is .Some(p) {
-            let key = if p.code == "template-missing" { p.message.clone() } else { p.to_text() }
-            if seen.get_view(key) is .Some(at) { more[at] += 1 }
-            else {
-                seen.insert(key, found.len())
-                more.push(0)
-                let first = p.clone()
-                if p.file != job.source { first.message = "${p.message} (on the page ${job.source}" } else { first.message = "${p.message} (on this page" }
-                found.push(first)
-            }
-        }
+        let .Some(p) = problem else { continue }
+        let key = if p.code == "template-missing" { p.message.clone() } else { p.to_text() }
+        if repeats.again(key) { continue }
+        let first = p.clone()
+        first.message = if p.file != job.source { "${p.message} (on the page ${job.source}" } else { "${p.message} (on this page" }
+        repeats.add(key, first)
     }
-    for i in 0..found.len() {
-        let p = found[i].clone()
-        p.message.push(if more[i] == 0 { ")" } else { " and ${more[i]} more)" })
-        site.problems.push(p)
-    }
-    for f in site.files {
-        out.push(Output { path: f.clone(), content: .Copy { from: std.path.join(under(site.dir, "static"), f) }, inputs: [std.path.join(under(site.dir, "static"), f)] })
-    }
-    let urls: Map<str, str> = Map.new()
-    for p in site.pages { urls.insert(p.path.clone(), p.url.clone()) }
-    for p in site.pages {
-        let url = copy_url(p, config) ?? continue
-        let file = std.path.join(under(site.dir, "content"), p.path)
-        out.push(Output { path: url[1..url.len].clone(), content: .Text { text: markdown_copy(p, config, urls) }, inputs: [file, under(site.dir, "site.toml")] })
-    }
-    add_feeds(mut out, site, config, urls, mut site.problems)
-    if config.address is .Some(address) && !site.files.contains(SITEMAP) {
-        out.push(Output { path: SITEMAP, content: .Text { text: sitemap(address, all) }, inputs: [under(site.dir, "site.toml")] })
-    }
-    add_aliases(mut out, site, config, mut site.problems)
-    out.sort_by({ (a: Output, b: Output) -> Ordering => a.path.cmp(b.path) })
-    find_clashes(out, mut site.problems)
-    out
+    repeats.report(mut site.problems)
 }
 
 /// One page to make.

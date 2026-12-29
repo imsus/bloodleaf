@@ -21,3 +21,15 @@ test "the JSON shape is stable" {
     let want = r#"{"schema":1,"problems":[{"code":"a","file":"x\"y.md","at":{"line":1,"column":2},"message":"m","fix":"f"},{"code":"b","file":"z.md","at":null,"message":"n","fix":null}]}"#
     std.test.assert_eq("json", std.json.encode(report), want)
 }
+
+test "a mistake on many pages is reported once" {
+    let r = Repeats.new()
+    assert !r.again("a")
+    r.add("a", Problem { code: "x", file: "a.md", message: "one (on this page" })
+    r.add("b", Problem { code: "x", file: "b.md", message: "two (on this page" })
+    assert r.again("a") && r.again("a")
+    let out: Vec<Problem> = []
+    r.report(mut out)
+    assert out.len() == 2
+    assert out[0].message == "one (on this page and 2 more)" && out[1].message == "two (on this page)"
+}

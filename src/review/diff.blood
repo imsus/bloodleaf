@@ -83,18 +83,9 @@ priv fn compare(old: Version, new: Version) -> Changes {
     let was = places_in(old)
     let is = places_in(new)
     let touched = touched_files(old, new)
-    let users: Map<str, u64> = Map.new()
-    for o in new.outputs { for f in o.inputs { if touched.contains(f) { users.insert(f.clone(), (users.get_cloned(f) ?? 0) + 1) } } }
-
     let out = Changes { removed: [], lost: [], edits: [], added: [], changed: 0, shifted: [], promises: compare_promises(old.promises, new.promises), evidence: compare_evidence(old, new) }
     if old.folder != new.folder { out.moved = .Some(Move { from: "${old.folder}/", to: "${new.folder}/" }) }
-    for o in new.outputs {
-        let before: Option<str> = if was.get_view(o.path) is .Some(i) { old.outputs[i].sends_to.clone() } else { .None }
-        if o.sends_to is .Some(to) { if before != o.sends_to { out.forwards.push(Forward { from: address(o.path), to: to.clone() }) } }
-        else if before is .Some(_) || !was.contains(o.path) { out.added.push(address(o.path)) }
-    }
-    for o in old.outputs { if !is.contains(o.path) { out.removed.push(Gone { url: address(o.path), linked_from: [] }) } }
-    if !out.removed.is_empty() { find_links(new, mut out.removed) }
+    find_come_and_gone(mut out, old, was, new, is)
 
     let groups: Map<str, u64> = Map.new()
     // For each group and each of its pages, the touched files that the page was made from.
@@ -109,51 +100,76 @@ priv fn compare(old: Version, new: Version) -> Changes {
             if out.shifted.is_empty() || out.shifted[out.shifted.len() - 1].list != part.list { out.shifted.push(Shift { list: part.list.clone(), urls: [] }) }
             out.shifted[out.shifted.len() - 1].urls.push(url.clone())
         }
-        let found = r.edits.clone()
-        if found.is_empty() { continue }
+        if r.edits.is_empty() { continue }
         out.changed += 1
         let inputs: Vec<str> = []
         for f in o.inputs { if touched.contains(f) { inputs.push(f.clone()) } }
         for f in before.inputs { if touched.contains(f) { add_once(mut inputs, f) } }
-        for e in found {
-            let key = "${e.kind}\n${e.before}\n${e.after}"
-            if groups.get_view(key) is .Some(g) {
-                if out.edits[g].left != e.left || out.edits[g].right != e.right { out.edits[g].left = ""; out.edits[g].right = "" }
-                // The same edit can be on a page twice.
-                if out.edits[g].urls[out.edits[g].urls.len() - 1] != url {
-                    out.edits[g].urls.push(url.clone())
-                    sources[g].push(inputs.clone())
-                }
-            } else {
-                groups.insert(key.clone(), out.edits.len())
-                let edit = e.clone()
-                edit.urls.push(url.clone())
-                out.edits.push(edit)
-                sources.push([inputs.clone()])
-            }
-        }
-        if before.content is .Text { text: a } && o.content is .Text { text: b } {
-            let left = essentials(pieces(b))
-            for what in essentials(pieces(a)) {
-                if left.contains(what) { continue }
-                let known = false
-                for i in 0..out.lost.len() { if out.lost[i].what == what { out.lost[i].urls.push(url.clone()); known = true } }
-                if !known { out.lost.push(Lost { what: what.clone(), urls: [url.clone()] }) }
-            }
-        }
+        for e in r.edits { add_to_group(mut out.edits, mut groups, mut sources, e, url, inputs) }
+        find_lost(mut out.lost, before, o, url)
     }
-    let source_edits: Map<str, SourceEdit> = Map.new()
-    for f in touched.items_view() { source_edits.insert(f.clone(), source_edit(f, old, new)) }
-    let doubts: Vec<u64> = []
-    for g in 0..out.edits.len() { if !explain(mut out.edits[g], sources[g], touched, users, source_edits) { doubts.push(g) } }
-    settle(mut out.edits, doubts, old, new, touched)
-    for g in 0..out.edits.len() {
-        for n in 0..out.edits[g].causes.len() { if source_edits.get_view(out.edits[g].causes[n].file) is .Some(s) { out.edits[g].causes[n].line = s.line } }
-    }
+    find_causes(mut out.edits, sources, old, new, touched)
     out.edits.sort_by({ (a: Edit, b: Edit) -> Ordering =>
         if a.urls.len() != b.urls.len() { b.urls.len().cmp(a.urls.len()) } else { "${a.urls[0]}\n${a.before}\n${a.after}".cmp("${b.urls[0]}\n${b.before}\n${b.after}") }
     })
     out
+}
+
+/// Pages that are new, that are gone, and that send people on now.
+priv fn find_come_and_gone(mut out: Changes, old: Version, was: Map<str, u64>, new: Version, is: Map<str, u64>) {
+    for o in new.outputs {
+        let before: Option<str> = if was.get_view(o.path) is .Some(i) { old.outputs[i].sends_to.clone() } else { .None }
+        if o.sends_to is .Some(to) { if before != o.sends_to { out.forwards.push(Forward { from: address(o.path), to: to.clone() }) } }
+        else if before is .Some(_) || !was.contains(o.path) { out.added.push(address(o.path)) }
+    }
+    for o in old.outputs { if !is.contains(o.path) { out.removed.push(Gone { url: address(o.path), linked_from: [] }) } }
+    if !out.removed.is_empty() { find_links(new, mut out.removed) }
+}
+
+/// Puts the edit `e` of the page `url` with the same edit on other pages. `inputs` are the touched files of the page.
+priv fn add_to_group(mut edits: Vec<Edit>, mut groups: Map<str, u64>, mut sources: Vec<Vec<Vec<str>>>, e: Edit, url: str, inputs: Vec<str>) {
+    let key = "${e.kind}\n${e.before}\n${e.after}"
+    if groups.get_view(key) is .Some(g) {
+        if edits[g].left != e.left || edits[g].right != e.right { edits[g].left = ""; edits[g].right = "" }
+        // The same edit can be on a page twice.
+        if edits[g].urls[edits[g].urls.len() - 1] != url {
+            edits[g].urls.push(url.clone())
+            sources[g].push(inputs.clone())
+        }
+        return
+    }
+    groups.insert(key, edits.len())
+    let edit = e.clone()
+    edit.urls.push(url.clone())
+    edits.push(edit)
+    sources.push([inputs.clone()])
+}
+
+/// What a page had that people or programs count on, and doesn't have any more.
+priv fn find_lost(mut lost: Vec<Lost>, before: Output, after: Output, url: str) {
+    let .Text { text: a } = before.content else { return }
+    let .Text { text: b } = after.content else { return }
+    let left = essentials(pieces(b))
+    for what in essentials(pieces(a)) {
+        if left.contains(what) { continue }
+        let known = false
+        for i in 0..lost.len() { if lost[i].what == what { lost[i].urls.push(url.clone()); known = true } }
+        if !known { lost.push(Lost { what: what.clone(), urls: [url.clone()] }) }
+    }
+}
+
+/// Names the files behind each edit, and tries the site without them where that leaves doubt.
+priv fn find_causes(mut edits: Vec<Edit>, sources: Vec<Vec<Vec<str>>>, old: Version, new: Version, touched: Set<str>) {
+    let users: Map<str, u64> = Map.new()
+    for o in new.outputs { for f in o.inputs { if touched.contains(f) { users.insert(f.clone(), (users.get_cloned(f) ?? 0) + 1) } } }
+    let source_edits: Map<str, SourceEdit> = Map.new()
+    for f in touched.items_view() { source_edits.insert(f.clone(), source_edit(f, old, new)) }
+    let doubts: Vec<u64> = []
+    for g in 0..edits.len() { if !explain(mut edits[g], sources[g], touched, users, source_edits) { doubts.push(g) } }
+    settle(mut edits, doubts, old, new, touched)
+    for g in 0..edits.len() {
+        for n in 0..edits[g].causes.len() { if source_edits.get_view(edits[g].causes[n].file) is .Some(s) { edits[g].causes[n].line = s.line } }
+    }
 }
 
 /// Where the output for each path is.

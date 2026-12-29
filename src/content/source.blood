@@ -59,6 +59,12 @@ pub fn load(dir: str, mut memory: Memory) -> Site needs { std.sys.Fs } {
         return site
     }
     if site.config is .Some(c) { memory.use_settings(c) }
+    load_pages(root, mut site, mut memory)
+    site
+}
+
+/// Reads all Markdown files in `root`, and checks each on its own.
+priv fn load_pages(root: str, mut site: Site, mut memory: Memory) needs { std.sys.Fs } {
     let paths: Vec<str> = []
     walk(root, "", CONTENT, mut paths, mut site.problems)
     paths.sort()
@@ -85,7 +91,6 @@ pub fn load(dir: str, mut memory: Memory) -> Site needs { std.sys.Fs } {
             }
         }
     }
-    site
 }
 
 /// `templates/layouts/post.html` is called `layouts.post`.

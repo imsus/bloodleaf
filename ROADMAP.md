@@ -53,7 +53,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 - **Files:** `markdown.blood`.
 - **Depends on:** M1.
 - **Accept when:** GFM works, headings have IDs, and raw HTML is escaped unless enabled.
-- **Tests:** golden files in `golden/` for tables, code, links and escaping. A property test that page
+- **Tests:** golden files in `src/content/golden/` for tables, code, links and escaping. A property test that page
   text never becomes a tag or attribute of its own.
 - **Blood risk:** `md` has no footnotes or render hooks. Document it; don't work around it yet.
 
@@ -193,7 +193,9 @@ So that a person can check the code without reading all of it, and change one pa
 1. **Folders** that follow a build. [ARCHITECTURE.md](ARCHITECTURE.md#modules) lists them. No code changes. **Built.**
 2. **One direction.** A folder only uses the ones above it. What several folders need moved to the lowest of them, and
    `check.sh` refuses new uses that go the other way. No code changed, it only moved. **Built.**
-3. **Shorter functions.** 12 of 464 are longer than 60 lines. Split those whose parts have a clear name.
+3. **Shorter functions.** 12 of 464 were longer than 60 lines. The 9 that did several jobs, one after the other, are split.
+   Those that are left are one long `match` or loop with a part for each kind of thing, such as `follow` in
+   `template/html.blood`. They are easier to read in one piece. **Built.**
 4. **`CONTRIBUTING.md`:** how to set up, what to read first, the rules, and how to report a problem.
 
 **Done when:** the finished site is the same, byte for byte, and Bloodleaf isn't slower and doesn't need more memory than

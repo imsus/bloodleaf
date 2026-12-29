@@ -3,8 +3,8 @@ namespace bloodleaf
 test "golden files" {
     provide { std.sys.SystemFs } {
         for name in ["tables", "code", "links", "escaping", "lists"] {
-            let got = render_markdown(std.sys.Fs.read_text("golden/$name.md")?, false).text
-            std.test.assert_eq(name, got, std.sys.Fs.read_text("golden/$name.html")?)
+            let got = render_markdown(std.sys.Fs.read_text("src/content/golden/$name.md")?, false).text
+            std.test.assert_eq(name, got, std.sys.Fs.read_text("src/content/golden/$name.html")?)
         }
     }
 }

@@ -32,3 +32,35 @@ pub fn Problem.to_text(p: Problem) -> str {
     if p.fix is .Some(fix) { out.push("\n  fix: $fix") }
     out
 }
+
+/// Reports a mistake once, however many pages have it: `there is no title (on this page and 12 more)`.
+pub struct Repeats {
+    priv found: Vec<Problem>,
+    /// `more[i]` is how many times `found[i]` came again.
+    priv more: Vec<u64>,
+    priv places: Map<str, u64>,
+}
+
+pub fn Repeats.new() -> Repeats { Repeats { found: [], more: [], places: Map.new() } }
+
+/// Whether `key` is known. If so, it is counted.
+pub fn Repeats.again(mut r: Repeats, key: str) -> bool {
+    let Option.Some(i) = r.places.get_view(key) else { return false }
+    r.more[i] += 1
+    true
+}
+
+/// The message ends in where it is, with an open bracket, as in `(on this page`.
+pub fn Repeats.add(mut r: Repeats, key: str, move p: Problem) {
+    r.places.insert(key.clone(), r.found.len())
+    r.more.push(0)
+    r.found.push(p)
+}
+
+pub fn Repeats.report(r: Repeats, mut problems: Vec<Problem>) {
+    for i in 0..r.found.len() {
+        let p = r.found[i].clone()
+        p.message.push(if r.more[i] == 0 { ")" } else { " and ${r.more[i]} more)" })
+        problems.push(p)
+    }
+}

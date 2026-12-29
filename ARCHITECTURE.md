@@ -29,7 +29,7 @@ Nothing runs in parallel yet. A new site of 5,000 pages takes 1.3 s on a Mac, an
 ## Modules
 
 The code is in `src/`, in folders that follow a build. The template language is a package of its own, in `template/`. Tests are
-beside the code, as `*_tests.blood`.
+beside the code, as `*_tests.blood`. `src/content/golden/` has Markdown with the HTML that should come out.
 
 | Folder in `src/` | Job |
 | --- | --- |
@@ -52,7 +52,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 
 | File | Job | Needs |
 | --- | --- | --- |
-| `problem.blood` | One error type and how it prints | none |
+| `problem.blood` | One error type and how it prints. Reports a mistake on many pages once | none |
 | `text.blood` | Small helpers for text, addresses and messages | none |
 | `config.blood` | `site.toml` into a typed `Config` | none |
 | `fields.blood` | TOML with positions: typed lookups and unknown keys | none |

@@ -52,50 +52,68 @@ priv fn on_list(g: Globals, mut s: State, items: Vec<Ref>, name: str, args: Vec<
         }
         "unique" => {
             let found = if args.is_empty() { each_itself(g, s, items) } else { each(g, mut s, items, args[0], name, at)? }
-            let seen: Map<str, bool> = Map.new()
-            for i in 0..items.len() {
-                let key = label(g, s, found[i], name, at)?
-                // The number 1 and the text "1" are different.
-                if found[i] is .Some(r) && look(g.store, s.page, r) is .Str { .. } { key = "\"$key" }
-                if seen.contains_str(key) { continue }
-                seen.insert(key, true)
-                out.push(items[i])
-            }
+            out = without_doubles(g, s, items, found, at)?
         }
         "groupBy" => {
             let format = if args.len() == 2 { text_of(g, s, args[1], at)? } else { "" }
             let found = each(g, mut s, items, args[0], name, at)?
-            let keys: Vec<str> = []
-            let groups: Vec<Vec<Ref>> = []
-            let places: Map<str, u64> = Map.new()
-            for i in 0..items.len() {
-                let key = label(g, s, found[i], name, at)?
-                if !format.is_empty() && found[i] is .Some(_) { key = date(key, format, at)? }
-                let place = places.get_str(key) ?? keys.len()
-                if place == keys.len() { places.insert(key.clone(), place); keys.push(key); groups.push([]) }
-                groups[place].push(items[i])
-            }
-            for group in groups { out.push(s.page.list(group.clone())) }
-            return .Some(s.page.dict(keys, out))
+            return .Some(grouped(g, mut s, items, found, format, at)?)
         }
         "sum" => {
             let found = if args.is_empty() { each_itself(g, s, items) } else { each(g, mut s, items, args[0], name, at)? }
-            let whole_sum = 0i64
-            let rest = 0.0
-            let has_rest = false
-            for f in found {
-                let .Some(r) = f else { continue }
-                match look(g.store, s.page, r) {
-                    .Int { value } => whole_sum = whole(.Add, whole_sum, value, at)?
-                    .Float { value } => { rest = rest + value; has_rest = true }
-                    other => fail bad_value(at, "`sum` needs numbers, not ${kind_of(other)}")
-                }
-            }
-            return .Some(if has_rest { s.page.float(whole_sum.to_f64() + rest) } else { s.page.int(whole_sum) })
+            return .Some(summed(g, mut s, found, at)?)
         }
         _ => return .None
     }
     .Some(s.page.list(out))
+}
+
+/// The first item for each value in `found`.
+priv fn without_doubles(g: Globals, s: State, items: Vec<Ref>, found: Vec<Option<Ref>>, at: u64) -> Vec<Ref> fails { Fault } {
+    let out: Vec<Ref> = []
+    let seen: Map<str, bool> = Map.new()
+    for i in 0..items.len() {
+        let key = label(g, s, found[i], "unique", at)?
+        // The number 1 and the text "1" are different.
+        if found[i] is .Some(r) && look(g.store, s.page, r) is .Str { .. } { key = "\"$key" }
+        if seen.contains_str(key) { continue }
+        seen.insert(key, true)
+        out.push(items[i])
+    }
+    out
+}
+
+/// A dict with a list for each value in `found`. With a `format`, the values are dates.
+priv fn grouped(g: Globals, mut s: State, items: Vec<Ref>, found: Vec<Option<Ref>>, format: str, at: u64) -> Ref fails { Fault } {
+    let keys: Vec<str> = []
+    let groups: Vec<Vec<Ref>> = []
+    let places: Map<str, u64> = Map.new()
+    for i in 0..items.len() {
+        let key = label(g, s, found[i], "groupBy", at)?
+        if !format.is_empty() && found[i] is .Some(_) { key = date(key, format, at)? }
+        let place = places.get_str(key) ?? keys.len()
+        if place == keys.len() { places.insert(key.clone(), place); keys.push(key); groups.push([]) }
+        groups[place].push(items[i])
+    }
+    let lists: Vec<Ref> = []
+    for group in groups { lists.push(s.page.list(group.clone())) }
+    s.page.dict(keys, lists)
+}
+
+/// A whole number, unless one of them isn't.
+priv fn summed(g: Globals, mut s: State, found: Vec<Option<Ref>>, at: u64) -> Ref fails { Fault } {
+    let whole_sum = 0i64
+    let rest = 0.0
+    let has_rest = false
+    for f in found {
+        let .Some(r) = f else { continue }
+        match look(g.store, s.page, r) {
+            .Int { value } => whole_sum = whole(.Add, whole_sum, value, at)?
+            .Float { value } => { rest = rest + value; has_rest = true }
+            other => fail bad_value(at, "`sum` needs numbers, not ${kind_of(other)}")
+        }
+    }
+    if has_rest { s.page.float(whole_sum.to_f64() + rest) } else { s.page.int(whole_sum) }
 }
 
 priv fn text_of(g: Globals, s: State, r: Ref, at: u64) -> str fails { Fault } {
