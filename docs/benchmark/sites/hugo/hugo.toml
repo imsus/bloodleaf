@@ -1,0 +1,6 @@
+baseURL = "https://example.com/"
+title = "Bench"
+locale = "en"
+disableKinds = ["taxonomy", "term", "rss", "404"]
+[markup.highlight]
+codeFences = false

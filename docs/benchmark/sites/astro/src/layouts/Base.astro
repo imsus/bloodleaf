@@ -1,0 +1,5 @@
+---
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="en"><head><title>{`${title} - Bench`}</title><link rel="stylesheet" href="/style.css" /></head><body><nav><a href="/">Home</a> <a href="/blog/">Blog</a></nav><main><slot /></main></body></html>

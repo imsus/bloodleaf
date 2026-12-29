@@ -1,0 +1,9 @@
+---
+title: Blog
+layout: base.njk
+tags: []
+eleventyExcludeFromCollections: true
+---
+<h1>{{ title }}</h1>
+{% for p in collections.post | reverse %}<a href="{{ p.url }}">{{ p.data.title }}</a> {{ p.date.toISOString().slice(0, 10) }}
+{% endfor %}
