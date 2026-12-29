@@ -11,13 +11,16 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 
 ## 0.11.0 {#v0.11.0}
 
-Not released yet
+29 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.11.0)
 
 - **A guide for each host:** [GitHub Pages](github.md),
   [Cloudflare](cloudflare.md), [Netlify](netlify.md),
   [Vercel](vercel.md), [GitLab Pages](gitlab.md) and
   [your own server](server.md). Also with `bloodleaf docs`.
 - **`build` needs less memory:** about 141 MB instead of 171 for 5,000 posts. It held the HTML of every page twice.
+- **The code is easier to read and check.** It is in folders that follow a build, and your site comes out the same.
+  [CONTRIBUTING.md](https://github.com/imsus/bloodleaf/blob/main/CONTRIBUTING.md) says where to start reading, how to report a
+  mistake, and how to report a security hole in private.
 
 ## 0.10.0 {#v0.10.0}
 

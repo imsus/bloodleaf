@@ -3,13 +3,16 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://imsus.github.io/bloodleaf/changelog/) from this file.
 
-## Unreleased
+## 0.11.0 (2026-12-29)
 
 - **A guide for each host:** [GitHub Pages](https://imsus.github.io/bloodleaf/github/),
   [Cloudflare](https://imsus.github.io/bloodleaf/cloudflare/), [Netlify](https://imsus.github.io/bloodleaf/netlify/),
   [Vercel](https://imsus.github.io/bloodleaf/vercel/), [GitLab Pages](https://imsus.github.io/bloodleaf/gitlab/) and
   [your own server](https://imsus.github.io/bloodleaf/server/). Also with `bloodleaf docs`.
 - **`build` needs less memory:** about 141 MB instead of 171 for 5,000 posts. It held the HTML of every page twice.
+- **The code is easier to read and check.** It is in folders that follow a build, and your site comes out the same.
+  [CONTRIBUTING.md](https://github.com/imsus/bloodleaf/blob/main/CONTRIBUTING.md) says where to start reading, how to report a
+  mistake, and how to report a security hole in private.
 
 ## 0.10.0 (2026-12-29)
 
