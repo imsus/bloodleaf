@@ -11,6 +11,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   like a word of the language, and `04` in `ubuntu-24.04` no longer looks like a number.
 - **The documentation is easier to read.** It has a search, each page shows its parts, and "Pages and settings" is now three pages.
   `bloodleaf docs` has the new ones too: `lists` and `settings`.
+- **A page about images and other files:** where they go, and how to use them in Markdown and templates. Also as
+  `bloodleaf docs files`.
 - **A guide to put your site online** with GitHub Pages, which publishes each push. Also as `bloodleaf docs deploy`.
 
 ## 0.9.0 (2026-12-28)

@@ -43,7 +43,7 @@ Open <http://127.0.0.1:4000/> and change a file. The page reloads when you save.
 | --- | --- |
 | `content/` | [Pages](pages.md), as Markdown |
 | `templates/` | [How pages look](templates.md) |
-| `static/` | Images, styles and other files, copied as they are |
+| `static/` | [Images, styles and other files](files.md), copied as they are |
 | `site.toml` | The site's title and [its other settings](settings.md) |
 | `public/` | The finished site, made by `bloodleaf build` |
 

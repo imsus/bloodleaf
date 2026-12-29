@@ -84,8 +84,8 @@ Only the order and [the feed](lists.md#feeds) use the time.
 
 ## Links
 
-[Since v0.1.1] Link to a page by its file, such as `../about.md`. Its address, `/about/`, works too. Write files from `static/` from the
-top of the site: `/photo.jpg`.
+[Since v0.1.1] Link to a page by its file, such as `../about.md`. Its address, `/about/`, works too. For images
+and other files, see [Images and files](files.md).
 
 [Since v0.1.1] A link that leads nowhere stops the build. `dev` shows the page anyway, with a warning, so you can link to a
 page before you write it. Links that start with `https://` aren't

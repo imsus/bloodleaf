@@ -21,6 +21,11 @@ url = "/pages/"
 group = "Build"
 
 [[extra.menu]]
+name = "Images and files"
+url = "/files/"
+group = "Build"
+
+[[extra.menu]]
 name = "Lists, tags and feeds"
 url = "/lists/"
 group = "Build"

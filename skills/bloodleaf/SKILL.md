@@ -12,6 +12,7 @@ in the program and matches the installed version:
 | Before you | Read |
 | --- | --- |
 | Write or move a page | `bloodleaf docs pages` |
+| Add an image, a style or another file | `bloodleaf docs files` |
 | Split a list, or work on tags or a feed | `bloodleaf docs lists` |
 | Change `site.toml` | `bloodleaf docs settings` |
 | Change anything in `templates/` | `bloodleaf docs templates` |
