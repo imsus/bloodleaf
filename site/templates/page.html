@@ -5,15 +5,21 @@
 <div class="docs">
   <x-menu :here="page.url" />
   <main id="main">
+    {{-- Without room for the lists beside the text, they fold open from here, and this stays in view. --}}
+    <div class="bar">
+      <details class="bar-menu" name="bar">
+        <summary>Menu</summary>
+        <x-menu :here="page.url" />
+      </details>
+      @if(parts.count() > 2)
+      <details class="bar-parts" name="bar">
+        <summary>On this page</summary>
+        <nav aria-label="On this page"><x-contents :headings="parts" /></nav>
+      </details>
+      @endif
+    </div>
     <h1>{{ page.title }}</h1>
     @isset(page.extra.description)<p class="intro">{{ page.extra.description }}</p>@endisset
-    {{-- One of these two shows, depending on the width of the screen. --}}
-    @if(parts.count() > 2)
-    <details class="parts-folded">
-      <summary>On this page</summary>
-      <x-contents :headings="parts" />
-    </details>
-    @endif
     {{ page.content }}
     @isset(page.markdown)<p class="copy"><a href="{{ page.markdown }}">This page as Markdown</a></p>@endisset
     <x-turn :here="page.url" />

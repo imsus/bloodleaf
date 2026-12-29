@@ -1,3 +1,12 @@
+// Safari on iPhones only shows `:active` when the page listens to touches.
+document.addEventListener('touchstart', () => {}, { passive: true })
+
+// The two lists at the top of a page on a phone. A link can lead to this same page, so nothing else would close them.
+const lists = document.querySelectorAll('.bar details')
+const closeLists = () => { for (const list of lists) list.open = false }
+document.addEventListener('click', (e) => { if (!e.target.closest('.bar') || e.target.closest('.bar a')) closeLists() })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLists() })
+
 // A button on each code block that copies it. Without this script, the page only lacks the buttons.
 if (navigator.clipboard) {
   for (const pre of document.querySelectorAll('.docs main pre, .home pre:has(.language-sh)')) {
