@@ -1,6 +1,6 @@
 # Built-in components (0.12)
 
-The design. Built so far: the three tags, and notes.
+The design. Built so far: the three tags, notes, captions and toggles.
 
 ## The idea
 
@@ -186,7 +186,7 @@ Yes, *behind* the mill.
 - What is between them is Markdown. The words in `<summary>` are plain text.
 - A toggle that is never closed is reported, because it would swallow the rest of the page.
 
-Tried with 0.11.0 and `unsafe_html = true`: `md` sees the tags as blocks of their own, and reads the Markdown between them.
+With `unsafe_html`, they are HTML like any other, and nothing about them is checked.
 
 ## Diagrams
 

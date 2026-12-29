@@ -1,0 +1,161 @@
+/// Toggles: text that opens with a click, written as on GitHub with `<details>` and `<summary>`. They are the only
+/// HTML that works without `unsafe_html`, and only without attributes, so that nothing else gets through.
+namespace bloodleaf
+
+/// `<details>` with its `<summary>`, or `</details>`.
+priv struct TogglePart {
+    /// Nothing for the end of a toggle.
+    summary: Option<str>,
+    /// Where it starts in the page.
+    at: u64,
+    /// The quote or the item of a list that it is in.
+    around: u64,
+    /// It has its other end, in the same place.
+    whole: bool,
+}
+
+/// A piece of HTML with nothing else in it. `start` to `end` is all of it in the page.
+priv struct ToggleBlock { start: u64, end: u64, text: str, first: u64, count: u64 }
+
+/// The toggles of a page, while it is read from top to bottom.
+priv struct Toggles {
+    blocks: Vec<ToggleBlock>,
+    parts: Vec<TogglePart>,
+    /// The quotes and items of lists around this place, innermost last. Each has its own number.
+    around: Vec<u64>,
+    last: u64,
+    /// Parts that haven't ended yet.
+    open: Vec<u64>,
+}
+
+pub fn Toggles.new() -> Toggles { Toggles { blocks: [], parts: [], around: [0], last: 0, open: [] } }
+
+pub fn Toggles.pass(mut t: Toggles, block: md.Block) {
+    match block {
+        .Quote { count } => for _ in 0..count { t.last += 1; t.around.push(t.last) }
+        .Item { .. } => { t.last += 1; t.around.push(t.last) }
+        .EndItem => t.leave(1)
+        .EndQuote { count } | .EndList { count, .. } => t.leave(count)
+        _ => {}
+    }
+}
+
+pub fn Toggles.leave(mut t: Toggles, count: u64) {
+    t.around.truncate(t.around.len() - std.num.min(count, t.around.len() - 1))
+    // What is still open in there can't end outside it.
+    while t.open.len() > 0 && !t.around.contains(t.parts[t.open[t.open.len() - 1]].around) { t.open.truncate(t.open.len() - 1) }
+}
+
+/// Looks at a piece of HTML.
+pub fn Toggles.read(mut t: Toggles, batch: md.Batch, text: md.Span, place: md.Span) {
+    // `place` leaves out the last line end.
+    let html = (std.text.from_utf8_slice(text.slice(batch.text)) ?? "").trim_end()
+    let found = toggle_parts(html)
+    if found.is_empty() { return }
+    t.blocks.push(ToggleBlock { start: place.start, end: place.end, text: html.clone(), first: t.parts.len(), count: found.len() })
+    let around = t.around[t.around.len() - 1]
+    for f in found {
+        let at = batch.source_span(md.Span { start: text.start + f.1, end: text.start + f.1 + 1 }).start
+        let i = t.parts.len()
+        t.parts.push(TogglePart { summary: f.0.clone(), at, around, whole: false })
+        if f.0 is .Some(_) { t.open.push(i); continue }
+        if t.open.is_empty() { continue }
+        let other = t.open[t.open.len() - 1]
+        if t.parts[other].around != around { continue }
+        t.open.truncate(t.open.len() - 1)
+        t.parts[other].whole = true
+        t.parts[i].whole = true
+    }
+}
+
+/// The parts in `html` and where they start, or none when there is anything else in it.
+priv fn toggle_parts(html: str) -> Vec<(Option<str>, u64)> {
+    let out: Vec<(Option<str>, u64)> = []
+    let at = after_blanks(html, 0)
+    while at < html.len {
+        let rest = html[at..html.len]
+        if rest.starts_with("</details>") {
+            out.push((.None, at))
+            at = after_blanks(html, at + "</details>".len)
+            continue
+        }
+        if !rest.starts_with("<details>") { return [] }
+        let from = after_blanks(html, at + "<details>".len)
+        if !html[from..html.len].starts_with("<summary>") { return [] }
+        from += "<summary>".len
+        let len = place_of(html[from..html.len], "<") ?? return []
+        let summary = one_line(html[from..from + len])
+        if summary.is_empty() || !html[from + len..html.len].starts_with("</summary>") { return [] }
+        out.push((.Some(summary), at))
+        at = after_blanks(html, from + len + "</summary>".len)
+    }
+    out
+}
+
+priv fn after_blanks(text: str, from: u64) -> u64 {
+    let b: [u8] = text
+    let at = from
+    while at < b.len && is_space(b[at]) { at += 1 }
+    at
+}
+
+/// Someone meant this piece of HTML to be a toggle.
+priv fn looks_like_toggle(html: str) -> bool {
+    let b: [u8] = html
+    let at = after_blanks(html, 0)
+    if at >= b.len || !starts_tag(b, at) { return false }
+    let name = tag_name(html[at..tag_end(html, at)])
+    name == "details" || name == "/details" || name == "summary"
+}
+
+/// For `md`: a line that it takes for HTML too, so that everything around it stays the same. Two tags, because one
+/// alone could be the address for a `[name]:` above it.
+priv fn toggle_mark(i: u64) -> str { "<hr><\u{FDEF}dq$i\u{FDEF}>" }
+
+/// Puts the toggles where the marks are.
+priv fn with_toggles(html: str, t: Toggles) -> str {
+    let out = ""
+    let rest = html.clone()
+    for i in 0..t.blocks.len() {
+        let parts = rest.split_once("<p>${escaped_code(toggle_mark(i))}</p>\n") ?? continue
+        out.push(parts.before)
+        for n in t.blocks[i].first..t.blocks[i].first + t.blocks[i].count {
+            let part = t.parts[n]
+            out.push(if !part.whole { "<p>${escaped_code(part.written())}</p>\n" }
+                else if part.summary is .Some(s) { "<details>\n<summary>${escaped_code(unescaped(s))}</summary>\n" }
+                else { "</details>\n" })
+        }
+        rest = parts.after.clone()
+    }
+    out.push(rest)
+    out
+}
+
+pub fn TogglePart.written(p: TogglePart) -> str { if p.summary is .Some(s) { "<details><summary>$s</summary>" } else { "</details>" } }
+
+/// As many letters as readers see of this piece, each on its line.
+priv fn toggle_as_read(t: Toggles, block: ToggleBlock) -> str {
+    let out = ""
+    let done = 0u64
+    let found = toggle_parts(block.text)
+    for i in 0..block.count {
+        let whole = t.parts[block.first + i].whole
+        // Readers see the words of a whole one, and all of any other.
+        let from = found[i].1
+        let end = if found[i].0 is .None { from + "</details>".len } else { from + (place_of(block.text[from..block.text.len], "</summary>") ?? 0) + (if whole { 0 } else { "</summary>".len }) }
+        if whole { from = if found[i].0 is .None { end } else { from + (place_of(block.text[from..end], "<summary>") ?? 0) + "<summary>".len } }
+        out.push(only_lines(block.text[done..from]))
+        let lines: Vec<str> = []
+        for line in block.text[from..end].clone().split("\n") {
+            let seen = if whole { solid(unescaped(line)) } else { solid(line) }
+            // Not a letter first, because that could be the address for a `[name]:` above it.
+            lines.push("(${"x".repeat(seen)}"[0..seen].clone())
+        }
+        out.push(std.text.join(lines, "\n"))
+        done = end
+    }
+    out.push(only_lines(block.text[done..block.text.len]))
+    out
+}
+
+priv fn only_lines(text: str) -> str { "\n".repeat(count(text, "\n")) }

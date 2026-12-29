@@ -13,8 +13,14 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   HTML and no style, so they look like the rest of your site.
 - **Notes in Markdown:** a quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` becomes a note, as
   on GitHub. Before, your readers saw `[!NOTE]` as text. [How to give them a style, and other words](https://imsus.github.io/bloodleaf/markdown/#notes).
+- **Toggles in Markdown:** text between `<details>` and `</details>` opens with a click, as on GitHub. You no longer have to allow
+  all HTML for this. [How to write one](https://imsus.github.io/bloodleaf/markdown/#toggles).
+- **Captions:** an image in a paragraph of its own shows its title below it. [How to add one](https://imsus.github.io/bloodleaf/files/#adding-a-caption).
 - **`check` finds two more mistakes:** a kind of note that doesn't exist, and the tag of a component in Markdown, such as `<x-card>`.
   Your readers would see both as text.
+
+> **When you update:** an image such as `![A cat](/cat.jpg "Miso")` in a paragraph of its own now shows "Miso" below it. Before, people
+> only saw that when they pointed at the image. `bloodleaf diff` shows where this happens. If you don't want it, delete the title.
 
 ## 0.11.0 (2026-12-29)
 

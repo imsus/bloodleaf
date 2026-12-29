@@ -70,7 +70,7 @@ test "copying never traps, and changes nothing but addresses" {
     let config = Config { title: "T", language: "en", address: .None, unsafe_html: false, copies: true, highlight: false, tags_per_page: .None, notes: note_words(), extra: .None }
     verify.property(seed: 2030, trials: 3_000) { mut t =>
         let text = ""
-        for _ in 0..t.pick(14) { text.push(MD_PIECES[t.pick(35)]); if t.pick(4) == 0 { text.push("[z](b.md)") } }
+        for _ in 0..t.pick(14) { text.push(MD_PIECES[t.pick(41)]); if t.pick(4) == 0 { text.push("[z](b.md)") } }
         let problems: Vec<Problem> = []
         let page = Page.parse("a.md", "blog/a.md", "+++\ntitle = \"T\"\n+++\n$text", mut problems) ?? return false
         let found = check_markdown("a.md", page.body, 4, false, mut problems)

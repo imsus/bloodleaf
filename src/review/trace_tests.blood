@@ -143,7 +143,7 @@ test "every visible word in Markdown leads to a line that has it" {
         let body = ""
         let words = 0u64
         for _ in 0..t.pick(14) {
-            body.push(MD_PIECES[t.pick(35)])
+            body.push(MD_PIECES[t.pick(41)])
             if t.pick(2) == 0 { body.push("w${words}x "); words += 1 }
         }
         let open = t.pick(2) == 0
@@ -177,7 +177,7 @@ test "HTML in Markdown leads to its line" {
 test "looking through broken HTML never traps" {
     verify.property(seed: 2033, trials: 3_000) { mut t =>
         let html = ""
-        for _ in 0..t.pick(14) { html.push(MD_PIECES[t.pick(35)]) }
+        for _ in 0..t.pick(14) { html.push(MD_PIECES[t.pick(41)]) }
         for what in [What.Shown, What.Said, What.Attributes] {
             let s = shown_text(html, what)
             if s.places.len() != s.text.len { return false }

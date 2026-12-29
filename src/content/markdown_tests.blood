@@ -52,7 +52,8 @@ test "footnotes are reported once, in every form" {
 /// Answers the first thing in `html` that Markdown on its own should never produce.
 priv fn foreign(html: str) -> Option<str> {
     let tags: Vec<str> = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "a", "img", "em", "strong", "del", "code", "pre", "br", "hr",
-        "ul", "ol", "li", "blockquote", "input", "table", "thead", "tbody", "tr", "th", "td", "div"]
+        "ul", "ol", "li", "blockquote", "input", "table", "thead", "tbody", "tr", "th", "td", "div",
+        "figure", "figcaption", "details", "summary"]
     let attrs: Vec<str> = ["id", "href", "src", "alt", "title", "class", "align", "start", "type", "checked", "disabled", "role", "data-note"]
     let pieces: Vec<str> = []
     for piece in html.split("<") { pieces.push(piece.clone()) }
@@ -87,16 +88,17 @@ test "the scanner for foreign HTML works" {
     assert foreign("<a href=\"JavaScript:x\">") is .Some(_)
 }
 
-priv const MD_PIECES: [str; 35] = [
+priv const MD_PIECES: [str; 41] = [
     "<script>", "</script>", "<img src=x onerror=y>", "<!--", "-->", "\"", "'", "<", ">", "&", "&lt;", "&#106;",
     "[a](", "![a](", "javascript:x", "java\tscript:x", "data:text/html,x", ")", " \"t\" onclick=\"x\"", "[r]: ", "[r]", "`", "```\n",
     "| a | b |\n|---|---|\n", "|", "\n", "\n\n", "# ", "- ", "> ", "é😀", "[^", "> [!NOTE]\n> ", "[!tip]", "\n> ",
+    "<details>\n<summary>", "</summary>\n\n", "</details>\n", "\n<details><summary>Q &amp; A</summary>\n\n", "\n</details>\n\n", "![a](/b \"c d\")",
 ]
 
 test "page text never becomes foreign HTML, and checking it never traps" {
     verify.property(seed: 2027, trials: 5_000) { mut t =>
         let body = ""
-        for _ in 0..t.pick(16) { body.push(MD_PIECES[t.pick(35)]) }
+        for _ in 0..t.pick(16) { body.push(MD_PIECES[t.pick(41)]) }
         let problems: Vec<Problem> = []
         check_markdown("a.md", body, 1, false, mut problems)
         let last = position(body, body.len).line

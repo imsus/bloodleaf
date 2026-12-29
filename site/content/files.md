@@ -58,14 +58,17 @@ Put the whole image where the text of a link would be. This one opens the menu w
 [![Our menu, with a drawing of a cup](/img/menu.jpg)](/downloads/menu.pdf)
 ```
 
-### Showing a text on hover
+### Adding a caption
 
-To show a text when someone points at the image, add it in quotes after the address. People on a phone don't see it, so don't
-put anything important there:
+[Since v0.12.0] To show a text below an image, add it in quotes after the address. The image needs a paragraph of its own, so
+leave an empty line above and below it:
 
 ```md
 ![A cat asleep on a chair](/img/cat.jpg "Her name is Miso")
 ```
+
+The image becomes a `<figure>` with a `<figcaption>`, which you can give a style in your CSS. In the middle of a sentence, or
+when the image is a link, the text only shows when someone points at the image. People on a phone don't see it then.
 
 ## Linking to a download
 
@@ -150,3 +153,4 @@ body { background-image: url(img/paper.png); }
 ```
 
 [Since v0.1.1]: changelog.md#v0.1.1
+[Since v0.12.0]: changelog.md#v0.12.0

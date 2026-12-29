@@ -116,6 +116,24 @@ warning = "Awas"
 
 A kind that you leave out keeps its English word.
 
+## Toggles
+
+[Since v0.12.0] To hide a long text until someone asks for it, such as an answer, write this:
+
+```markdown
+<details>
+<summary>How do you count the birds?</summary>
+
+Every morning at eight, from *the same bench*.
+
+</details>
+```
+
+Your readers see the question, and a click opens the rest. This needs no script. GitHub shows it in the same way.
+
+Leave an empty line after the `<summary>`, and one after `</details>`. In between, you can use all of Markdown. The `<summary>`
+itself can only have text. When something isn't right, such as a missing `</details>`, the build stops and names the line.
+
 ## Code blocks
 
 To show code, put it between two lines with three backticks. Write the name of the language after the first three:
@@ -161,7 +179,7 @@ TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
 ## HTML in Markdown {#html}
 
 By default, readers see HTML in your Markdown as text. That is almost never what you want, so the build stops when it finds a
-tag such as `<div>`. [Since v0.5.0] You see where it is, and `dev` shows the page with a warning.
+tag such as `<div>`. Only [toggles](#toggles) work. [Since v0.5.0] You see where it is, and `dev` shows the page with a warning.
 
 The tags of [components](layouts.md#components), such as `<x-card>`, only work in templates. In Markdown, the build stops there too.
 
@@ -172,13 +190,10 @@ If you trust everyone who writes for your site, allow HTML in `site.toml`:
 unsafe_html = true
 ```
 
-You can then use most tags in a page, for example to hide a long text until someone asks for it:
+You can then use most tags in a page, for example for the keys on a keyboard:
 
 ```html
-<details>
-<summary>How we count the birds</summary>
-Every morning at eight, from the same bench.
-</details>
+Press <kbd>Ctrl</kbd> and <kbd>C</kbd> to stop.
 ```
 
 HTML comments work too. They don't end up on the page, or in its Markdown copy.

@@ -707,6 +707,24 @@ warning = "Awas"
 
 A kind that you leave out keeps its English word.
 
+## Toggles
+
+To hide a long text until someone asks for it, such as an answer, write this:
+
+```markdown
+<details>
+<summary>How do you count the birds?</summary>
+
+Every morning at eight, from *the same bench*.
+
+</details>
+```
+
+Your readers see the question, and a click opens the rest. This needs no script. GitHub shows it in the same way.
+
+Leave an empty line after the `<summary>`, and one after `</details>`. In between, you can use all of Markdown. The `<summary>`
+itself can only have text. When something isn't right, such as a missing `</details>`, the build stops and names the line.
+
 ## Code blocks
 
 To show code, put it between two lines with three backticks. Write the name of the language after the first three:
@@ -752,7 +770,7 @@ TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
 ## HTML in Markdown {#html}
 
 By default, readers see HTML in your Markdown as text. That is almost never what you want, so the build stops when it finds a
-tag such as `<div>`. You see where it is, and `dev` shows the page with a warning.
+tag such as `<div>`. Only [toggles](#toggles) work. You see where it is, and `dev` shows the page with a warning.
 
 The tags of [components](layouts.md#components), such as `<x-card>`, only work in templates. In Markdown, the build stops there too.
 
@@ -763,13 +781,10 @@ If you trust everyone who writes for your site, allow HTML in `site.toml`:
 unsafe_html = true
 ```
 
-You can then use most tags in a page, for example to hide a long text until someone asks for it:
+You can then use most tags in a page, for example for the keys on a keyboard:
 
 ```html
-<details>
-<summary>How we count the birds</summary>
-Every morning at eight, from the same bench.
-</details>
+Press <kbd>Ctrl</kbd> and <kbd>C</kbd> to stop.
 ```
 
 HTML comments work too. They don't end up on the page, or in its Markdown copy.
@@ -874,14 +889,17 @@ Put the whole image where the text of a link would be. This one opens the menu w
 [![Our menu, with a drawing of a cup](/img/menu.jpg)](/downloads/menu.pdf)
 ```
 
-### Showing a text on hover
+### Adding a caption
 
-To show a text when someone points at the image, add it in quotes after the address. People on a phone don't see it, so don't
-put anything important there:
+To show a text below an image, add it in quotes after the address. The image needs a paragraph of its own, so
+leave an empty line above and below it:
 
 ```md
 ![A cat asleep on a chair](/img/cat.jpg "Her name is Miso")
 ```
+
+The image becomes a `<figure>` with a `<figcaption>`, which you can give a style in your CSS. In the middle of a sentence, or
+when the image is a link, the text only shows when someone points at the image. People on a phone don't see it then.
 
 ## Linking to a download
 
@@ -3391,6 +3409,7 @@ These are about the files in `content/`.
 | `alias-taken` | A page or file still uses an address in `aliases`. See [Moving pages](pages.md#old-addresses) |
 | `tag-spelling` | Two pages write the same tag in different ways, such as `Garden` and `garden` |
 | `bad-note` | A quote starts with a kind of note that doesn't exist, or with text on the same line. See [Notes](markdown.md#notes) |
+| `bad-toggle` | A `<details>` in Markdown isn't complete, or has something else in it. See [Toggles](markdown.md#toggles) |
 | `comment-visible` | Readers would see this HTML comment as text |
 | `content-link` | A link in the file system, which isn't followed because it can lead out of the site |
 | `content-missing` | There is no `content/` folder |
@@ -3570,7 +3589,7 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
   `<x-contents :page="page" />` link the parts of a long list and the headings of a page.
 - **Your own settings** go under `[extra]`, in a page or in `site.toml`. Templates read them as `page.extra` and `site.extra`.
 - **HTML, scripts and `<x-…>` tags** go in templates. In Markdown they show up as text. A note there is a quote that starts
-  with `[!WARNING]` on its own line.
+  with `[!WARNING]` on its own line. `<details>` with a `<summary>` works too, with an empty line after it.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.
 - **An address** comes from the name of the file. When you rename a page, keep the old address in `aliases`.
 - **Promises and evidence** are the owner's checks on what pages say. When one fails, correct the page. If the check

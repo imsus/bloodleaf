@@ -1,0 +1,50 @@
+/// Captions: an image that is alone in its paragraph and has a title, as in `![A heron](/heron.jpg "At eight")`.
+/// It gets a mark before `md` sees it, and becomes a `<figure>` after.
+namespace bloodleaf
+
+/// `start` is where the image starts in the page, and `end` where its paragraph ends.
+priv struct Caption { start: u64, end: u64, text: str }
+
+priv fn caption_mark(i: u64) -> str { "\u{FDEF}cq$i\u{FDEF}" }
+
+/// The title of the image in `text`, when there is nothing else in it.
+priv fn only_image(text: [u8], mut inlines: md.Inlines) -> Option<str> {
+    let title = ""
+    let depth = 0u64
+    let images = 0u64
+    let others = 0u64
+    inlines.parse(text, { ev =>
+        match ev {
+            .Image { title: t, .. } => {
+                if depth == 0 { images += 1; if t is .Some(b) { title = (std.text.from_utf8_slice(b) ?? "").clone() } }
+                depth += 1
+            }
+            .EndImage => depth -= 1
+            _ => if depth == 0 { others += 1 }
+        }
+    })
+    if images == 1 && others == 0 && !title.trim().is_empty() { .Some(title) } else { .None }
+}
+
+/// Turns each image with a mark into a figure. The title goes, because readers would get the same words twice.
+priv fn with_captions(html: str, captions: Vec<Caption>) -> str {
+    let out = ""
+    let rest = html.clone()
+    for i in 0..captions.len() {
+        let parts = rest.split_once(caption_mark(i)) ?? continue
+        let after = parts.after.clone()
+        rest = after.clone()
+        // `md` leaves out an image with an address that isn't safe.
+        let end = if after.starts_with("<img ") { tag_end(after, 0) } else { 0 }
+        let tag = after[0..end]
+        let .Some((from, to)) = attribute_span(tag, "title") else { out.push(parts.before); continue }
+        // In a list without empty lines, there is no paragraph around it.
+        let before = parts.before.strip_suffix("<p>") ?? parts.before
+        out.push(before)
+        out.push("<figure>\n${tag[0..from - " title=\"".len]}${tag[to + 1..end]}\n<figcaption>${tag[from..to]}</figcaption>\n</figure>")
+        rest = after[end..after.len].clone()
+        if before.len < parts.before.len && rest.starts_with("</p>") { rest = rest["</p>".len..rest.len].clone() }
+    }
+    out.push(rest)
+    out
+}

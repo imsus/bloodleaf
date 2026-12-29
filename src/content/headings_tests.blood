@@ -52,14 +52,14 @@ test "names never break a page" {
         let body = ""
         // The mark itself comes last, and texts here leave it out: nobody can type it by mistake.
         for _ in 0..t.pick(14) { body.push(pieces[t.pick(22)]) }
-        let names = our_syntax(body).names
+        let names = our_syntax(body, true).names
         let open = t.pick(2) == 0
         let html = render_markdown(body, open, note_words()).text
         let good = !html.contains("\u{FDEF}") && without_names(body, names).len == body.len
         // Everything but the names is still there.
         // Readers see the same without the names, unless `{#x} {#y}` is there: then the first one becomes the name.
         let unnamed = without_names(body, names)
-        if our_syntax(unnamed).names.is_empty() && shown_text(html, .Shown).text != shown_text(render_markdown(unnamed, open, note_words()).text, .Shown).text { good = false }
+        if our_syntax(unnamed, true).names.is_empty() && shown_text(html, .Shown).text != shown_text(render_markdown(unnamed, open, note_words()).text, .Shown).text { good = false }
         for n in names { if !html.contains(" id=\"${n.name}\"") { good = false } }
         good
     }

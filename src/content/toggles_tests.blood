@@ -1,0 +1,77 @@
+namespace bloodleaf
+
+test "details and summary become a toggle, with Markdown in it" {
+    let wanted = """
+<details>
+<summary>Is there parking &amp; a shed?</summary>
+<p>Yes, <em>behind</em> the mill.</p>
+</details>
+<p>After</p>
+
+"""
+    for body in [
+        "<details>\n<summary>Is there parking & a shed?</summary>\n\nYes, *behind* the mill.\n\n</details>\n\nAfter\n",
+        "<details><summary>Is there parking &amp; a shed?</summary>\n\nYes, *behind* the mill.\n</details>\n\nAfter\n",
+        "<details>\r\n<summary>Is there\r\nparking & a shed?</summary>\r\n\r\nYes, *behind* the mill.\r\n\r\n</details>\r\n\r\nAfter\r\n",
+    ] { std.test.assert_eq(body, noted(body), wanted) }
+    // Right below a paragraph, and one right after the other.
+    std.test.assert_eq("two", noted("Hi\n<details>\n<summary>A</summary>\n\na\n\n</details>\n<details>\n<summary>B</summary>\n\nb\n\n</details>\n"),
+        "<p>Hi</p>\n<details>\n<summary>A</summary>\n<p>a</p>\n</details>\n<details>\n<summary>B</summary>\n<p>b</p>\n</details>\n")
+}
+
+test "toggles can be inside each other, and in lists and quotes" {
+    std.test.assert_eq("inside", noted("<details><summary>A</summary>\n\n<details><summary>B</summary>\n\nb\n\n</details>\n\n</details>\n"),
+        "<details>\n<summary>A</summary>\n<details>\n<summary>B</summary>\n<p>b</p>\n</details>\n</details>\n")
+    std.test.assert_eq("list", noted("- x\n\n  <details><summary>A</summary>\n\n  a\n\n  </details>\n- y\n"),
+        "<ul>\n<li>\n<p>x</p>\n<details>\n<summary>A</summary>\n<p>a</p>\n</details>\n</li>\n<li>\n<p>y</p>\n</li>\n</ul>\n")
+    assert noted("> [!TIP]\n> <details><summary>A</summary>\n>\n> a\n>\n> </details>\n").contains("<p><strong>Tip</strong></p>\n<details>\n<summary>A</summary>\n<p>a</p>\n</details>\n</div>")
+}
+
+test "nothing else gets through with a toggle" {
+    for body in [
+        "<details onclick=\"x\"><summary>A</summary>\n\na\n\n</details>", "<details><summary><b>A</b></summary>\n\na\n\n</details>", "<details><summary>A</summary><script>x</script>\n\n</details>",
+        "<details>\n\na\n\n</details>", "`<details><summary>A</summary></details>`", "```\n<details><summary>A</summary>\n</details>\n```",
+        // Across the edge of a quote or a list.
+        "> <details><summary>A</summary>\n\na\n\n</details>", "<details><summary>A</summary>\n\n> a\n>\n> </details>", "> <details><summary>A</summary>\n\na\n\n> </details>", "- <details><summary>A</summary>\n- </details>",
+    ] {
+        let html = noted(body)
+        assert !html.contains("<details") && !html.contains("</details>") && html.contains("details")
+    }
+    // An address is missing here, and the toggle isn't one.
+    assert noted("[r]:\n<details><summary>A</summary>\n\na\n\n</details>\n") == "<p>[r]:</p>\n<details>\n<summary>A</summary>\n<p>a</p>\n</details>\n"
+    // The outer one is never closed, so only the inner one works.
+    let html = noted("<details><summary>A</summary>\n\n<details><summary>B</summary>\n\nb\n\n</details>\n")
+    assert html.starts_with("<p>&lt;details&gt;&lt;summary&gt;A&lt;/summary&gt;</p>\n<details>\n<summary>B</summary>")
+    // With `unsafe_html`, HTML is what it was before.
+    let open = "<details open>\n<summary><b>A</b></summary>\na\n</details>\n"
+    assert render_markdown(open, true, note_words()).text == open
+}
+
+test "a mistake in a toggle is reported" {
+    provide { std.sys.MemFs } {
+        std.test.assert_eq("attribute", page_problems("<details open>\n<summary>A</summary>\n\na\n\n</details>\n", "")?, "4:1: readers would see this toggle as text [bad-toggle]\n  fix: write `<details>`, then `<summary>A question</summary>` with only text in it, and then an empty line. After `</details>` comes an empty line too\n9:1: this closes no toggle, so readers would see `</details>` [bad-toggle]\n  fix: delete it, or start a toggle with `<details>`, in the same quote or list")
+        std.test.assert_eq("lines", left_over("<details>\n<summary>A</summary>\na\n</details>\n", "")?, "4:1: readers would see this toggle as text [bad-toggle]")
+        std.test.assert_eq("open", left_over("Hi\n\n> <details>\n> <summary>A</summary>\n>\n> a\n", "")?, "6:3: this toggle is never closed, so readers would see `<details>` [bad-toggle]")
+        assert page_problems("<details>\n<summary>A</summary>\n\na\n\n</details>\n", "")? == ""
+        assert left_over("Hi <details>\n", "")?.contains("[html-blocked]")
+    }
+}
+
+test "an image with a title that stands alone gets a caption" {
+    let wanted = "<figure>\n<img src=\"/h.jpg\" alt=\"A heron\" />\n<figcaption>At &quot;eight&quot; &amp; nine</figcaption>\n</figure>"
+    std.test.assert_eq("alone", noted("Hi\n\n![A *heron*](/h.jpg \"At \\\"eight\\\" & nine\")\n\nBye\n"), "<p>Hi</p>\n$wanted\n<p>Bye</p>\n")
+    std.test.assert_eq("name", noted("![A heron][h]\n\n[h]: /h.jpg 'At \"eight\" & nine'\n"), "$wanted\n")
+    std.test.assert_eq("list", noted("- ![A heron](/h.jpg 'At \"eight\" & nine')\n"), "<ul>\n<li>$wanted</li>\n</ul>\n")
+    assert noted("> [!NOTE]\n> ![A heron](/h.jpg 'At \"eight\" & nine')\n").contains("<p><strong>Note</strong></p>\n$wanted\n</div>")
+    for body in ["![a](/h.jpg)", "![a](/h.jpg \"\")", "See ![a](/h.jpg \"b\")", "![a](/h.jpg \"b\") here", "![a](/h.jpg \"b\") ![a](/h.jpg \"b\")", "[![a](/h.jpg \"b\")](/c)", "# ![a](/h.jpg \"b\")", "![a](javascript:x \"b\")", "\\![a](/h.jpg \"b\")"] {
+        assert !noted(body).contains("figure") && !noted(body).contains("\u{FDEF}")
+    }
+}
+
+test "trace finds captions and toggles" {
+    provide { std.sys.MemFs } {
+        traceable([("content/index.md", "+++\ntitle = \"Home\"\n+++\nHi\n<details>\n<summary>Where & when</summary>\n\nAlways\n\n</details>\n\n![A heron](/leaf.png \"At eight\")\n\nEnd\n")])?
+        assert places_of("/", "Where & when").contains("content/index.md:6") && places_of("/", "Always").contains("content/index.md:8")
+        assert places_of("/", "At eight").contains("content/index.md:12") && places_of("/", "End").contains("content/index.md:14")
+    }
+}

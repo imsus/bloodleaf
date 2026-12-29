@@ -69,6 +69,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | `markdown.blood` | The only file that calls `md` | none |
 | `headings.blood` | Gives a heading the name in `{#name}`. `markdown.blood` calls it before and after `md`. Lists them for `page.headings` | none |
 | `notes.blood` | Turns a quote that starts with `[!NOTE]` into a note. `markdown.blood` calls it before and after `md` | none |
+| `captions.blood`, `toggles.blood` | The same for an image with a title, and for `<details>` | none |
 | `highlight.blood` | Colours in code blocks. The only file that calls `syntax`, which Blood ships and which saves us a lexer for each language. HTML is our own | none |
 | `leftover.blood` | Find code from other generators and blocked HTML that readers would see. `markdown.blood` calls it for each block | none |
 | `hidden.blood` | Finds characters that only programs would read | none |

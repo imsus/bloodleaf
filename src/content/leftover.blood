@@ -153,6 +153,15 @@ priv fn leftover_words(l: Leftover, unsafe_html: bool) -> (str, str, str) {
     if l.kind == "<x-" {
         return ("html-blocked", "readers would see `${l.text}` as text$more", "components only work in templates, so put it in the template of this page. If readers should see it, put it between backticks")
     }
+    if l.kind == "<details" {
+        return ("bad-toggle", "readers would see this toggle as text$more", "write `<details>`, then `<summary>A question</summary>` with only text in it, and then an empty line. After `</details>` comes an empty line too")
+    }
+    if l.kind == "<details>" {
+        return ("bad-toggle", "this toggle is never closed, so readers would see `<details>`$more", "write `</details>` on its own line where it ends, in the same quote or list")
+    }
+    if l.kind == "</details>" {
+        return ("bad-toggle", "this closes no toggle, so readers would see `</details>`$more", "delete it, or start a toggle with `<details>`, in the same quote or list")
+    }
     if l.kind == "[!" {
         return ("bad-note", "there is no kind of note called `${l.text}`, so readers would see that$more", "use `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`. If readers should see it, write `\\[!`")
     }

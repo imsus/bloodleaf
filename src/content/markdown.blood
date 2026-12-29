@@ -13,28 +13,47 @@ priv fn render_markdown(body: str, unsafe_html: bool, words: Vec<str>) -> Html {
     let options = md.Options.gfm()
     options.heading_ids = true
     options.unsafe_html = unsafe_html
-    let own = our_syntax(body)
-    if own.names.is_empty() && own.notes.is_empty() { return Html { text: md.to_html_with(body, options) } }
+    let own = our_syntax(body, unsafe_html)
+    if own.is_empty() { return Html { text: md.to_html_with(body, options) } }
     let html = md.to_html_with(with_marks(body, own), options)
-    Html { text: with_notes(with_ids(html, own.names), own.notes, words) }
+    let html = with_toggles(with_notes(with_ids(html, own.names), own.notes, words), own.toggles)
+    Html { text: with_captions(html, own.captions) }
 }
 
 /// What Bloodleaf reads itself, because `md` doesn't know it. From top to bottom.
-priv struct OurSyntax { names: Vec<HeadingName>, notes: Vec<NoteMark> }
+priv struct OurSyntax { names: Vec<HeadingName>, notes: Vec<NoteMark>, captions: Vec<Caption>, toggles: Toggles }
 
-priv fn our_syntax(body: str) -> OurSyntax {
-    let out = OurSyntax { names: [], notes: [] }
-    if !body.contains("{#") && !body.contains("[!") { return out }
+pub fn OurSyntax.is_empty(o: OurSyntax) -> bool { o.names.is_empty() && o.notes.is_empty() && o.captions.is_empty() && o.toggles.blocks.is_empty() }
+
+/// With `unsafe_html`, toggles are HTML like any other.
+priv fn our_syntax(body: str, unsafe_html: bool) -> OurSyntax {
+    let out = OurSyntax { names: [], notes: [], captions: [], toggles: Toggles.new() }
+    let toggles = !unsafe_html && body.contains("details>")
+    if !toggles && !body.contains("{#") && !body.contains("[!") && !body.contains("![") { return out }
     let quoted = false
-    md.parse_events(body, .Gfm, { batch, mut _ =>
+    md.parse_events(body, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             let at = batch.sources[i]
+            if toggles { Toggles.pass(mut out.toggles, batch.events[i]) }
             match batch.events[i] {
                 .Heading { .. } => if name_in(body[at.start..at.end]) is .Some(n) { out.names.push(HeadingName { name: n.name.clone(), start: at.start + n.start, end: at.start + n.end }) }
-                .Para { text, .. } if quoted => {
-                    let (line, place) = first_line(batch, text)
-                    if note_line(line) is .Some(.Note { kind }) { out.notes.push(NoteMark { kind, start: place.start, end: place.end }) }
+                .Para { text, .. } => {
+                    let from = text.start
+                    if quoted {
+                        let (line, place) = first_line(batch, text)
+                        if note_line(line) is .Some(.Note { kind }) {
+                            out.notes.push(NoteMark { kind, start: place.start, end: place.end })
+                            from = std.num.min(from + line.len + 1, text.end)
+                        }
+                    }
+                    let left = md.Span { start: from, end: text.end }
+                    if !(std.text.from_utf8_slice(left.slice(batch.text)) ?? "").starts_with("![") { quoted = false; continue }
+                    if only_image(left.slice(batch.text), mut inlines) is .Some(title) {
+                        let place = batch.source_span(left)
+                        out.captions.push(Caption { start: place.start, end: place.end, text: title })
+                    }
                 }
+                .Raw { text } if toggles => Toggles.read(mut out.toggles, batch, text, at)
                 _ => {}
             }
             quoted = batch.events[i] is .Quote { .. }
@@ -89,7 +108,8 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
     let comments: Vec<(u64, u64)> = []
     let cells_lost: Vec<Problem> = []
     let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [], links: [], open: [], link_from: 0, uses: [], comments: [], comment_from: 0, leftovers: [], tag_from: 0, in_code: false }
-    let names = our_syntax(body).names
+    let own = our_syntax(body, unsafe_html)
+    let names = own.names.clone()
     let unnamed = without_names(body, names)
     let quoted = false
     md.parse_events(body, .Gfm, { batch, mut inlines =>
@@ -109,7 +129,10 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
                 .Raw { text } => {
                     let html = std.text.from_utf8_slice(text.slice(batch.text)) ?? ""
                     if html.contains("<!--") { c.comment(body, at, mut from) }
-                    find_blocked(body[at.start..at.end], at.start, unsafe_html, mut c.leftovers)
+                    if !own.toggles.blocks.any({ t => t.start == at.start }) {
+                        if !unsafe_html && looks_like_toggle(html) { add_leftover(mut c.leftovers, "<details", at.start, "") }
+                        else { find_blocked(body[at.start..at.end], at.start, unsafe_html, mut c.leftovers) }
+                    }
                     for s in comment_spans(body[at.start..at.end]) { comments.push((at.start + s.0, at.start + s.1)) }
                 }
                 .Table { text, layout } => c.table(batch, mut inlines, text, layout, body, at, mut from, mut cells_lost)
@@ -118,6 +141,7 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
             }
         }
     })
+    for p in own.toggles.parts { if !p.whole { add_leftover(mut c.leftovers, if p.summary is .Some(_) { "<details>" } else { "</details>" }, p.at, "") } }
     for p in c.problems { problems.push(p.clone()) }
     if !names.is_empty() {
         for n in check_names(names, render_markdown(body, unsafe_html, note_words()).text) {
@@ -393,8 +417,8 @@ priv fn solid(text: str) -> u64 {
 /// events of `md` have the same text in the same order as its HTML, which has no places.
 priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool, words: Vec<str>) -> u64 {
     let w = Walk { wanted, tags: unsafe_html, seen: 0, line: 0, raw_at: 0, raw_line: 0, found: .None }
-    // Readers don't see the own names of headings, and see a word instead of `[!NOTE]`.
-    let unnamed = as_read(body, our_syntax(body), words)
+    // Readers don't see the own names of headings, and see other words for notes, captions and toggles.
+    let unnamed = as_read(body, our_syntax(body, unsafe_html), words)
     md.parse_events(unnamed, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             if w.found is .Some(_) { break }
