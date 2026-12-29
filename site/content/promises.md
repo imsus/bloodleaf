@@ -5,72 +5,118 @@ title = "Promises"
 description = "Write rules about the finished site, and the build stops when one is broken."
 +++
 
-[Since v0.3.0] A promise is a rule about the finished site. Bloodleaf checks it on every build, and stops when it is
-broken. Write your promises in `promises.toml`, next to `site.toml`:
+## Introduction
+
+[Since v0.3.0] Some things on your site must stay as they are: an address that is printed on a poster, or a legal notice
+on every page. Write such a rule down as a *promise*. Bloodleaf checks it on every build, and stops when it is broken,
+whoever made the change.
+
+## Writing a promise
+
+Promises are in the file `promises.toml`, next to `site.toml`. Each has a name, which you see when it is broken, and at
+least one rule. This one keeps three addresses alive:
 
 ```toml
 [[promise]]
 name = "Addresses people have linked to"
 must_exist = ["/about/", "/blog/hello/", "/blog/feed.xml"]
-
-[[promise]]
-name = "Every post can be shared"
-pages = ["/blog/*"]
-must_have = ["date", "extra.description"]
-
-[[promise]]
-name = "The legal notice is on every page"
-must_say = ["© 2027 Pond Press"]
-
-[[promise]]
-name = "No leftovers"
-must_not_say = ["Lorem ipsum", "TODO"]
-except = ["/blog/how-i-write/"]
 ```
 
-## The rules
+Add as many promises as you like, each starting with `[[promise]]`.
 
-Each promise has a `name` and at least one of these:
+## When a promise is broken
 
-| Rule | Checks that |
-| --- | --- |
-| `must_exist` | These addresses are in the finished site. They can be pages or files |
-| `must_have` | These settings are in the file of the page and aren't empty: `title`, `date`, `template`, `tags`, or one of your own, such as `extra.description` |
-| `must_say` | Readers see this text on the page |
-| `must_not_say` | Readers don't see this text, also not in the page title, the description or the text of an image |
-
-Texts are looked for in the finished page, so a promise also finds what a template adds. Capital letters count, and
-line breaks don't. A text is also found inside a longer word. There are no patterns, such as "any number".
-
-## Which pages
-
-The last three rules are about all pages, unless you say which:
-
-- `pages = ["/blog/*"]` is everything below `/blog/`, but not `/blog/` itself. Add `"/blog/"` for that.
-- `except = ["/blog/how-i-write/"]` leaves pages out.
-
-A promise that is about no page at all is a mistake, because it would check nothing.
-
-## When one is broken
+The build stops, and nothing changes in the finished site. You see the page and the promise:
 
 ```text
 content/blog/hello.md:12:1: "TODO" is on /blog/hello/, against the promise "No leftovers" [promise-broken]
   fix: change it, or add the page to `except` in promises.toml
 ```
 
-`bloodleaf dev` shows this too, and keeps showing the site.
+While you work, `dev` shows the same message and keeps showing the site.
 
-## When someone changes a promise
+## Available rules {#the-rules}
 
-Whoever breaks a promise can also remove it. So [`bloodleaf diff`](commands.md) shows promises that are gone or
-changed before anything else:
+### Addresses that must exist
+
+`must_exist` lists addresses of pages or files that have to be in the finished site:
+
+```toml
+[[promise]]
+name = "The menu can be downloaded"
+must_exist = ["/downloads/menu.pdf"]
+```
+
+### Settings that pages must have
+
+`must_have` lists settings that may not be missing or empty. You can use `title`, `date`, `template`, `tags`, and your own such as
+`extra.description`:
+
+```toml
+[[promise]]
+name = "Every post can be shared"
+pages = ["/blog/*"]
+must_have = ["date", "extra.description"]
+```
+
+### Text that must be there
+
+`must_say` lists texts that readers have to see on the page. Bloodleaf looks in the finished page, so the text can also come from a
+template:
+
+```toml
+[[promise]]
+name = "The legal notice is on every page"
+must_say = ["© 2027 Pond Press"]
+```
+
+### Text that must not be there
+
+`must_not_say` is the opposite. It also looks in the title of the page, the description and the text of images:
+
+```toml
+[[promise]]
+name = "No leftovers"
+must_not_say = ["Lorem ipsum", "TODO"]
+```
+
+> **Note:** Capital letters count, and line breaks don't. A text is also found inside a longer word. There are no patterns, such
+> as "any number".
+
+## Choosing pages {#which-pages}
+
+By default, the rules about settings and text are for all pages. To choose some, use `pages`. The `*` stands for
+everything below an address, but not for that address itself:
+
+```toml
+[[promise]]
+name = "The blog has no leftovers"
+pages = ["/blog/", "/blog/*"]
+must_not_say = ["TODO"]
+```
+
+To leave pages out, use `except`:
+
+```toml
+[[promise]]
+name = "No leftovers"
+must_not_say = ["TODO"]
+except = ["/blog/how-i-write/"]
+```
+
+If no page is left, the build stops too, because the promise would check nothing.
+
+## Protecting your promises {#when-someone-changes-a-promise}
+
+Whoever breaks a promise can also remove it. So [`diff`](review.md) shows promises that are gone or changed before anything
+else:
 
 ```text
 Look at these first
   a promise is gone: "No leftovers"
 ```
 
-This makes it visible, but doesn't prevent it. On GitHub, you can make your review required for `promises.toml`
-with a `CODEOWNERS` file and a rule for the branch.
+This makes the change visible, but doesn't prevent it. On GitHub, you can require your own review for `promises.toml`, with a
+`CODEOWNERS` file and a rule for the branch.
 
 [Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

@@ -2,91 +2,128 @@
 title = "Images and files"
 
 [extra]
-description = "Where images, styles, fonts and downloads go, and how to use them in Markdown and templates."
+description = "Add images, styles, fonts and downloads, and use them in pages and templates."
 +++
 
-## Where files go
+## Introduction
 
-Everything that isn't a page or a template goes in `static/`. `build` copies it as it is, to the top of the site, so the
-address is the path without `static`:
+Everything that isn't a page or a template goes in the folder `static/`: images, stylesheets, fonts, scripts and downloads.
+Bloodleaf copies these files into your site as they are, and checks that the links to them work.
+
+## Adding files {#where-files-go}
+
+Put the file in `static/`, in any folder you like. Its address is the path without `static`:
 
 | File | Address |
 | --- | --- |
 | `static/style.css` | `/style.css` |
 | `static/img/cat.jpg` | `/img/cat.jpg` |
 | `static/downloads/menu.pdf` | `/downloads/menu.pdf` |
-| `static/.well-known/security.txt` | `/.well-known/security.txt` |
 
-Make folders as you like. Only pages can be in `content/`, so an image can't be next to the page that shows it. To keep the
-images of a post together, give them a folder such as `static/blog/hello/`.
+An image can't be next to the page that shows it, because `content/` is only for pages. To keep the images of a post together,
+give them a folder with the same name, such as `static/blog/hello/`.
 
-Bloodleaf doesn't make images smaller or change them in another way. Do that before you add them.
+> **Note:** Bloodleaf doesn't make images smaller. A photo from a phone can be several megabytes, so make it smaller before you
+> add it.
 
-## In Markdown
+## Showing an image {#in-markdown}
 
-Write the address from the top of the site, with a `/` first and without `static`:
+To show an image in a page, write an exclamation mark, a description and the address:
 
 ```md
 ![A cat asleep on a chair](/img/cat.jpg)
-
-[Our menu as a PDF](/downloads/menu.pdf)
 ```
 
-The text between `[` and `]` is for people who can't see the image. Leave it empty for an image that is only decoration:
-`![](/img/line.svg)`.
+The address starts with `/` and leaves out `static`. This also works when
+[your site is in a folder](settings.md#publishing-in-a-folder), because `build` adds that folder for you.
 
-| To get | Write |
-| --- | --- |
-| A text when you point at the image | `![A cat](/img/cat.jpg "Her name is Miso")` |
-| An image that is a link | `[![A cat](/img/cat.jpg)](/downloads/menu.pdf)` |
-| A name with a space in it | `![A cat](/img/my%20cat.jpg)` |
-| An image from another site | `![A cat](https://example.com/cat.jpg)` |
+People who can't see the image get the description, so say what is in it. If the image is only decoration, leave the
+description empty:
 
-Start with `/` also when [your site is in a folder](settings.md#the-address), as in `me.github.io/blog`. `build` puts the
-folder before it.
+```md
+![](/img/line.svg)
+```
 
-[Since v0.1.1] A file that isn't there stops the build, and you see where the link is:
+If the name of the file has a space, write `%20` instead:
+
+```md
+![A cat asleep on a chair](/img/my%20cat.jpg)
+```
+
+### Turning an image into a link
+
+Put the whole image where the text of a link would be. This one opens the menu when someone clicks it:
+
+```md
+[![Our menu, with a drawing of a cup](/img/menu.jpg)](/downloads/menu.pdf)
+```
+
+### Showing a text on hover
+
+To show a text when someone points at the image, add it in quotes after the address. People on a phone don't see it, so don't
+put anything important there:
+
+```md
+![A cat asleep on a chair](/img/cat.jpg "Her name is Miso")
+```
+
+## Linking to a download
+
+A link to a file looks like a link to a page:
+
+```md
+Download [our menu](/downloads/menu.pdf).
+```
+
+## When a file is missing
+
+[Since v0.1.1] A link to a file that isn't there stops the build, so visitors never see a broken image. You see where the
+link is:
 
 ```text
-content/blog/hello.md:7:10: `/img/cta.jpg` leads nowhere [link-missing]
+content/blog/hello.md:7:28: `/img/cta.jpg` leads nowhere [link-missing]
   fix: correct it, or write the full address, with https://, if something else serves it
 ```
 
-Capital letters count: `cat.JPG` and `cat.jpg` are two files.
+Capital letters count, because they do on most hosts. So `cat.JPG` and `cat.jpg` are two different files.
 
-## A size, a caption or a video
+## Sizes, captions and videos {#a-size-a-caption-or-a-video}
 
-Markdown has nothing for these, so they need HTML. That shows as text, unless you allow it in `site.toml`:
-
-```toml
-[markdown]
-unsafe_html = true
-```
-
-Then you can write this in a page:
+Markdown can't give an image a size or a caption, and it can't show a video. You can use HTML for these, once you
+[allow it](markdown.md#html) in `site.toml`. This image has both a size and a caption:
 
 ```html
 <figure>
 <img src="/img/cat.jpg" alt="A cat asleep on a chair" width="600" height="400">
 <figcaption>Miso, on her favourite chair</figcaption>
 </figure>
+```
 
+For a video that you host yourself, use the `<video>` tag:
+
+```html
 <video src="/cat.mp4" controls></video>
 ```
 
-Do this only when you trust everyone who writes pages. When all images should look the same, you don't need it: use your
-CSS, such as `img { max-width: 100%; height: auto; }`.
+If all your images should look the same, you don't need HTML. Set it once in your stylesheet. For example, this keeps every
+image inside the page:
 
-## In templates
+```text
+img { max-width: 100%; height: auto; }
+```
 
-Write the address in the same way:
+## Files in templates {#in-templates}
+
+In a template, use the same addresses as in Markdown. Bloodleaf checks these too:
 
 ```html
 <link rel="stylesheet" href="/style.css">
-<img src="/img/logo.svg" alt="My site" width="120" height="40">
+<img src="/img/logo.svg" alt="Pond Press" width="120" height="40">
 ```
 
-For an image that each page chooses, put its address under `[extra]` in the page:
+### An image for each page
+
+To show another image at the top of each post, let the page choose it. Put its address under `[extra]` in the page:
 
 ```toml
 [extra]
@@ -94,18 +131,18 @@ image = "/img/cat.jpg"
 image_text = "A cat asleep on a chair"
 ```
 
-Then show it in the template, inside a `@section`:
+Then show it in the template, inside a `@section`. Pages without an image show nothing:
 
 ```html
-@isset(page.extra.image)<img src="{{ page.extra.image }}" alt="{{ page.extra.image_text }}">@endisset
+@isset(page.extra.image)
+  <img src="{{ page.extra.image }}" alt="{{ page.extra.image_text }}">
+@endisset
 ```
 
-These addresses are checked too.
+## Files in stylesheets {#in-stylesheets-and-scripts}
 
-## In stylesheets and scripts
-
-Bloodleaf copies these files without reading them. So it doesn't find a wrong address there, and doesn't add the folder of
-your site. Write addresses in a stylesheet as seen from its own place, without a `/` first. In `static/style.css`:
+Bloodleaf copies stylesheets and scripts without reading them. It doesn't check the addresses inside, and doesn't add the
+folder of your site. So write them as seen from the stylesheet, without `/` at the start. In `static/style.css`:
 
 ```text
 @font-face { font-family: "Inter"; src: url(fonts/inter.woff2); }

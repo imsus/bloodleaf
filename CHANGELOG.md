@@ -11,16 +11,16 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   like a word of the language, and `04` in `ubuntu-24.04` no longer looks like a number.
 - **An image inside a link** now has its full address in the Markdown copy of a page too, and a mistake in it is reported
   at the right place.
-- **The documentation is easier to read.** It has a search, each page shows its parts, and "Pages and settings" is now three pages.
-  `bloodleaf docs` has the new ones too: `lists` and `settings`.
-- **A page about images and other files:** where they go, and how to use them in Markdown and templates. Also as
-  `bloodleaf docs files`.
-- **A guide to put your site online** with GitHub Pages, which publishes each push. Also as `bloodleaf docs deploy`.
+- **The documentation is new.** Every page starts with what something is for, and shows each step with an example. There is a
+  search, and each page lists its parts. New are the guides for [images and other files](https://imsus.github.io/bloodleaf/files/),
+  [putting your site online](https://imsus.github.io/bloodleaf/deploy/) with GitHub Pages, and
+  [moving from another generator](https://imsus.github.io/bloodleaf/migrate/).
+  [Every method](https://imsus.github.io/bloodleaf/methods/) for templates has an example. `bloodleaf docs` lists the new pages.
 
 ## 0.9.0 (2026-12-28)
 
 - **AI agents know how to work on your site.** `new` adds a skill for them. For a site you already have, see
-  [Work with an AI agent](https://imsus.github.io/bloodleaf/start/#work-with-an-ai-agent).
+  [AI agents](https://imsus.github.io/bloodleaf/agents/).
 - **The manual is in the program:** `bloodleaf docs templates` shows the page about templates, for the version you have.
 - **`diff` finds the right cause.** When more than one changed file could be behind a change, it now tries the site
   without each of them, instead of guessing. "Probably" is only there when that proves nothing. On a site with

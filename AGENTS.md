@@ -22,6 +22,10 @@ planned, and `docs/` why. `site/` is the homepage and the documentation. Change 
 `[Since v0.2.0]` before its text, and `[Since v0.2.0]: …/CHANGELOG.md` at the end of the page, as `pages.md`
 does. What was in 0.1.0 has none.
 
+**Before you write or change a page in `site/content/`, read [docs/WRITING.md](docs/WRITING.md).** It says how the menu, a
+page, a section and a sentence are built. A new page also goes in the menu in `site/site.toml`, in `manual.sh` and in
+`skills/bloodleaf/SKILL.md`.
+
 `skills/bloodleaf/SKILL.md` is what AI agents of our users read first. Keep it short, and put details in `site/`. After a
 change in `site/content/` or `skills/`, run `sh manual.sh > manual.blood`, which puts both in the program.
 

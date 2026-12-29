@@ -2,63 +2,140 @@
 title = "Commands"
 
 [[evidence]]
-claim = "Uses another port than 4000"
+claim = "The default is 4000"
 file = "../main.blood"
 has = 'default: "4000"'
 
 [extra]
-description = "What each command does, its options, and what it answers to scripts."
+description = "Every command with its options, and how to use them in scripts."
 +++
+
+## Introduction
+
+You use Bloodleaf in a terminal. These are all commands:
 
 | Command | Does |
 | --- | --- |
-| `bloodleaf new DIR` | Makes a new site |
-| `bloodleaf docs PAGE` | [Since v0.9.0] Shows a page of this manual, for the version you have. Without a page, lists them |
-| `bloodleaf dev` | Shows the site while you work on it, and reloads on each change |
-| `bloodleaf check` | Looks for problems and writes nothing |
-| `bloodleaf diff COMMIT` | Shows what your changes do to the finished site. Without a name, since your last commit |
-| `bloodleaf trace PAGE` | [Since v0.2.0] Shows [which file and line a text comes from](#find-where-a-text-comes-from) |
-| `bloodleaf build` | Writes the site to `public/` |
-| `bloodleaf preview` | Shows what `build` wrote |
+| [`new`](#new) | Makes a new site |
+| [`dev`](#dev) | Shows the site while you work on it |
+| [`check`](#check) | Looks for problems |
+| [`diff`](#diff) | Shows what your changes do to the finished site |
+| [`trace`](#trace) | [Since v0.2.0] Shows where a text on a page comes from |
+| [`build`](#build) | Writes the finished site |
+| [`preview`](#preview) | Shows the finished site |
+| [`docs`](#docs) | [Since v0.9.0] Shows this documentation |
 
-`dev`, `check`, `build` and `preview` work in the folder you are in. To use another one, name it:
-`bloodleaf build my-site`. For `diff` and `trace`, write `--dir my-site`.
+To see the options of a command in your terminal, add `--help`:
 
-## Options
+```sh
+bloodleaf build --help
+```
 
-| Option | For | Does |
-| --- | --- | --- |
-| `--drafts` | `dev`, `check`, `diff`, `trace`, `build` | Includes drafts |
-| `--json` | `check`, `diff`, `trace`, `build` | Prints the result as JSON |
-| `--out FOLDER` | `build`, `preview` | Uses another folder than `public/` |
-| `--text TEXT` | `trace` | The text to look for |
-| `--port PORT` | `dev`, `preview` | Uses another port than 4000 |
+By default, a command works on the site in the folder you are in. For `dev`, `check`, `build` and `preview`, you can name
+another folder at the end. For `diff` and `trace`, use `--dir`:
 
-## Find where a text comes from
+```sh
+bloodleaf build my-site
+bloodleaf diff --dir my-site
+```
 
-[Since v0.2.0] You see a mistake on a page and want to know which file to change. Give the address of the page
-and the text:
+## Creating a site {#new}
+
+`new` makes a [small site](start.md#make-a-site) in a new folder:
+
+```sh
+bloodleaf new my-site
+```
+
+## Working on a site {#dev}
+
+`dev` shows the site at <http://127.0.0.1:4000/>, and reloads your browser when you save a file. Problems are shown as warnings
+where possible, so you can keep working:
+
+```sh
+bloodleaf dev
+```
+
+- `--port PORT` uses another port. The default is 4000.
+- `--drafts` includes your [drafts](pages.md#drafts).
+
+## Looking for problems {#check}
+
+`check` finds the same problems as `build`, but writes nothing:
+
+```sh
+bloodleaf check
+```
+
+- `--drafts` includes your drafts.
+- `--json` prints the problems [for a script](#using-bloodleaf-in-a-script).
+
+## Reviewing a change {#diff}
+
+`diff` compares the finished site with your last commit, or with the branch, tag or commit that you name.
+[Reviewing changes](review.md) explains the result:
+
+```sh
+bloodleaf diff main
+```
+
+- `--dir FOLDER` uses the site in another folder.
+- `--drafts` includes your drafts.
+- `--json` prints the changes for a script.
+
+## Finding a text {#trace}
+
+[Since v0.2.0] `trace` shows which file and line [a text comes from](review.md#finding-where-a-text-comes-from):
 
 ```sh
 bloodleaf trace /blog/hello/ --text "3 March"
 ```
 
-```text
-Posted on 3 March
-  templates/post.html:9     <p>Posted on {{ page.date.date('j F') }}</p>
-  content/blog/hello.md:3   date = 2026-03-03
+- `--text TEXT` is the text to look for. Without it, you get the files that the page is made from.
+- `--dir FOLDER` uses the site in another folder.
+- `--drafts` includes your drafts.
+- `--json` prints the result for a script.
+
+## Building the site {#build}
+
+`build` writes the finished site to `public/`. When there is a problem, it stops and leaves the old site as it was:
+
+```sh
+bloodleaf build
 ```
 
-The first line printed the text. The ones after it are where its value was handed on and written. When the text is
-on the page more than once, you see each place.
+- `--out FOLDER` writes to another folder.
+- `--drafts` includes your drafts.
+- `--json` prints the problems for a script.
 
-It also finds page titles, descriptions, the text of images, and the addresses of links. It can't find what a
-script adds later.
+Bloodleaf keeps a list of the files it wrote in `public/.bloodleaf`. If it finds a file there that it didn't write, it stops
+instead of deleting it.
 
-Without `--text`, it lists the files a page is made from. With a template, such as
-`bloodleaf trace templates/post.html`, it tells which pages use it.
+[Since v0.7.0] After a small edit, `build` only replaces the files that changed, one after another. If the power goes in
+that short moment, some files can be new and others old. Build again to repair it.
 
-## For scripts and agents
+## Showing the finished site {#preview}
+
+`preview` shows what `build` wrote, at the same address as `dev`. Use it to look at the site once more before you publish:
+
+```sh
+bloodleaf preview
+```
+
+- `--out FOLDER` shows the site in another folder.
+- `--port PORT` uses another port.
+
+## Reading the documentation {#docs}
+
+[Since v0.9.0] `docs` shows a page of this documentation, for the version you have. Without a name, it lists the pages:
+
+```sh
+bloodleaf docs templates
+```
+
+## Using Bloodleaf in a script
+
+A script can see from the exit code whether a command worked:
 
 | Exit code | Means |
 | --- | --- |
@@ -66,7 +143,13 @@ Without `--text`, it lists the files a page is made from. With a template, such 
 | 1 | The site has problems |
 | 2 | The command is wrong |
 
-`bloodleaf check --json` prints this on one line:
+To work with the problems themselves, add `--json`:
+
+```sh
+bloodleaf check --json
+```
+
+This prints everything on one line. Here it is over several lines, so you can read it:
 
 ```json
 {
@@ -83,8 +166,9 @@ Without `--text`, it lists the files a page is made from. With a template, such 
 }
 ```
 
-`at` and `fix` can be `null`. `schema` goes up when a field changes its meaning or goes away. A
-[code](errors.md) never changes once it is released.
+Both `at` and `fix` can be `null`. An [error code](errors.md) never changes once it is released. When a field changes its
+meaning or goes away, `schema` goes up.
 
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.7.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.9.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

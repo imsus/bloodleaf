@@ -11,19 +11,29 @@ in the program and matches the installed version:
 
 | Before you | Read |
 | --- | --- |
-| Write or move a page | `bloodleaf docs pages` |
-| Add an image, a style or another file | `bloodleaf docs files` |
-| Split a list, or work on tags or a feed | `bloodleaf docs lists` |
+| Set up a site | `bloodleaf docs start` |
 | Change `site.toml` | `bloodleaf docs settings` |
+| Bring a site from another generator, or write settings in YAML | `bloodleaf docs migrate` |
+| Put a site online | `bloodleaf docs deploy` |
+| Add, move or rename a page, or change its settings | `bloodleaf docs pages` |
+| Write links, headings, code or HTML in a page | `bloodleaf docs markdown` |
+| Add an image, a style or another file | `bloodleaf docs files` |
+| Work on a list of pages, or split one | `bloodleaf docs lists` |
+| Work on tags | `bloodleaf docs tags` |
+| Work on a feed | `bloodleaf docs feeds` |
 | Change anything in `templates/` | `bloodleaf docs templates` |
-| Fix a problem by its code, such as `[link-missing]` | `bloodleaf docs errors` |
+| Change a layout or a component | `bloodleaf docs layouts` |
+| Use a value in a template, such as `page.url` | `bloodleaf docs data` |
+| Filter, sort or format a value | `bloodleaf docs methods` |
+| Use `diff` or `trace` | `bloodleaf docs review` |
 | Touch `promises.toml` | `bloodleaf docs promises` |
 | Touch `[[evidence]]` in a page | `bloodleaf docs evidence` |
-| Use `diff`, `trace` or JSON output | `bloodleaf docs commands` |
-| Set up a site | `bloodleaf docs start` |
-| Put a site online | `bloodleaf docs deploy` |
+| Use a command in a script, or its JSON output | `bloodleaf docs commands` |
+| Fix a problem by its code, such as `[link-missing]` | `bloodleaf docs errors` |
+| Change this skill or the rules for agents | `bloodleaf docs agents` |
 
-A link in it such as `lists.md#tags` means the part "Tags" of `bloodleaf docs lists`.
+A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf docs pages`. A heading that ends in
+`{#name}` goes by that name.
 
 ## Each change
 

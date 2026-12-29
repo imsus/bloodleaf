@@ -6,7 +6,7 @@ template = "home"
 ## A site in three commands
 
 [Install Bloodleaf](start.md#install), then make a site with a few pages and a blog. While `dev` runs, the page in your
-browser reloads when you save a file.
+browser reloads when you save a file:
 
 ```sh
 bloodleaf new my-site
@@ -17,7 +17,7 @@ bloodleaf dev
 ## Mistakes stop the build
 
 A misspelled name in a template or a link to a missing page never becomes an empty space on your site. You get the
-file, the line and often the fix. [All errors](errors.md)
+file, the line and often the fix:
 
 ```text
 $ bloodleaf build
@@ -28,9 +28,9 @@ templates/page.html:5:13: there is no `titel` in this (on the page content/about
 ## More reasons
 
 - **Large edits stay readable.** The same edit on 400 pages is one entry in `diff`. Lost pages, titles and headings
-  come first.
+  come first. [Reviewing changes](review.md) shows how.
 - **A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
-- **Made for people and AI agents.** Every problem has a [code that never changes](errors.md), and `check`, `diff` and
+- **Made for people and [AI agents](agents.md).** Every problem has a [code that never changes](errors.md), and `check`, `diff` and
   `build` can print JSON.
 - **Nothing strange to learn.** Pages are Markdown, [templates](templates.md) work like Laravel's Blade, and the result
   goes on any host for static files.

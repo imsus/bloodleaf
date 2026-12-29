@@ -10,10 +10,18 @@ has = "FEED_LENGTH: u64 = 20"
 description = "Say where a page has its facts from, and find out when they change."
 +++
 
-[Since v0.4.0] Pages often repeat something from another file, such as a default setting in a program. When that file
-changes, nobody thinks of the page. With evidence, the build stops and names the sentence that may be wrong now.
+## Introduction
 
-Write it at the top of the page:
+[Since v0.4.0] Pages often repeat something from another file, such as a price list or the default setting of a program.
+When that file changes, nobody thinks of the page. With *evidence*, you say where a fact comes from. When its source
+changes, the build stops and names the sentence that may be wrong now.
+
+This is most useful for documentation that is next to the code it describes.
+
+## Adding evidence
+
+This documentation says that a [feed](feeds.md) has the newest 20 pages. That number comes from a line in the source of
+Bloodleaf, so the settings of that page have this:
 
 ```toml
 [[evidence]]
@@ -22,8 +30,11 @@ file = "../feed.blood"
 has = "FEED_LENGTH: u64 = 20"
 ```
 
-This is real: the [part about feeds](lists.md#feeds) says that a feed has the newest 20 pages, because the program has
-this line. Add another `[[evidence]]` for each fact. In YAML, it looks like this:
+- `claim` has words from your page, as readers see them.
+- `file` is where the fact comes from. The path starts from the folder of your site, and can lead out of it.
+- `has` is what that file must say for your claim to be true.
+
+Add another `[[evidence]]` for each fact. If your page has its settings in YAML, write it like this:
 
 ```yaml
 evidence:
@@ -32,35 +43,34 @@ evidence:
     has: "FEED_LENGTH: u64 = 20"
 ```
 
-| Setting | Means |
-| --- | --- |
-| `claim` | Words from the page, as readers see them |
-| `file` | Where the fact comes from. The path starts from the site folder and can lead out of it |
-| `has` | What that file has to say for the claim to hold |
+## When a fact changes
 
-## What is checked
-
-- **The file has the text.** Capital letters count. Line breaks and extra spaces don't. `4000` isn't found in `40000`.
-- **The page still says the claim.** So evidence doesn't stay behind when you remove a sentence.
-
-When the file changes, you get:
+When the file no longer has the text, the build stops:
 
 ```text
-content/pages.md:7:7: `FEED_LENGTH: u64 = 20` isn't in ../feed.blood any more, so "the newest 20 pages" may be wrong [evidence-stale]
+content/feeds.md:7:7: `FEED_LENGTH: u64 = 20` isn't in ../feed.blood any more, so "the newest 20 pages" may be wrong [evidence-stale]
   fix: look at the file, then correct the page and its evidence
 ```
 
-`bloodleaf dev` shows this too, and keeps showing the site. It looks again when you change the site, but not when you
-only change the other file.
+The build also stops when the claim is no longer on your page. This way, no evidence stays behind when you remove a sentence.
 
-[`bloodleaf diff`](commands.md) shows evidence that is gone or changed before anything else, because whoever breaks
-it can also remove it.
+While you work, `dev` shows these messages and keeps showing the site. It checks again when you change your site, but not
+when only the other file changes.
 
-## What it can't do
+## Choosing what to look for
 
-- It shows that the file still has the text, not that your sentence is true.
-- It doesn't notice other changes in the file. So choose the text that decides whether the claim holds.
-- The file has to be there when the site is built. If it is in another repository, your build server has to fetch both.
-- A web page can't be evidence. The same site could then build today and fail tomorrow.
+Evidence only looks for the text in `has`. It doesn't notice other changes in the file, so choose the part that decides
+whether your claim is true. Capital letters count, while line breaks and extra spaces don't. Numbers have to match as a
+whole, so `4000` isn't found in `40000`.
+
+> **Note:** Evidence shows that the source still says the same. It can't tell whether your sentence is true.
+
+The file has to be there when the site is built. If it is in another repository, your build server has to fetch both. A
+web page can't be evidence, because the same site could then build today and fail tomorrow.
+
+## Reviewing evidence
+
+Whoever breaks evidence can also remove it. So [`diff`](review.md) shows evidence that is gone or changed before anything
+else.
 
 [Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

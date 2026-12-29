@@ -3,25 +3,46 @@ namespace bloodleaf
 
 priv struct Manual { name: str, about: str, text: str }
 
-priv const MANUAL: [Manual; 12] = [
-    Manual { name: "start", about: "Install Bloodleaf, make a site, review a change and publish it.", text: MANUAL_START },
-    Manual { name: "pages", about: "How Markdown files become pages, and what you can write in them.", text: MANUAL_PAGES },
-    Manual { name: "files", about: "Where images, styles, fonts and downloads go, and how to use them in Markdown and templates.", text: MANUAL_FILES },
-    Manual { name: "lists", about: "Split long lists, group pages with tags, and let people follow your posts.", text: MANUAL_LISTS },
-    Manual { name: "settings", about: "Everything you can set for the whole site, in site.toml.", text: MANUAL_SETTINGS },
-    Manual { name: "templates", about: "The template language: values, conditions, loops, layouts and components.", text: MANUAL_TEMPLATES },
-    Manual { name: "commands", about: "What each command does, its options, and what it answers to scripts.", text: MANUAL_COMMANDS },
+priv const MANUAL: [Manual; 21] = [
+    Manual { name: "start", about: "Install Bloodleaf, make your first site and find your way around it.", text: MANUAL_START },
+    Manual { name: "settings", about: "The settings of your whole site, in site.toml.", text: MANUAL_SETTINGS },
+    Manual { name: "agents", about: "Let an AI agent work on your site, and check what it did.", text: MANUAL_AGENTS },
+    Manual { name: "migrate", about: "Bring a site from Jekyll, Hugo or another generator, and keep its addresses.", text: MANUAL_MIGRATE },
+    Manual { name: "deploy", about: "Put your site online, and publish each change with a push.", text: MANUAL_DEPLOY },
+    Manual { name: "pages", about: "How Markdown files become pages, and the settings each page can have.", text: MANUAL_PAGES },
+    Manual { name: "markdown", about: "Links, headings, code and HTML in the text of a page.", text: MANUAL_MARKDOWN },
+    Manual { name: "files", about: "Add images, styles, fonts and downloads, and use them in pages and templates.", text: MANUAL_FILES },
+    Manual { name: "lists", about: "Show the posts of a blog or the pages of a folder, and split long lists.", text: MANUAL_LISTS },
+    Manual { name: "tags", about: "Group pages by subject, and give each subject a page of its own.", text: MANUAL_TAGS },
+    Manual { name: "feeds", about: "Let people follow your posts in a feed reader.", text: MANUAL_FEEDS },
+    Manual { name: "templates", about: "The template language: showing values, conditions, loops and including other templates.", text: MANUAL_TEMPLATES },
+    Manual { name: "layouts", about: "Share a design between pages, and make your own HTML tags.", text: MANUAL_LAYOUTS },
+    Manual { name: "data", about: "Everything a template can show about the page and the site.", text: MANUAL_DATA },
+    Manual { name: "methods", about: "Every method for text, dates and lists in templates, each with an example.", text: MANUAL_METHODS },
+    Manual { name: "review", about: "See what a change does to the finished site, and find where a text comes from.", text: MANUAL_REVIEW },
     Manual { name: "promises", about: "Write rules about the finished site, and the build stops when one is broken.", text: MANUAL_PROMISES },
     Manual { name: "evidence", about: "Say where a page has its facts from, and find out when they change.", text: MANUAL_EVIDENCE },
-    Manual { name: "deploy", about: "Put your site on the web, and publish each change with a push.", text: MANUAL_DEPLOY },
+    Manual { name: "commands", about: "Every command with its options, and how to use them in scripts.", text: MANUAL_COMMANDS },
     Manual { name: "errors", about: "Every code that Bloodleaf can give, what it means and what to do.", text: MANUAL_ERRORS },
     Manual { name: "skill", about: "What AI agents need to know first. It goes in the SKILL.md of a site.", text: SKILL },
 ]
 
 priv const MANUAL_START: str = """
-# Get started
+# Installation
 
-## Make a site
+## Meet Bloodleaf
+
+Bloodleaf is a static site generator. You write pages in Markdown and decide how they look with templates, and Bloodleaf
+turns them into plain HTML files that any host can serve. There is no database, and nothing to keep running on a server.
+
+It is made for sites that change often, by the hands of several people or with the help of AI agents. Before you publish,
+Bloodleaf shows [what a change does to the finished pages](review.md). When there is a mistake, such as a link that leads
+nowhere, it stops and tells you the file, the line and the fix.
+
+## Creating a site {#make-a-site}
+
+The `new` command makes a small site with a home page, a blog and a menu. Then `dev` shows it in your browser while you
+work on it:
 
 ```sh
 bloodleaf new my-site
@@ -29,123 +50,303 @@ cd my-site
 bloodleaf dev
 ```
 
-Open <http://127.0.0.1:4000/> and change a file. The page reloads when you save.
+Open <http://127.0.0.1:4000/>, and change the text in `content/index.md`. The page in your browser reloads when you save.
 
-| Folder or file | Holds |
+If you prefer to start from a finished example, copy
+[the small blog](https://github.com/imsus/bloodleaf/tree/main/examples/blog) from the repository.
+
+## Directory structure
+
+A new site has these files and folders:
+
+```text
+my-site/
+├── content/        your pages, in Markdown
+│   ├── index.md
+│   ├── about.md
+│   └── blog/
+├── templates/      how pages look, in HTML
+│   ├── layouts/
+│   ├── components/
+│   ├── page.html
+│   └── post.html
+├── static/         images, styles and other files
+│   └── style.css
+└── site.toml       the settings of the site
+```
+
+Most of your work is in `content/`. The path of a file decides its address, so `content/blog/hello.md` becomes
+`/blog/hello/`. When you want to change how pages look, go to `templates/` and `static/style.css`.
+
+When you build the site, the finished pages end up in `public/`. Never change anything there, because the next build
+replaces it.
+
+## Working with AI agents {#work-with-an-ai-agent}
+
+A new site also has instructions for AI agents, so you can ask one to add a page or change the design right away. To read what
+they get, or to add them to a site you already have, see [AI agents](agents.md).
+
+## Next steps
+
+Now that you have a site, you may want to:
+
+- Change its name and its menu in [the configuration](settings.md)
+- [Write pages](pages.md), and [add images](files.md)
+- Change how it looks with [templates](templates.md)
+- [Put it online](deploy.md)
+
+"""
+
+priv const MANUAL_SETTINGS: str = """
+# Configuration
+
+## Introduction
+
+The settings of your site are in one file, `site.toml`, next to the folders `content/` and `templates/`. Only `title` is
+required, so the smallest configuration is a single line:
+
+```toml
+title = "Pond Press"
+```
+
+The file is written in [TOML](https://toml.io). When a setting doesn't exist or has a wrong value, Bloodleaf tells you so,
+with the line it is on.
+
+## Title and language
+
+The title is the name of your site, and templates can show it as `site.title`. The language tells browsers and screen readers
+how to treat your texts. By default it is `en`, for English:
+
+```toml
+title = "Pond Press"
+language = "nl"
+```
+
+## The address
+
+Once you know where your site will be, set its full address:
+
+```toml
+address = "https://pond.example"
+```
+
+Bloodleaf needs it for everything that has to work outside your site, such as [feeds](feeds.md).
+With an address, `build` also writes `sitemap.xml`, a list of your pages for search engines.
+
+### Publishing in a folder
+
+Sometimes a site isn't at the top of its address. On GitHub Pages, for example, it is often in a folder with the name of the
+repository:
+
+```toml
+address = "https://me.github.io/blog"
+```
+
+You don't have to change your links. Keep writing them from the top of your site, such as `/about/`, and `build` turns that
+into `/blog/about/`. The `preview` command shows the site in its folder too, while `dev` leaves the folder out.
+
+> **Note:** Bloodleaf doesn't change addresses inside stylesheets and scripts. See
+> [Files in stylesheets](files.md#in-stylesheets-and-scripts).
+
+### Telling search engines about the sitemap
+
+Search engines look for the address of your sitemap in `robots.txt`. Create `static/robots.txt` with this line:
+
+```text
+Sitemap: https://pond.example/sitemap.xml
+```
+
+This file only works at the top of a host. If your site is in a folder, it belongs to the site at the top. To write the
+sitemap yourself, put your own `sitemap.xml` in `static/`, and Bloodleaf uses that one.
+
+## Your own settings
+
+Anything that is only for your templates goes under `[extra]`. You can choose the names, and use texts, numbers, lists and
+tables:
+
+```toml
+[extra]
+author = "Ann"
+
+[[extra.menu]]
+name = "Home"
+url = "/"
+
+[[extra.menu]]
+name = "Blog"
+url = "/blog/"
+```
+
+Templates read them as `site.extra`. This is how the menu of a new site works:
+
+```html
+@foreach(site.extra.menu as item)
+  <a href="{{ item.url }}">{{ item.name }}</a>
+@endforeach
+```
+
+## Markdown
+
+The settings under `[markdown]` decide what Bloodleaf does with the text of your pages. A new site has the first two turned
+on:
+
+```toml
+[markdown]
+copies = true
+highlight = true
+unsafe_html = false
+```
+
+### Markdown copies
+
+With `copies`, each page is also published as Markdown, which AI agents read more easily than HTML. The copy
+is at the address of the page with `index.md` after it, such as `/blog/hello/index.md`.
+
+A copy has the title, the full address and the Markdown that you wrote. Links to other pages become full addresses when your
+site has an `address`. The copy doesn't have what a template adds, such as a list of posts, so a page without text of its own
+has none.
+
+So that agents can find the copy, link to it in the `<head>` of your layout. New sites already do:
+
+```html
+@isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
+```
+
+### Colours in code
+
+With `highlight`, code blocks that name their language are prepared for colours. Bloodleaf marks the parts
+of the code, and your stylesheet gives them their colours. [Writing Markdown](markdown.md#code-blocks) shows how.
+
+### Allowing HTML
+
+By default, HTML in your Markdown shows up as text. This keeps a site safe when others write for it. If you trust everyone
+who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](markdown.md#html) explains what is allowed then.
+
+## All settings
+
+| Setting | Means |
 | --- | --- |
-| `content/` | [Pages](pages.md), as Markdown |
-| `templates/` | [How pages look](templates.md) |
-| `static/` | [Images, styles and other files](files.md), copied as they are |
-| `site.toml` | The site's title and [its other settings](settings.md) |
-| `public/` | The finished site, made by `bloodleaf build` |
+| `title` | The name of the site. Required |
+| `language` | The language of the site. `en`, unless you set it |
+| `address` | The full address of the site |
+| `[extra]` | Your own settings |
+| `tags.per_page` | How many pages the page of a tag lists. See [Splitting the pages of tags](tags.md#splitting-the-pages-of-tags) |
+| `markdown.copies` | `true` also publishes each page as Markdown |
+| `markdown.highlight` | `true` prepares code blocks for colours |
+| `markdown.unsafe_html` | `true` allows HTML and every kind of link in Markdown |
 
-There is also [a small blog](https://github.com/imsus/bloodleaf/tree/main/examples/blog) to copy from.
 
-## Work with an AI agent
+"""
 
-A new site has a skill for AI agents: a short text that tells them how to change the site, check it and
-compare the result. It is there twice, because Claude Code looks in `.claude/skills/` and most other agents in
-`.agents/skills/`. Agents that know skills read it when they need it, so you can just say what you want.
+priv const MANUAL_AGENTS: str = """
+# AI agents
 
-The skill sends them to the manual in the program, `bloodleaf docs`, which always matches your version. To add the
-skill to a site you already have, or to renew it:
+## Introduction
+
+AI agents such as Claude Code can write pages, change templates and repair mistakes in your site. Bloodleaf helps in two
+ways. It tells the agent how your version works, so it doesn't have to guess, and it shows you what the work did to the
+finished pages, so you don't have to trust it blindly.
+
+## The skill
+
+Every new site has a *skill*: a short text that an agent reads when it starts to work on the site. It explains
+where things are, and that each change ends with a check. You don't have to do anything to use it. Open your agent in the
+folder of the site, and say what you want:
+
+```text
+Add a page about our opening hours, and put it in the menu.
+```
+
+The skill is in two places, because Claude Code looks in `.claude/skills/` and most other agents look in
+`.agents/skills/`.
+
+### Adding the skill to an existing site
+
+To add the skill to a site you already have, run these commands in its folder. After you update Bloodleaf, you can run them
+again to get the newest text:
 
 ```sh
 mkdir -p .claude/skills/bloodleaf .agents/skills/bloodleaf
 bloodleaf docs skill | tee .claude/skills/bloodleaf/SKILL.md > .agents/skills/bloodleaf/SKILL.md
 ```
 
-Put rules of your own, such as how your texts should sound, in a file such as `AGENTS.md` or `CLAUDE.md`.
+### Adding your own rules
 
-## Review a change
+The skill only knows about Bloodleaf. Write what is special about your site, such as how your texts should sound, in a file
+of your own. Most agents read `AGENTS.md`, and Claude Code reads `CLAUDE.md`:
 
-With your site in Git, on a branch:
+```md
+- Write in British English, and address the reader as "you".
+- Every blog post needs a description.
+- Ask before you change anything in `templates/`.
+```
+
+## The manual in the program
+
+This whole documentation is also inside the program, for the version you have installed. An agent can read
+it without a connection, and never reads about a feature that you don't have yet. To see the list of pages, run:
 
 ```sh
-bloodleaf diff main
+bloodleaf docs
 ```
 
-```text
-Compared with main (0c917ff): 51 changed, 0 added, 1 removed
-
-Look at these first
-  /about/ is gone, but 54 pages still link to it: /, /blog/guide-01/, /blog/guide-02/ and 51 more
-
-content/pricing.md:7
-  /pricing/
-    - The limit is 230 files.
-    + The limit is 320 files.
-```
-
-Without a name, it compares with your last commit. Files in Git LFS always show as changed.
-
-## Publish
+Add the name of a page to read it:
 
 ```sh
-bloodleaf build
-bloodleaf preview
+bloodleaf docs templates
 ```
 
-`build` writes the finished site to `public/`, and `preview` shows it on your own computer. To put it on the web,
-follow [the guide for GitHub Pages](deploy.md#github-pages), or upload `public/` to
-[another host](deploy.md#another-host).
+## Checking the work of an agent
 
-`public/.bloodleaf` lists the files Bloodleaf wrote. It keeps files that aren't in this list, and stops
-instead of deleting them.
+An agent can change more than you asked for. To see what its work does to the finished site, run `diff` before you
+commit:
 
-After a small edit, `build` only replaces the files that changed, one after another. If the power goes in
-that short moment, some files can be new and others old. Build again, which repairs it.
+```sh
+bloodleaf diff
+```
+
+You get the changes that readers will see, with lost pages and titles first. [Reviewing changes](review.md) explains the
+output. If some things must never change, such as a legal notice, write them down as [promises](promises.md). The build then
+stops when an agent breaks one.
+
+## Letting agents read your site
+
+Agents also visit your site as readers, and they read Markdown more easily than HTML. New sites therefore
+publish each page twice: as HTML, and as Markdown at the same address with `index.md` after it. You can turn this off, or
+add it to an older site, with [the `copies` setting](settings.md#markdown-copies).
 
 
 """
 
-priv const MANUAL_PAGES: str = """
-# Pages
+priv const MANUAL_MIGRATE: str = """
+# Moving to Bloodleaf
 
-## A page
+## Introduction
 
-`content/blog/hello.md` becomes `/blog/hello/`, and `content/blog/index.md` becomes `/blog/`:
+If your site already has its pages in Markdown, you can keep most of them as they are. You copy them, and Bloodleaf tells you
+file by file what it doesn't understand. The templates are what you write again.
 
-```md
-+++
-title = "Hello"
-date = 2027-01-31
-template = "post"
+## Copying your pages
 
-[extra]
-description = "My first post."
-+++
+[Make a new site](start.md#make-a-site), and copy your Markdown files into `content/`. Images and other files go in `static/`.
+Then let Bloodleaf look for problems:
 
-Text in **Markdown**, with a [link](../about.md).
+```sh
+bloodleaf check
 ```
 
-| Setting | Means |
-| --- | --- |
-| `title` | Required |
-| `date` | Lists show the newest first. It can have [a time](#dates-with-a-time). A page with a date in the future is published too, so use `draft` to hold it back |
-| `template` | `post` uses `templates/post.html`. Without it, `templates/page.html` |
-| `slug` | Another last part for the address |
-| `draft` | `true` leaves the page out, unless you add `--drafts` |
-| `tags` | A list such as `["Garden", "Winter birds"]`. See [Tags](lists.md#tags) |
-| `aliases` | Old addresses that send people on to this page. See [Old addresses](#old-addresses) |
-| `per_page` | On an `index.md`: how many pages to list before the list goes on at another address. See [Long lists](lists.md#long-lists) |
-| `feed` | On an `index.md`: what its feed is about. See [Feeds](lists.md#feeds) |
-| `[[evidence]]` | Where the page has its facts from. See [Evidence](evidence.md) |
-| `[extra]` | Anything you like. Templates read it as `page.extra` |
-
-A page can also end in `.markdown`, with the same address. Links name the file as it is, such as
-`[x](other.markdown)`.
-
-`content/404.md` is what visitors see at an address that leads nowhere. Lists leave it out.
+You get all of them at once, each with a file and a line. Files that end in `.markdown` work too, and get the
+same address as files that end in `.md`.
 
 ## Settings in YAML
 
-A page can also have its settings in YAML, between two `---` lines. Many existing sites do:
+Your pages can keep their settings in YAML, between two lines with `---`. Some names may be different, and
+settings of your own go under `extra`:
 
 ```md
 ---
 title: Hello
-date: 2027-01-31
+date: 2027-01-31 10:00 +0700
 tags: [Garden, Winter birds]
 extra:
   description: My first post.
@@ -154,975 +355,107 @@ extra:
 Text in **Markdown**.
 ```
 
-The settings are the same, and each page can choose. `site.toml` and `promises.toml` are always TOML. YAML has some
-surprises:
+The settings are the same as in TOML. However, YAML has a few surprises:
 
-- **Quotes** are needed around a text with `: ` in it, around a number that is meant as text, such as
-  `title: "1984"`, and around a text that starts with a character such as `@`, `[`, `*` or `&`.
-- **` #` starts a comment.** `title: Jerry's #1` is only "Jerry's". Put it in quotes, and it is all there.
+- **Some texts need quotes**: a text with `: ` in it, a number that you mean as text, such as `title: "1984"`, and a text that
+  starts with a character such as `@`, `[`, `*` or `&`.
+- **` #` starts a comment.** Without quotes, `title: Jerry's #1` is only "Jerry's".
 - **`yes` and `no` are texts.** Write `draft: true`.
-- A setting with nothing after it counts as not there.
+- **A setting without a value** counts as not there.
 
-When you move a site, Bloodleaf reports every setting that it doesn't know, such as `layout` or `author`. Remove those,
-or move them under `extra`. It also reports [code that only the old generator understood](#leftover-code).
+The files `site.toml` and `promises.toml` are always TOML.
 
-## Dates with a time
+Settings that Bloodleaf doesn't know, such as `layout` or `author`, are reported. Remove them, or move them under `extra`.
+[All settings](pages.md#all-settings) lists the ones it does know.
 
-A date can have a time, which puts posts of the same day in the right order, newest first. A post without
-a time comes after those with one.
+## Replacing old code
 
-- **In TOML:** `date = 2027-01-31T10:00:00+07:00`, without quotes
-- **In YAML:** `date: 2027-01-31 10:00 +0700`
+Your pages may have code that only your old generator understood, such as `{% include video.html %}`,
+`{{ site.title }}`, `{: .note }`, or `{.class}` at the end of a heading. Readers would see it as text, so the build stops and
+shows you where it is.
 
-You can leave out the time zone. The time then counts as GMT.
+Remove it, or do the same in another way:
 
-The day always stays as you wrote it, wherever the site is built. So `page.date` is the day alone, such as `2027-01-31`.
-Only the order and [the feed](lists.md#feeds) use the time.
+- For a video, use [a setting and a template](markdown.md#embedding-a-video).
+- For a note or a special block, [allow HTML](markdown.md#html) in your Markdown.
+- For something that is on every page, use [a template](templates.md).
 
-## Links
+## Keeping your addresses
 
-Link to a page by its file, such as `../about.md`. Its address, `/about/`, works too. For images
-and other files, see [Images and files](files.md).
-
-A link that leads nowhere stops the build. `dev` shows the page anyway, with a warning, so you can link to a
-page before you write it. Links that start with `https://` aren't
-checked, also when they lead to your own site.
-
-The part of a link after `#` is checked too. See [Links to a heading](#links-to-a-heading).
-
-## Links to a heading
-
-Each heading has a name made from its text, so `## Installing on a Mac` is at `#installing-on-a-mac`. When the text
-changes, the name does too, and links to it lead to the top of the page.
-
-A heading can have a name of its own, which stays:
-
-```markdown
-## Installing on a Mac {#install}
-```
-
-Readers don't see it. It comes last in the heading, after a space, and has letters, digits, `-`, `_` and `.`. It also
-helps when a heading has no name, because names from the text only keep the letters `a` to `z` and digits. A name that
-something else on the page has too stops the build.
-
-A link such as `start.md#install` stops the build when nothing on that page has the name `install`. An
-`id` in a template or in your own HTML counts too, and so does a link inside a page. Capitals matter, as in browsers.
-Bloodleaf can't see names that a script adds later, so give such a place an `id` in the template.
-
-To show `{#install}` in a heading, put it between backticks, or write `\\{#install}`.
-
-## HTML in a page
-
-Without `unsafe_html = true` in [`site.toml`](settings.md), readers see HTML in Markdown as text. The build stops when a page has a tag
-such as `<div>` that would show like that. `dev` shows the page anyway, with a warning. Names that aren't HTML, such as
-`<name>`, are fine.
-
-Even with `unsafe_html = true`, some tags always show as text, such as `<script>`, `<style>` and `<iframe>`. So a video
-goes in a template. Put its address in the page:
-
-```toml
-[extra]
-video = "https://www.youtube.com/embed/T1itpPvFWHI"
-```
-
-And show it in the template of the page:
-
-```html
-@isset(page.extra.video)
-  <iframe src="{{ page.extra.video }}" title="Video" allowfullscreen></iframe>
-@endisset
-```
-
-## Old addresses
-
-When a page gets another address, links to the old one stop working. List the old addresses, and
-Bloodleaf makes a tiny page at each of them that sends people on:
-
-```toml
-title = "Deployment"
-aliases = ["/docs/deployment-methods/", "/deploy.html"]
-```
-
-An old address starts with `/` and ends with `/` or `.html`. When a page or file still uses it, the build stops. A draft
-has no old addresses until you publish it.
-
-Lists, the sitemap and [promises](promises.md) leave these tiny pages out. They have two limits:
-
-- The part after `#` gets lost, so `/old/#install` leads to the top of the new page.
-- Some programs don't follow them, because only a host can really say that a page has moved. If yours reads a file for
-  that, such as `_redirects`, put the file in `static/`.
-
-## Hidden text
-
-AI agents read text that people can't see. Someone who sends you a page could hide instructions for
-them in it. So the build stops at:
-
-- **Invisible characters**, such as a zero-width space, or characters that change the order of a text. Emoji and
-  scripts that need some of them, such as Persian, still work.
-- **Table cells outside the table**, which HTML leaves out.
-- **Lines such as `[//]: # (a note)`** that nothing on the page uses, when you publish [Markdown copies](settings.md#markdown-copies).
-
-`dev` shows the page anyway, with a warning. If you need an invisible character, write it so that people see it in
-the source: `&#x200B;` in a page or a template, `"\\u200B"` in a setting.
-
-With [`unsafe_html = true`](settings.md), you can write comments in Markdown. They stay out of the page and its copy.
-
-This doesn't find text that is hidden with a style or a script, or that is in `static/`. It also can't tell whether
-visible text means harm.
-
-## Leftover code
-
-Pages from another site generator can have code that only that generator understands. Readers would see
-it, so the build stops, and `dev` shows a warning:
-
-- `{% include … %}` and `{{ site.title }}`, in Jekyll, Hugo and others
-- `{: .note }`, and `{.class}` at the end of a heading
-
-Each kind is reported once for a page, with how many there are.
-
-To show such code to readers, put it between backticks or in a code block. Without those, write `\\{{` and `\\{%`.
-
-
-"""
-
-priv const MANUAL_FILES: str = """
-# Images and files
-
-## Where files go
-
-Everything that isn't a page or a template goes in `static/`. `build` copies it as it is, to the top of the site, so the
-address is the path without `static`:
-
-| File | Address |
-| --- | --- |
-| `static/style.css` | `/style.css` |
-| `static/img/cat.jpg` | `/img/cat.jpg` |
-| `static/downloads/menu.pdf` | `/downloads/menu.pdf` |
-| `static/.well-known/security.txt` | `/.well-known/security.txt` |
-
-Make folders as you like. Only pages can be in `content/`, so an image can't be next to the page that shows it. To keep the
-images of a post together, give them a folder such as `static/blog/hello/`.
-
-Bloodleaf doesn't make images smaller or change them in another way. Do that before you add them.
-
-## In Markdown
-
-Write the address from the top of the site, with a `/` first and without `static`:
-
-```md
-![A cat asleep on a chair](/img/cat.jpg)
-
-[Our menu as a PDF](/downloads/menu.pdf)
-```
-
-The text between `[` and `]` is for people who can't see the image. Leave it empty for an image that is only decoration:
-`![](/img/line.svg)`.
-
-| To get | Write |
-| --- | --- |
-| A text when you point at the image | `![A cat](/img/cat.jpg "Her name is Miso")` |
-| An image that is a link | `[![A cat](/img/cat.jpg)](/downloads/menu.pdf)` |
-| A name with a space in it | `![A cat](/img/my%20cat.jpg)` |
-| An image from another site | `![A cat](https://example.com/cat.jpg)` |
-
-Start with `/` also when [your site is in a folder](settings.md#the-address), as in `me.github.io/blog`. `build` puts the
-folder before it.
-
-A file that isn't there stops the build, and you see where the link is:
-
-```text
-content/blog/hello.md:7:10: `/img/cta.jpg` leads nowhere [link-missing]
-  fix: correct it, or write the full address, with https://, if something else serves it
-```
-
-Capital letters count: `cat.JPG` and `cat.jpg` are two files.
-
-## A size, a caption or a video
-
-Markdown has nothing for these, so they need HTML. That shows as text, unless you allow it in `site.toml`:
-
-```toml
-[markdown]
-unsafe_html = true
-```
-
-Then you can write this in a page:
-
-```html
-<figure>
-<img src="/img/cat.jpg" alt="A cat asleep on a chair" width="600" height="400">
-<figcaption>Miso, on her favourite chair</figcaption>
-</figure>
-
-<video src="/cat.mp4" controls></video>
-```
-
-Do this only when you trust everyone who writes pages. When all images should look the same, you don't need it: use your
-CSS, such as `img { max-width: 100%; height: auto; }`.
-
-## In templates
-
-Write the address in the same way:
-
-```html
-<link rel="stylesheet" href="/style.css">
-<img src="/img/logo.svg" alt="My site" width="120" height="40">
-```
-
-For an image that each page chooses, put its address under `[extra]` in the page:
-
-```toml
-[extra]
-image = "/img/cat.jpg"
-image_text = "A cat asleep on a chair"
-```
-
-Then show it in the template, inside a `@section`:
-
-```html
-@isset(page.extra.image)<img src="{{ page.extra.image }}" alt="{{ page.extra.image_text }}">@endisset
-```
-
-These addresses are checked too.
-
-## In stylesheets and scripts
-
-Bloodleaf copies these files without reading them. So it doesn't find a wrong address there, and doesn't add the folder of
-your site. Write addresses in a stylesheet as seen from its own place, without a `/` first. In `static/style.css`:
-
-```text
-@font-face { font-family: "Inter"; src: url(fonts/inter.woff2); }
-body { background-image: url(img/paper.png); }
-```
-
-
-"""
-
-priv const MANUAL_LISTS: str = """
-# Lists, tags and feeds
-
-## Long lists
-
-An `index.md` lists the pages in its folder. To split a long list, say how many go on one page:
-
-```toml
-title = "Blog"
-per_page = 10
-```
-
-`/blog/` keeps the newest ten, and the list goes on at `/blog/page/2/`, `/blog/page/3/` and so on. In each part,
-`page.pages` has only its own pages. Put links to the other parts in the template:
-
-```html
-@isset(page.pager)
-  @isset(page.pager.previous)<a href="{{ page.pager.previous }}">Newer</a>@endisset
-  Page {{ page.pager.number }} of {{ page.pager.count }}
-  @isset(page.pager.next)<a href="{{ page.pager.next }}">Older</a>@endisset
-@endisset
-```
-
-The text of the `index.md` is on every part. Links in it that don't start with `/` mean something else on the other
-parts, so start them with `/`, or link to the file of a page.
-
-The parts are made before the template leaves anything out. If it skips pages without a date, a part can show
-fewer than ten.
-
-To split the pages of tags as well, add this to `site.toml`:
-
-```toml
-[tags]
-per_page = 10
-```
-
-## Tags
-
-Tags group pages that belong together:
-
-```toml
-tags = ["Garden", "Winter birds"]
-```
-
-Add `templates/tag.html`, and each tag gets a page, such as `/tags/winter-birds/`. There, `page.title` is the tag, and
-`page.pages` has the pages with it, newest first:
-
-```html
-<h1>{{ page.title }}</h1>
-@foreach(page.pages as post)
-  <a href="{{ post.url }}">{{ post.title }}</a>
-@endforeach
-```
-
-To show the tags of a page, put this in its template:
-
-```html
-@foreach(page.tags as tag)
-  <a href="{{ tag.url }}">{{ tag.title }}</a>
-@endforeach
-```
-
-For a page with all tags, make `content/tags/index.md` with a template that goes through `site.tags`.
-
-Write a tag the same way everywhere: `Garden` and `garden` together stop the build. A tag can have letters, digits,
-spaces, `-`, `_` and `.`, so write `cpp` for C++. Drafts don't count.
-
-## Feeds
-
-With a feed, people can follow your posts in a feed reader. Say what it is about in the `index.md` of
-the list:
-
-```toml
-title = "Blog"
-feed = "What I see at the pond, about once a month."
-```
-
-This publishes `/blog/feed.xml` in the RSS format. It has the newest 20 pages of the list that have a date, each
-with its whole text. The site needs an [`address`](settings.md#the-address).
-
-So that feed readers find it, put its address in the `<head>` of your layout:
-
-```html
-<link rel="alternate" type="application/rss+xml" title="Blog" href="/blog/feed.xml">
-```
-
-In the template of the `index.md` itself, `page.feed` has this address.
-
-A post whose date has [a time](pages.md#dates-with-a-time) counts as published at that moment. Without one, it is midnight GMT,
-and readers in America can show the day before.
-When a post gets another address, feed readers show it as new.
-
-
-"""
-
-priv const MANUAL_SETTINGS: str = """
-# Site settings
-
-## All settings
-
-`site.toml` holds the settings of the whole site:
-
-```toml
-title = "My site"
-language = "en"
-address = "https://me.github.io/blog"
-
-[extra]
-author = "Me"
-
-[markdown]
-copies = true
-unsafe_html = true
-```
-
-| Setting | Means |
-| --- | --- |
-| `title` | Required |
-| `language` | `en`, unless you set it |
-| `address` | Where the site will be |
-| `[extra]` | Anything you like. Templates read it as `site.extra` |
-| `tags.per_page` | How many pages the page of a tag lists. See [Long lists](lists.md#long-lists) |
-| `markdown.copies` | `true` also publishes [each page as Markdown](#markdown-copies) |
-| `markdown.highlight` | `true` prepares code blocks for [colours](#colours-in-code) |
-| `markdown.unsafe_html` | `true` lets HTML and every kind of link in Markdown through, but scripts and styles still show as text. Without it, all HTML does |
-
-## The address
-
-Keep writing links from the top of your site, such as `/about/`. With the address above, `build` makes that
-`/blog/about/` in the finished pages, and `preview` serves them there too. `dev` leaves the folder out.
-
-Addresses in stylesheets and scripts aren't changed. Write those without the first `/`, such as
-`url(photo.jpg)`.
-
-With an address, `build` also writes `sitemap.xml`, the list of your pages for search engines. If
-you put your own in `static/`, that one is used. To tell search engines about it, add this line to
-`robots.txt` at the top of your host:
-
-```text
-Sitemap: https://example.com/sitemap.xml
-```
-
-## Colours in code
-
-A code block that names its language can have colours. Turn this on in `site.toml`:
-
-```toml
-[markdown]
-highlight = true
-```
-
-Name the language right after the three backticks that open the block, such as `toml`. Bloodleaf puts the names of
-classes on the parts while it builds, so readers need no script. Your CSS gives them their colours. New sites start
-with both. For an existing site, add something like this to your CSS:
-
-```text
-.code-comment { color: #6b5f5d; }
-.code-keyword, .code-removed { color: #a3182b; }
-.code-string, .code-added { color: #2f6a2b; }
-.code-constant { color: #8a4b00; }
-.code-name { color: #2a5a92; }
-```
-
-| Class | For |
-| --- | --- |
-| `code-comment` | Comments |
-| `code-keyword` | Words of the language, such as `return`, and the names of HTML tags |
-| `code-string` | Texts in quotes |
-| `code-constant` | Numbers, `true`, `null`, and `{{ ... }}` in a template |
-| `code-name` | Settings, functions, types and attributes |
-| `code-added`, `code-removed` | Lines in a diff |
-
-It knows Blood, C, C++, diff, HTML, JavaScript, JSON, Kotlin, Objective-C, Python, Rust, shell, SQL, SVG, Swift, TOML,
-TypeScript, XML and YAML. Other blocks, such as CSS, stay without colours. Feeds and Markdown copies have none, because
-your CSS isn't there.
-
-## Markdown copies
-
-AI agents read Markdown more easily than HTML. With `copies = true` under `[markdown]`, each page is
-also published as Markdown, at its address with `index.md` after it: `/blog/hello/index.md`. New sites start
-with this on.
-
-A copy starts with the title and the full address, then has the Markdown you wrote, without comments. It doesn't have what a
-template adds, such as a list of posts, and a page without text of its own has no copy. Links to other pages
-become full addresses when the site has an `address`. Links in HTML tags stay as you wrote them.
-
-So that agents can find the copy, put this in the `<head>` of your layout:
-
-```html
-@isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
-```
-
-Some agents ask for Markdown at the page's own address, with `Accept: text/markdown`. Only your host can answer
-that. GitHub Pages can't.
-
-
-"""
-
-priv const MANUAL_TEMPLATES: str = """
-# Templates
-
-Bloodleaf's template language works like Laravel's Blade, without PHP. Templates are `.html` files
-in `templates/`. A dot in a name stands for a folder: `layouts.post` is `templates/layouts/post.html`.
-
-## Values
-
-```html
-{{ page.title }}                      escaped
-{{ page.subtitle ?? 'No subtitle' }}  with a default
-{{ page.draft ? 'Draft' : 'Live' }}
-{!! page.embed !!}                    not escaped: only for HTML you trust
-{{-- a comment, not published --}}
-```
-
-- Names have no `$$`, and members use a dot: `page.title`, not `$$page->title`.
-- A name that doesn't exist is an error, not an empty space.
-- `+` adds numbers and joins text. Lists are `['a', 'b']`, dicts are `['key' => value]`.
-- Write `@@if` or `@{{ x }}` to print these as they are, or `@verbatim` … `@endverbatim`.
-
-| On | Methods |
-| --- | --- |
-| Text | `upper()` `lower()` `limit(20)` `count()` `contains('x')` `date('j F Y')`, and [more](#text) |
-| Lists | `count()` `first()` `last()` `take(5)` `reverse()` `join(', ')` `contains(x)`, and [more](#lists) |
-| Dicts | `count()` `contains('key')` |
-
-A chain can go on in the next line, when that line starts with the dot.
-
-## Names of your own
-
-`@set` gives a value a name, so you can use it more than once:
-
-```html
-@set(posts = page.pages
-    .where('draft', false)
-    .sortBy('title'))
-<p>{{ posts.count() }} posts</p>
-```
-
-- A new name lasts until the end of its block, such as an `@if`, a loop or a section. To choose a value in an `@if`,
-  use `@set` before it too. Inside, `@set` then changes that name.
-- Layouts, components and the templates around an `@include` don't see it.
-- Without a value, it keeps a block of HTML: `@set(badge) <b>New</b> @endset`, and later `{{ badge }}`.
-
-## Lists
-
-These work on every list, and have the names of Laravel's collections. The name in quotes is what to look
-at in each item. A dot goes deeper, as in `'extra.author'`.
-
-| Method | Gives |
-| --- | --- |
-| `where('draft', false)` | The items with that value. Compares too: `where('extra.price', '<', 20)` |
-| `whereIn('extra.kind', ['a', 'b'])` | The items with one of these values |
-| `whereNotNull('date')` | The items that have a value |
-| `firstWhere('url', '/about/')` | The first item with that value, or nothing |
-| `skip(5)` | All but the first five |
-| `unique()`, `unique('extra.author')` | Each value once |
-| `sort()`, `sortBy('title')`, `sortByDesc('title')` | In order. Capitals don't count, and items without a value come last |
-| `groupBy('extra.kind')`, `groupBy('date', 'Y')` | A dict with a list for each value. For dates, say [which part](#values) counts |
-| `chunk(3)` | Lists of three |
-| `pluck('title')` | Only that value of each item, for the items that have it |
-| `sum('extra.price')` | The numbers added up |
-| `isEmpty()`, `isNotEmpty()` | True or false. For text and dicts too |
-
-An archive by year:
-
-```html
-@foreach(page.pages.groupBy('date', 'Y') as year => posts)
-  <h2>{{ year }}</h2>
-  @foreach(posts as post)<a href="{{ post.url }}">{{ post.title }}</a>@endforeach
-@endforeach
-```
-
-A name that no item has is an error, so a typing mistake never gives an empty list. What is under `extra` may be missing.
-
-With thousands of pages, don't sort `site.pages` in a layout: that sorts all of them again for every page.
-
-## Text
-
-These work on every text, and have the names of Laravel's strings. Only `readingTime` is our own.
-
-| Method | Gives |
-| --- | --- |
-| `replace('a', 'b')` | Every `a` changed into `b` |
-| `before('/')`, `after('/')` | What comes before or after the first `/`. Without a `/`, the whole text |
-| `startsWith('/blog/')`, `endsWith('.pdf')` | True or false |
-| `explode(',')` | A list of the parts between the commas |
-| `trim()`, `squish()` | Without spaces around it. `squish` also makes one space of several |
-| `title()`, `ucfirst()` | A capital for each word and small letters for the rest, or only a capital for the first letter |
-| `slug()` | `My first post!` as `my-first-post`, for an `id` or a class. `é` stays `é` |
-| `words(30)` | The first 30 words, with `…` when there are more |
-| `wordCount()`, `readingTime()` | How many words, and how many minutes they take: 200 words a minute, rounded up |
-| `stripTags()` | Only the text of some HTML, on one line |
-| `markdown()` | HTML, made from Markdown |
-
-`page.content` is HTML. `stripTags`, `wordCount` and `readingTime` work on it directly. For the others, take the text out
-first:
-
-```html
-<meta name="description" content="{{ page.extra.description ?? (page.content ? page.content.stripTags().words(30) : site.title) }}">
-<p>{{ page.content.readingTime() }} min read</p>
-```
-
-- `??` only helps when there is no value. A page without text, such as a list, has an empty `page.content`, so ask for
-  that with `?` and `:` as above.
-- `markdown()` is for text in your settings, such as `{{ site.extra.about.markdown() }}`. It gives whole paragraphs, so
-  put it in a `<div>` and not in a `<p>`. Write its links from the top, such as `/about/`, not `about.md`.
-- Chinese, Japanese and Thai have no spaces between words, so `words`, `wordCount` and `readingTime` don't suit them.
-- The address of a tag's page can differ from `slug()`. Use the `url` in `page.tags`.
-
-## Table of contents
-
-`page.headings` lists the headings in `page.content`, each with `title`, `level` and `url`. `level` is 2 for
-`## Install`, and `url` is a link such as `#install`:
-
-```html
-<nav>
-  @foreach(page.headings.where('level', '<=', 3) as heading)
-    <a class="level-{{ heading.level }}" href="{{ heading.url }}">{{ heading.title }}</a>
-  @endforeach
-</nav>
-```
-
-A heading without any letter from `a` to `z` or digit, such as `## 日本語`, has no `url` until you
-[give it a name](pages.md#links-to-a-heading): `## 日本語 {#japanese}`.
-
-## What a template can see
-
-A page uses `templates/page.html`, unless it says `template = "post"` for `templates/post.html`.
-
-| Name | Holds |
-| --- | --- |
-| `page.title`, `page.url`, `page.path`, `page.draft` | From the page and its file |
-| `page.address` | The full address, such as `https://example.com/blog/`, when `site.toml` has an `address` |
-| `page.markdown` | The address of the [Markdown copy](settings.md#markdown-copies), when there is one |
-| `page.date` | Text such as `2027-01-31`, or nothing |
-| `page.tags` | The page's [tags](lists.md#tags), each with `title` and `url` |
-| `page.content` | The page's Markdown as HTML |
-| `page.headings` | The headings in it, for a [table of contents](#table-of-contents) |
-| `page.extra` | What is under `[extra]` in the page |
-| `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
-| `page.pager` | For a [split list](lists.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
-| `page.previous`, `page.next` | The pages [before and after](#previous-and-next) this one in its list, each with `title`, `url` and `date`, or nothing |
-| `page.feed` | The address of the page's [feed](lists.md#feeds), when it has one |
-| `site.title`, `site.language`, `site.extra` | From `site.toml` |
-| `site.address` | From `site.toml`, or nothing |
-| `site.pages` | All pages, newest first |
-| `site.tags` | All tags by name, each with `title`, `url` and `pages` |
-
-Write addresses inside the site from its top, such as `/style.css` and `{{ page.url }}`. When the site is
-published in a folder, `build` puts that folder before them.
-
-The page of a [tag](lists.md#tags) has the same names. Its `page.content` and `page.extra` are empty, and its
-`page.pages` has the pages with that tag.
-
-## Previous and next
-
-`page.previous` and `page.next` are the pages before and after this one, in the order of `page.pages`.
-In a blog the newest post comes first, so `previous` is newer and `next` is older:
-
-```html
-@isset(page.previous)<a href="{{ page.previous.url }}">Newer: {{ page.previous.title }}</a>@endisset
-@isset(page.next)<a href="{{ page.next.url }}">Older: {{ page.next.title }}</a>@endisset
-```
-
-Pages without a date are in the order of their file names, which suits chapters such as `01-start.md`. Only pages with
-the same nearest `index.md` count, so a post in `blog/` never leads to `about.md`. An `index.md`, the page of a tag and
-`404.md` have neither.
-
-To follow a menu of your own instead, such as `guide = ["/start/", "/pages/"]` under `[extra]` in `site.toml`:
-
-```html
-@foreach(site.extra.guide as url)
-  @if(url == page.url && !loop.first)<a href="{{ site.extra.guide.take(loop.index).last() }}">Back</a>@endif
-  @if(url == page.url && !loop.last)<a href="{{ site.extra.guide.take(loop.index + 2).last() }}">Next</a>@endif
-@endforeach
-```
-
-## Conditions and loops
-
-```html
-@if(page.draft) … @elseif(page.content) … @else … @endif
-@unless(page.draft) … @endunless
-@isset(page.date) … @endisset
-@empty(page.tags) … @endempty
-
-@foreach(posts as post)
-  {{ loop.iteration }} of {{ loop.count }}: {{ post.title }}
-@endforeach
-
-@forelse(posts as post) … @empty Nothing yet. @endforelse
-```
-
-`loop` has `index`, `iteration`, `count`, `first` and `last`. `@break` and `@continue` can take a
-condition: `@continue(post.draft)`.
-
-## Layouts with sections
-
-```html
-{{-- templates/layouts/base.html --}}
-<title>@yield('title', 'My site')</title>
-<main>@yield('body')</main>
-@section('footer')<p>© Me</p>@show
-```
-
-```html
-{{-- templates/post.html --}}
-@extends('layouts.base')
-@section('title', page.title)
-@section('body')
-  <h1>{{ page.title }}</h1>
-@endsection
-@section('footer')
-  @parent
-  <p>Thanks for reading.</p>
-@endsection
-```
-
-`@include('nav', ['here' => 'blog'])` puts in another template, which sees the same values.
-
-## Components
-
-```html
-{{-- templates/components/card.html --}}
-@props(['title', 'kind' => 'info'])
-<div {{ attributes.merge(['class' => 'card']) }}>
-  <h2 @class(['big' => kind == 'hero'])>{{ title }}</h2>
-  {{ slot }}
-  @isset(footer)<footer>{{ footer }}</footer>@endisset
-</div>
-```
-
-```html
-<x-card :title="page.title" class="wide">
-  Any HTML.
-  <x-slot:footer>Bye</x-slot:footer>
-</x-card>
-```
-
-- `:title="page.title"` gives a value, and `title="Hi {{ page.author }}"` gives text.
-- A component sees only its props, its slots and what every template sees. It doesn't see `page`
-  unless you pass it.
-- What isn't in `@props` ends up in `attributes`. `merge` adds classes up, and
-  `attributes.only(['href'])` leaves out all but the ones you name.
-
-## What is refused, and why
-
-Escaping makes a value safe in text and in quoted attributes. Elsewhere it is an error:
-
-| Place | Do this |
-| --- | --- |
-| `<script>` | `let title = @json(page.title);` without quotes around it |
-| `onclick`, `style`, and attributes of Alpine, Vue and htmx that hold code | Put it in `data-…` |
-| `<a href={{ x }}>` | Add quotes |
-| A link such as `javascript:…` | Use `http`, `https`, `mailto`, `tel` or a relative link |
-| `<style>` and HTML comments | Use a class, or `{{-- --}}` |
-
-## Not in the language
-
-`@php`, `@for`, `@while`, `@switch`, `@push`, `@stack` and `@once`. The error says what to use instead.
-
-
-"""
-
-priv const MANUAL_COMMANDS: str = """
-# Commands
-
-| Command | Does |
-| --- | --- |
-| `bloodleaf new DIR` | Makes a new site |
-| `bloodleaf docs PAGE` | Shows a page of this manual, for the version you have. Without a page, lists them |
-| `bloodleaf dev` | Shows the site while you work on it, and reloads on each change |
-| `bloodleaf check` | Looks for problems and writes nothing |
-| `bloodleaf diff COMMIT` | Shows what your changes do to the finished site. Without a name, since your last commit |
-| `bloodleaf trace PAGE` | Shows [which file and line a text comes from](#find-where-a-text-comes-from) |
-| `bloodleaf build` | Writes the site to `public/` |
-| `bloodleaf preview` | Shows what `build` wrote |
-
-`dev`, `check`, `build` and `preview` work in the folder you are in. To use another one, name it:
-`bloodleaf build my-site`. For `diff` and `trace`, write `--dir my-site`.
-
-## Options
-
-| Option | For | Does |
-| --- | --- | --- |
-| `--drafts` | `dev`, `check`, `diff`, `trace`, `build` | Includes drafts |
-| `--json` | `check`, `diff`, `trace`, `build` | Prints the result as JSON |
-| `--out FOLDER` | `build`, `preview` | Uses another folder than `public/` |
-| `--text TEXT` | `trace` | The text to look for |
-| `--port PORT` | `dev`, `preview` | Uses another port than 4000 |
-
-## Find where a text comes from
-
-You see a mistake on a page and want to know which file to change. Give the address of the page
-and the text:
-
-```sh
-bloodleaf trace /blog/hello/ --text "3 March"
-```
-
-```text
-Posted on 3 March
-  templates/post.html:9     <p>Posted on {{ page.date.date('j F') }}</p>
-  content/blog/hello.md:3   date = 2026-03-03
-```
-
-The first line printed the text. The ones after it are where its value was handed on and written. When the text is
-on the page more than once, you see each place.
-
-It also finds page titles, descriptions, the text of images, and the addresses of links. It can't find what a
-script adds later.
-
-Without `--text`, it lists the files a page is made from. With a template, such as
-`bloodleaf trace templates/post.html`, it tells which pages use it.
-
-## For scripts and agents
-
-| Exit code | Means |
-| --- | --- |
-| 0 | All is well. `diff` also gives 0 when it finds changes |
-| 1 | The site has problems |
-| 2 | The command is wrong |
-
-`bloodleaf check --json` prints this on one line:
-
-```json
-{
-  "schema": 1,
-  "problems": [
-    {
-      "code": "link-missing",
-      "file": "content/about.md",
-      "at": { "line": 5, "column": 8 },
-      "message": "`team.md` leads nowhere: there is no page `content/team.md`",
-      "fix": "correct the name of the file"
-    }
-  ]
-}
-```
-
-`at` and `fix` can be `null`. `schema` goes up when a field changes its meaning or goes away. A
-[code](errors.md) never changes once it is released.
-
-
-"""
-
-priv const MANUAL_PROMISES: str = """
-# Promises
-
-A promise is a rule about the finished site. Bloodleaf checks it on every build, and stops when it is
-broken. Write your promises in `promises.toml`, next to `site.toml`:
-
-```toml
-[[promise]]
-name = "Addresses people have linked to"
-must_exist = ["/about/", "/blog/hello/", "/blog/feed.xml"]
-
-[[promise]]
-name = "Every post can be shared"
-pages = ["/blog/*"]
-must_have = ["date", "extra.description"]
-
-[[promise]]
-name = "The legal notice is on every page"
-must_say = ["© 2027 Pond Press"]
-
-[[promise]]
-name = "No leftovers"
-must_not_say = ["Lorem ipsum", "TODO"]
-except = ["/blog/how-i-write/"]
-```
-
-## The rules
-
-Each promise has a `name` and at least one of these:
-
-| Rule | Checks that |
-| --- | --- |
-| `must_exist` | These addresses are in the finished site. They can be pages or files |
-| `must_have` | These settings are in the file of the page and aren't empty: `title`, `date`, `template`, `tags`, or one of your own, such as `extra.description` |
-| `must_say` | Readers see this text on the page |
-| `must_not_say` | Readers don't see this text, also not in the page title, the description or the text of an image |
-
-Texts are looked for in the finished page, so a promise also finds what a template adds. Capital letters count, and
-line breaks don't. A text is also found inside a longer word. There are no patterns, such as "any number".
-
-## Which pages
-
-The last three rules are about all pages, unless you say which:
-
-- `pages = ["/blog/*"]` is everything below `/blog/`, but not `/blog/` itself. Add `"/blog/"` for that.
-- `except = ["/blog/how-i-write/"]` leaves pages out.
-
-A promise that is about no page at all is a mistake, because it would check nothing.
-
-## When one is broken
-
-```text
-content/blog/hello.md:12:1: "TODO" is on /blog/hello/, against the promise "No leftovers" [promise-broken]
-  fix: change it, or add the page to `except` in promises.toml
-```
-
-`bloodleaf dev` shows this too, and keeps showing the site.
-
-## When someone changes a promise
-
-Whoever breaks a promise can also remove it. So [`bloodleaf diff`](commands.md) shows promises that are gone or
-changed before anything else:
-
-```text
-Look at these first
-  a promise is gone: "No leftovers"
-```
-
-This makes it visible, but doesn't prevent it. On GitHub, you can make your review required for `promises.toml`
-with a `CODEOWNERS` file and a rule for the branch.
-
-
-"""
-
-priv const MANUAL_EVIDENCE: str = """
-# Evidence
-
-Pages often repeat something from another file, such as a default setting in a program. When that file
-changes, nobody thinks of the page. With evidence, the build stops and names the sentence that may be wrong now.
-
-Write it at the top of the page:
-
-```toml
-[[evidence]]
-claim = "the newest 20 pages"
-file = "../feed.blood"
-has = "FEED_LENGTH: u64 = 20"
-```
-
-This is real: the [part about feeds](lists.md#feeds) says that a feed has the newest 20 pages, because the program has
-this line. Add another `[[evidence]]` for each fact. In YAML, it looks like this:
+The address of a page [follows from its file](pages.md#addresses), which can differ from what your old site
+did. To keep old links working, list the old address in the page:
 
 ```yaml
-evidence:
-  - claim: the newest 20 pages
-    file: ../feed.blood
-    has: "FEED_LENGTH: u64 = 20"
+---
+title: Hello
+aliases: [/2026/05/hello.html]
+---
 ```
 
-| Setting | Means |
-| --- | --- |
-| `claim` | Words from the page, as readers see them |
-| `file` | Where the fact comes from. The path starts from the site folder and can lead out of it |
-| `has` | What that file has to say for the claim to hold |
+Visitors who go to the old address are sent on. [Moving pages](pages.md#old-addresses) explains the limits.
 
-## What is checked
-
-- **The file has the text.** Capital letters count. Line breaks and extra spaces don't. `4000` isn't found in `40000`.
-- **The page still says the claim.** So evidence doesn't stay behind when you remove a sentence.
-
-When the file changes, you get:
-
-```text
-content/pages.md:7:7: `FEED_LENGTH: u64 = 20` isn't in ../feed.blood any more, so "the newest 20 pages" may be wrong [evidence-stale]
-  fix: look at the file, then correct the page and its evidence
-```
-
-`bloodleaf dev` shows this too, and keeps showing the site. It looks again when you change the site, but not when you
-only change the other file.
-
-[`bloodleaf diff`](commands.md) shows evidence that is gone or changed before anything else, because whoever breaks
-it can also remove it.
-
-## What it can't do
-
-- It shows that the file still has the text, not that your sentence is true.
-- It doesn't notice other changes in the file. So choose the text that decides whether the claim holds.
-- The file has to be there when the site is built. If it is in another repository, your build server has to fetch both.
-- A web page can't be evidence. The same site could then build today and fail tomorrow.
+To make sure that no address gets lost, write the important ones down as a [promise](promises.md). The build then stops
+when one of them is missing.
 
 
 """
 
 priv const MANUAL_DEPLOY: str = """
-# Deploy
+# Deployment
 
-## Before you start
+## Introduction
 
-Look at the finished site on your own computer first:
+A finished site is a folder with plain files, so it can go on any host for static files. This page shows how to publish it
+with GitHub Pages, which builds your site again each time you push. If you use another host, go to
+[Deploying to another host](#another-host).
+
+## Building the site
+
+Before you publish, look at the finished site on your own computer. The `build` command writes it to `public/`, and
+`preview` shows it in your browser:
 
 ```sh
 bloodleaf build
 bloodleaf preview
 ```
 
-`build` stops when something is wrong, and then writes nothing. The same happens on GitHub, so a mistake never replaces
-the site that people see.
+When something is wrong, `build` stops and changes nothing. The same happens on GitHub, so a mistake never replaces the site
+that people see.
 
-## GitHub Pages
+## Deploying to GitHub Pages {#github-pages}
 
-GitHub builds the site each time you push, so `public/` doesn't go in your repository. A new site already has a
-`.gitignore` that leaves it out. This guide is for a repository with `site.toml` at its top.
+With GitHub Pages, your repository only has the source of your site. GitHub makes the finished pages itself, so `public/`
+stays out of it. New sites already have a `.gitignore` for that.
 
-### 1. Set the address
+The steps below are for a repository with `site.toml` at its top.
 
-It follows from the name of your repository. Put it in `site.toml`, above the first line with `[`:
+### 1. Setting the address
+
+The address of your site follows from the names of your account and your repository. For the repository `me/blog`, add this to
+`site.toml`, above the first line that starts with `[`:
 
 ```toml
 address = "https://me.github.io/blog"
 ```
 
-| Repository | Address |
-| --- | --- |
-| `me/blog` | `https://me.github.io/blog` |
-| `me/me.github.io` | `https://me.github.io` |
+If your repository is named `me.github.io`, the site is at the top of the address, so leave out the folder:
 
-Without the right address, links and styles lead to the wrong place. [More about the address](settings.md#the-address)
+```toml
+address = "https://me.github.io"
+```
 
-### 2. Turn it on
+### 2. Turning on GitHub Pages
 
 On GitHub, open **Settings** in your repository, then **Pages**. Under **Build and deployment**, set **Source** to
-**GitHub Actions**. Do this before the first push, or that one can't be published.
+**GitHub Actions**. Do this before your first push, because GitHub refuses to publish until then.
 
-The site is public, also when the repository is private. Whether a private repository can have a site depends on your
-GitHub plan.
+> **Warning:** The site is public, even when its repository is private.
 
-### 3. Add the workflow
+Whether you can use a private repository depends on your GitHub plan.
 
-Save this as `.github/workflows/deploy.yml`. For `BLOODLEAF`, write the version you use yourself, which
-`bloodleaf --version` shows. If your main branch has another name than `main`, change that too.
+### 3. Adding the workflow
+
+A workflow tells GitHub what to do after each push. Save this one as `.github/workflows/deploy.yml`:
 
 ```yaml
 name: Deploy
@@ -1161,56 +494,2347 @@ jobs:
         uses: actions/deploy-pages@v5
 ```
 
-### 4. Push
+Set `BLOODLEAF` to the version that you use yourself, which `bloodleaf --version` shows. Your site then looks the same on
+GitHub as on your computer. If your main branch isn't called `main`, change that name too.
 
-Commit both files and push them. The **Actions** tab shows how it goes, and the link to your site when it is done. From now on,
-each push to `main` publishes the site. To publish again without a change, choose **Deploy** in that tab, then **Run
-workflow**.
+### 4. Pushing your changes
 
-### Use your own domain
+Commit both files and push them. The **Actions** tab of your repository shows the progress, and links to your site when it is
+done. From now on, each push to `main` publishes the site.
 
-1. In **Settings**, then **Pages**, fill in your domain under **Custom domain** and save it. Do this before the next step, so
-   that nobody else can claim it on GitHub.
-2. Where you manage the domain, add a record. For `www.example.com` or `blog.example.com`, that is a `CNAME` to
-   `me.github.io`, without the name of the repository. For `example.com` itself, follow
-   [GitHub's list](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
-3. Change `address` in `site.toml` to the domain, such as `https://www.example.com`, and push.
-4. Back on the settings page, turn on **Enforce HTTPS**. It can take a day before GitHub lets you.
+To publish again without a change, choose **Deploy** in the **Actions** tab, then **Run workflow**.
 
-You don't need a file named `CNAME`.
+## Using your own domain
 
-### When something is wrong
+By default, your site is at `github.io`. To use a domain of your own, follow these steps in this order:
 
-| You see | Do this |
+1. On GitHub, open **Settings**, then **Pages**. Fill in your domain under **Custom domain** and save it.
+2. At the company where you manage the domain, add a `CNAME` record that points to `me.github.io`. Leave out the name of the
+   repository.
+3. In `site.toml`, change `address` to the domain, such as `https://www.example.com`, and push.
+4. Back in the settings on GitHub, turn on **Enforce HTTPS**. It can take a day before GitHub lets you.
+
+> **Warning:** Always start with the settings on GitHub. If you add the record first, someone else can claim your domain for
+> their own site.
+
+A `CNAME` record works for a name such as `www.example.com` or `blog.example.com`. For `example.com` itself, you need
+other records, which [GitHub
+lists](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
+You don't need a file named `CNAME` in your repository.
+
+## When something goes wrong
+
+### The page has no styles
+
+When styles are missing or links lead nowhere, the `address` in `site.toml` is usually wrong. Compare it with the address in
+your browser, [correct it](#1-setting-the-address) and push.
+
+### The workflow fails
+
+Open the failed run in the **Actions** tab. If `bloodleaf build` failed, it names the file and the line, and `bloodleaf check`
+shows the same on your own computer. If `deploy-pages` failed on your first push, GitHub Pages wasn't
+[turned on](#2-turning-on-github-pages) yet. Turn it on, then run the workflow again.
+
+### The old page is still there
+
+GitHub lets browsers keep a page for 10 minutes. Wait a little, then reload.
+
+### A file with a dot is missing
+
+GitHub leaves out files and folders whose names start with a dot, such as `.well-known`. To publish them, add a line under
+`path: public` in the workflow:
+
+```yaml
+        with:
+          path: public
+          include-hidden-files: true
+```
+
+## Deploying to another host {#another-host}
+
+Any host for static files works, such as Netlify or Cloudflare Pages. [Set the address](settings.md#the-address) of your site
+first, then build it:
+
+```sh
+bloodleaf build
+```
+
+Upload everything in `public/`. You can leave out `public/.bloodleaf`, which is a list of the files that Bloodleaf wrote. It
+only uses that list on your own computer, [to clean up after itself](commands.md#build).
+
+"""
+
+priv const MANUAL_PAGES: str = """
+# Pages
+
+## Introduction
+
+Every page of your site is a Markdown file in `content/`. The place of the file decides the address of the page, and a few
+settings at the top give its title and date, for example. To add a page, you add a file, so there is nothing to register
+anywhere.
+
+## Creating pages {#a-page}
+
+A page starts with its settings, between two lines with `+++`. After that comes the text. Only the title is required, so this
+is a complete page:
+
+```md
++++
+title = "About us"
++++
+
+We are a small press at the edge of a **pond**.
+```
+
+Save it as `content/about.md`, and it is at `/about/`. Everything you can do in the text is in
+[Writing Markdown](markdown.md).
+
+### Addresses
+
+The address of a page is the path of its file, without `content` and without the ending:
+
+| File | Address |
 | --- | --- |
-| The page has no styles, or its links lead nowhere | Correct [the address](#1-set-the-address) and push |
-| `build` fails in the **Actions** tab | It names the file and the line. `bloodleaf check` shows the same on your computer |
-| `deploy-pages` fails the first time | [Turn it on](#2-turn-it-on), then run the workflow again |
-| The old page is still there | Wait 10 minutes. GitHub lets browsers keep a page that long |
-| A file whose name starts with a dot is missing, such as `.well-known` | Add `include-hidden-files: true` under `path: public` |
+| `content/index.md` | `/` |
+| `content/about.md` | `/about/` |
+| `content/blog/index.md` | `/blog/` |
+| `content/blog/hello.md` | `/blog/hello/` |
 
-## Another host
+To give a page another address than its file, set a `slug`. It replaces the last part, so this page in `content/blog/` is at
+`/blog/hello-world/`:
 
-`public/` has the whole site as plain files, so any host for static files can show it, such as Netlify or Cloudflare
-Pages. Set [the address](settings.md#the-address), build, and upload what is in `public/`. You can leave out
-`public/.bloodleaf`, which is [only for Bloodleaf](start.md#publish).
+```toml
+title = "Hello"
+slug = "hello-world"
+```
+
+An `index.md` takes its address from its folder, so it can't have a `slug`.
+
+### Pages that list other pages
+
+An `index.md` stands for its folder. Its template can show all pages in that folder, which is how a blog works. With the
+templates of a new site, this file is enough to list every post in `content/blog/`:
+
+```md
++++
+title = "Blog"
++++
+```
+
+[Lists of pages](lists.md) shows what else you can do with such a page.
+
+## Page settings
+
+### Dates {#dates-with-a-time}
+
+Give a post a date, and lists show the newest post first:
+
+```toml
+title = "Hello"
+date = 2027-01-31
+```
+
+> **Note:** A page with a date in the future is published too. To hold it back, make it a [draft](#drafts).
+
+When you write more than one post on a day, add a time to put them in the right order. A post without a time
+comes after those with one:
+
+```toml
+date = 2027-01-31T10:00:00+07:00
+```
+
+The last part is your time zone. Without it, the time counts as GMT. The time only decides the order of lists and the time in
+[feeds](feeds.md). In a template, `page.date` is always the day as you wrote it, such as `2027-01-31`.
+
+### Drafts
+
+To work on a page without publishing it, mark it as a draft:
+
+```toml
+title = "A new plan"
+draft = true
+```
+
+Bloodleaf now leaves the page out everywhere, also in lists. To see your drafts while you write, add `--drafts`:
+
+```sh
+bloodleaf dev --drafts
+```
+
+### Choosing a template
+
+By default, a page uses `templates/page.html`. To use another template, give its name without the ending. This page uses
+`templates/post.html`:
+
+```toml
+title = "Hello"
+template = "post"
+```
+
+### Your own settings
+
+Anything else that a page needs goes under `[extra]`. For example, give a post a description and an author:
+
+```toml
+title = "Hello"
+
+[extra]
+description = "My first post."
+author = "Ann"
+```
+
+Templates read these as `page.extra.description` and `page.extra.author`. A setting that Bloodleaf doesn't know, and that
+isn't under `[extra]`, stops the build. So a spelling mistake never goes unnoticed.
+
+### Settings in YAML
+
+You can also write the settings of a page in YAML, between two lines with `---`. Many other site generators do
+this, so [Moving to Bloodleaf](migrate.md#settings-in-yaml) has the details:
+
+```md
+---
+title: About us
+---
+
+We are a small press at the edge of a **pond**.
+```
+
+## Moving pages {#old-addresses}
+
+When you rename or move a page, links to its old address stop working. To send those visitors on, list the old
+addresses under `aliases`:
+
+```toml
+title = "Deployment"
+aliases = ["/docs/deployment-methods/", "/deploy.html"]
+```
+
+Bloodleaf makes a tiny page at each of them, which leads to the new address. An old address starts with `/`, and ends with
+`/` or `.html`. If another page or file already uses it, the build stops.
+
+These tiny pages work on every host, but have two limits. The part of a link after `#` gets lost, so `/old/#install` leads to
+the top of the new page. Some programs also don't follow them, because only a host can officially say that a page has moved.
+If your host reads a file for that, such as `_redirects`, put it in `static/`.
+
+## The page for missing addresses
+
+When someone follows a link to a page that doesn't exist, most hosts show `404.html`. Create
+`content/404.md` to decide what it says:
+
+```md
++++
+title = "This page isn't here"
++++
+
+It may have moved. Go to [the home page](/).
+```
+
+Lists and the sitemap leave this page out.
+
+## All settings
+
+| Setting | Means |
+| --- | --- |
+| `title` | The title of the page. Required |
+| `date` | The day, and if you want the time. See [Dates](#dates-with-a-time) |
+| `template` | The template of the page. `page`, unless you set it |
+| `slug` | Another last part for the address |
+| `draft` | `true` leaves the page out, unless you add `--drafts` |
+| `tags` | A list such as `["Garden", "Winter birds"]`. See [Tags](tags.md) |
+| `aliases` | Old addresses that lead to this page. See [Moving pages](#old-addresses) |
+| `per_page` | On an `index.md`: how many pages to list at a time. See [Splitting a long list](lists.md#long-lists) |
+| `feed` | On an `index.md`: what its feed is about. See [Feeds](feeds.md) |
+| `[[evidence]]` | Where the page has its facts from. See [Evidence](evidence.md) |
+| `[extra]` | Your own settings |
+
+
+"""
+
+priv const MANUAL_MARKDOWN: str = """
+# Writing Markdown
+
+## Introduction
+
+The text of a page is written in Markdown, with the additions that GitHub made popular, such as tables. If Markdown is new to
+you, [this guide](https://www.markdownguide.org/basic-syntax/) shows it in a few minutes. The page you are reading now is
+about what Bloodleaf adds, and about the mistakes it finds for you.
+
+## Links
+
+To link to another page, use the path to its file, as seen from the file you are in:
+
+```md
+Read more [about us](about.md), or go to [the blog](blog/index.md).
+```
+
+Bloodleaf turns this into the address of the page. The link also works in your editor and on GitHub, because it leads to a
+real file. If you prefer addresses, `/about/` works as well.
+
+When a link leads nowhere, the build stops and names the line:
+
+```text
+content/index.md:7:22: `abuot.md` leads nowhere: there is no page `content/abuot.md` [link-missing]
+  fix: correct the name of the file
+```
+
+While you write, `dev` shows the page anyway, with a warning. So you can link to a page before you create it.
+
+> **Note:** Links that start with `https://` aren't checked, even when they lead to your own site.
+
+To link to an image or a download, see [Images and files](files.md).
+
+### Linking to a heading {#links-to-a-heading}
+
+Every heading has a name, which Bloodleaf makes from its text. For example, `## Opening hours` has the name `opening-hours`.
+To link to it, add that name after a `#`:
+
+```md
+See our [opening hours](about.md#opening-hours).
+```
+
+The build stops when that page has nothing with this name. An `id` in a template or in your own HTML counts
+too. Capital letters matter, as they do in browsers.
+
+### Naming a heading yourself
+
+When you change the text of a heading, its name changes too, and links from other sites no longer find it.
+To keep the name, write it at the end of the heading, between `{#` and `}`:
+
+```markdown
+## When we are open {#opening-hours}
+```
+
+Readers don't see this part. A name can have letters, digits, `-`, `_` and `.`, and each name can be on a page only once.
+
+You also need this for headings without any letter from `a` to `z`, such as `## 日本語`, because Bloodleaf can't make a name
+from those. To show the characters `{#name}` to your readers, put them between backticks.
+
+## Code blocks
+
+To show code, put it between two lines with three backticks. Write the name of the language after the first three:
+
+````md
+```toml
+title = "Hello"
+```
+````
+
+Bloodleaf can mark the parts of the code, so that your stylesheet can colour them. Your readers need no
+script for this. New sites have it turned on in `site.toml`:
+
+```toml
+[markdown]
+highlight = true
+```
+
+New sites have the colours too. If your site is older, add something like this to your stylesheet:
+
+```text
+.code-comment { color: #6b5f5d; }
+.code-keyword, .code-removed { color: #a3182b; }
+.code-string, .code-added { color: #2f6a2b; }
+.code-constant { color: #8a4b00; }
+.code-name { color: #2a5a92; }
+```
+
+These are all the classes:
+
+| Class | For |
+| --- | --- |
+| `code-comment` | Comments |
+| `code-keyword` | Words of the language, such as `return`, and the names of HTML tags |
+| `code-string` | Texts in quotes |
+| `code-constant` | Numbers, `true`, `null`, and `{{ … }}` in a template |
+| `code-name` | Settings, functions, types and attributes |
+| `code-added`, `code-removed` | Lines in a diff |
+
+Bloodleaf knows Blood, C, C++, diff, HTML, JavaScript, JSON, Kotlin, Objective-C, Python, Rust, shell, SQL, SVG, Swift, TOML,
+TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
+
+## HTML in Markdown {#html}
+
+By default, readers see HTML in your Markdown as text. That is almost never what you want, so the build stops when it finds a
+tag such as `<div>`. You see where it is, and `dev` shows the page with a warning.
+
+If you trust everyone who writes for your site, allow HTML in `site.toml`:
+
+```toml
+[markdown]
+unsafe_html = true
+```
+
+You can then use most tags in a page, for example to hide a long text until someone asks for it:
+
+```html
+<details>
+<summary>How we count the birds</summary>
+Every morning at eight, from the same bench.
+</details>
+```
+
+HTML comments work too. They don't end up on the page, or in its Markdown copy.
+
+### Embedding a video
+
+Some tags always show up as text, such as `<script>`, `<style>` and `<iframe>`. They can do too much to be in a text, so they
+belong in a template. For a video, put its address in the settings of the page:
+
+```toml
+[extra]
+video = "https://www.youtube.com/embed/T1itpPvFWHI"
+```
+
+Then show it in the template of that page:
+
+```html
+@isset(page.extra.video)
+  <iframe src="{{ page.extra.video }}" title="Video" allowfullscreen></iframe>
+@endisset
+```
+
+## Text that readers can't see {#hidden-text}
+
+AI agents read text that people don't see. If someone sends you a page, they could hide instructions for an
+agent in it. To protect you, the build stops at three things:
+
+- **Invisible characters**, such as a space without a width. Emoji and languages that need some of them, such as Persian,
+  still work.
+- **Table cells outside the table**, which browsers leave out.
+- **Lines such as `[//]: # (a note)`** that nothing on the page uses. This only counts when you publish
+  [Markdown copies](settings.md#markdown-copies).
+
+If you need an invisible character, write it so that everyone can see it in the source: `&#x200B;` in a page or a template, or
+`"\\u200B"` in a setting.
+
+> **Note:** Bloodleaf doesn't find text that a style or a script hides, and doesn't look inside `static/`. It also can't tell
+> whether a visible text means harm.
+
+## Showing curly braces {#leftover-code}
+
+Code such as `{% include video.html %}` or `{{ site.title }}` does nothing in Markdown. It is often
+[left over from another generator](migrate.md#replacing-old-code), so the build stops when readers would see it. To show such
+code on purpose, put it between backticks or in a code block. In normal text, write `\\{{` and `\\{%`.
+
+
+"""
+
+priv const MANUAL_FILES: str = """
+# Images and files
+
+## Introduction
+
+Everything that isn't a page or a template goes in the folder `static/`: images, stylesheets, fonts, scripts and downloads.
+Bloodleaf copies these files into your site as they are, and checks that the links to them work.
+
+## Adding files {#where-files-go}
+
+Put the file in `static/`, in any folder you like. Its address is the path without `static`:
+
+| File | Address |
+| --- | --- |
+| `static/style.css` | `/style.css` |
+| `static/img/cat.jpg` | `/img/cat.jpg` |
+| `static/downloads/menu.pdf` | `/downloads/menu.pdf` |
+
+An image can't be next to the page that shows it, because `content/` is only for pages. To keep the images of a post together,
+give them a folder with the same name, such as `static/blog/hello/`.
+
+> **Note:** Bloodleaf doesn't make images smaller. A photo from a phone can be several megabytes, so make it smaller before you
+> add it.
+
+## Showing an image {#in-markdown}
+
+To show an image in a page, write an exclamation mark, a description and the address:
+
+```md
+![A cat asleep on a chair](/img/cat.jpg)
+```
+
+The address starts with `/` and leaves out `static`. This also works when
+[your site is in a folder](settings.md#publishing-in-a-folder), because `build` adds that folder for you.
+
+People who can't see the image get the description, so say what is in it. If the image is only decoration, leave the
+description empty:
+
+```md
+![](/img/line.svg)
+```
+
+If the name of the file has a space, write `%20` instead:
+
+```md
+![A cat asleep on a chair](/img/my%20cat.jpg)
+```
+
+### Turning an image into a link
+
+Put the whole image where the text of a link would be. This one opens the menu when someone clicks it:
+
+```md
+[![Our menu, with a drawing of a cup](/img/menu.jpg)](/downloads/menu.pdf)
+```
+
+### Showing a text on hover
+
+To show a text when someone points at the image, add it in quotes after the address. People on a phone don't see it, so don't
+put anything important there:
+
+```md
+![A cat asleep on a chair](/img/cat.jpg "Her name is Miso")
+```
+
+## Linking to a download
+
+A link to a file looks like a link to a page:
+
+```md
+Download [our menu](/downloads/menu.pdf).
+```
+
+## When a file is missing
+
+A link to a file that isn't there stops the build, so visitors never see a broken image. You see where the
+link is:
+
+```text
+content/blog/hello.md:7:28: `/img/cta.jpg` leads nowhere [link-missing]
+  fix: correct it, or write the full address, with https://, if something else serves it
+```
+
+Capital letters count, because they do on most hosts. So `cat.JPG` and `cat.jpg` are two different files.
+
+## Sizes, captions and videos {#a-size-a-caption-or-a-video}
+
+Markdown can't give an image a size or a caption, and it can't show a video. You can use HTML for these, once you
+[allow it](markdown.md#html) in `site.toml`. This image has both a size and a caption:
+
+```html
+<figure>
+<img src="/img/cat.jpg" alt="A cat asleep on a chair" width="600" height="400">
+<figcaption>Miso, on her favourite chair</figcaption>
+</figure>
+```
+
+For a video that you host yourself, use the `<video>` tag:
+
+```html
+<video src="/cat.mp4" controls></video>
+```
+
+If all your images should look the same, you don't need HTML. Set it once in your stylesheet. For example, this keeps every
+image inside the page:
+
+```text
+img { max-width: 100%; height: auto; }
+```
+
+## Files in templates {#in-templates}
+
+In a template, use the same addresses as in Markdown. Bloodleaf checks these too:
+
+```html
+<link rel="stylesheet" href="/style.css">
+<img src="/img/logo.svg" alt="Pond Press" width="120" height="40">
+```
+
+### An image for each page
+
+To show another image at the top of each post, let the page choose it. Put its address under `[extra]` in the page:
+
+```toml
+[extra]
+image = "/img/cat.jpg"
+image_text = "A cat asleep on a chair"
+```
+
+Then show it in the template, inside a `@section`. Pages without an image show nothing:
+
+```html
+@isset(page.extra.image)
+  <img src="{{ page.extra.image }}" alt="{{ page.extra.image_text }}">
+@endisset
+```
+
+## Files in stylesheets {#in-stylesheets-and-scripts}
+
+Bloodleaf copies stylesheets and scripts without reading them. It doesn't check the addresses inside, and doesn't add the
+folder of your site. So write them as seen from the stylesheet, without `/` at the start. In `static/style.css`:
+
+```text
+@font-face { font-family: "Inter"; src: url(fonts/inter.woff2); }
+body { background-image: url(img/paper.png); }
+```
+
+
+"""
+
+priv const MANUAL_LISTS: str = """
+# Lists of pages
+
+## Introduction
+
+When your site has more than a few pages, visitors need a way to find them. A list shows all pages in a folder, such as the
+posts of a blog. It updates itself: when you add a page, it is in the list after the next build.
+
+To group pages from different folders, use [tags](tags.md). To tell people about new posts, add a [feed](feeds.md).
+
+## Listing pages
+
+An `index.md` can list all pages in its folder. Create `content/blog/index.md` with only a title:
+
+```md
++++
+title = "Blog"
++++
+```
+
+The template of this page finds the posts in `page.pages`, with the newest first. The template of a new site already shows
+them. This is the smallest version:
+
+```html
+<ul>
+  @foreach(page.pages as post)
+  <li><a href="{{ post.url }}">{{ post.title }}</a></li>
+  @endforeach
+</ul>
+```
+
+Pages in folders below it are in the list too. To show only some of them, or in another order, use
+[the methods for lists](methods.md#lists).
+
+### Splitting a long list {#long-lists}
+
+By default, a list has all pages. To show ten at a time, set `per_page` in the `index.md`:
+
+```toml
+title = "Blog"
+per_page = 10
+```
+
+The newest ten stay at `/blog/`. The rest is at `/blog/page/2/`, `/blog/page/3/` and so on, and each part has only its own
+pages in `page.pages`.
+
+Visitors now need links between the parts. The template finds them in `page.pager`, which only exists when a list is split:
+
+```html
+@isset(page.pager)
+  @isset(page.pager.previous)<a href="{{ page.pager.previous }}">Newer</a>@endisset
+  Page {{ page.pager.number }} of {{ page.pager.count }}
+  @isset(page.pager.next)<a href="{{ page.pager.next }}">Older</a>@endisset
+@endisset
+```
+
+The text of the `index.md` is on every part. Links in it that don't start with `/` mean something else there, so start them
+with `/`, or link to the file of a page.
+
+> **Note:** The parts are made before the template leaves anything out. If your template skips pages without a date, a part can
+> show fewer than ten.
+
+
+"""
+
+priv const MANUAL_TAGS: str = """
+# Tags
+
+## Introduction
+
+Tags group pages that belong together, also when they are in different folders. Each tag can have a page of its
+own, where visitors find everything about that subject.
+
+## Adding tags
+
+Add tags to the settings of a page:
+
+```toml
+title = "Snow on the pond"
+tags = ["Garden", "Winter birds"]
+```
+
+A tag can have letters, digits, spaces, `-`, `_` and `.`, so write `cpp` for C++. Use the same spelling everywhere. The build
+stops when one page says `Garden` and another says `garden`.
+
+## Creating the pages of tags
+
+Each tag can have a page that lists everything with that tag. Create the template `templates/tag.html`, and Bloodleaf makes
+them all, such as `/tags/winter-birds/`. In this template, `page.title` is the tag, and `page.pages` has its pages:
+
+```html
+<h1>{{ page.title }}</h1>
+@foreach(page.pages as post)
+  <a href="{{ post.url }}">{{ post.title }}</a>
+@endforeach
+```
+
+## Showing the tags of a page
+
+To show the tags below a post, go through `page.tags` in its template. Each tag has a `title` and a `url`:
+
+```html
+@foreach(page.tags as tag)
+  <a href="{{ tag.url }}">{{ tag.title }}</a>
+@endforeach
+```
+
+## Listing all tags
+
+For a page with all tags, create `content/tags/index.md`, and choose a template for it. That template finds the tags in
+`site.tags`, in alphabetical order. This one also shows how many pages each tag has:
+
+```html
+@foreach(site.tags as tag)
+  <a href="{{ tag.url }}">{{ tag.title }} ({{ tag.pages.count() }})</a>
+@endforeach
+```
+
+## Splitting the pages of tags
+
+The pages of tags have no file of their own, so you split them in `site.toml`:
+
+```toml
+[tags]
+per_page = 10
+```
+
+This works like [splitting a long list](lists.md#long-lists), with the same links in the template.
+
+
+"""
+
+priv const MANUAL_FEEDS: str = """
+# Feeds
+
+## Introduction
+
+With a feed, people can follow your posts in a feed reader, and see new ones without visiting your site.
+Bloodleaf makes feeds in the RSS format, which every feed reader knows.
+
+## Creating a feed
+
+A feed belongs to a [list of pages](lists.md), such as a blog. Your site needs an [address](settings.md#the-address) first.
+Then say in the `index.md` of the list what the feed is about:
+
+```toml
+title = "Blog"
+feed = "What I see at the pond, about once a month."
+```
+
+The feed is at `/blog/feed.xml`. It has the newest 20 pages of the list that have a date, each with its whole
+text.
+
+## Helping people find the feed
+
+Feed readers look for a feed in the `<head>` of your pages. On the list itself, `page.feed` has the address of the feed,
+and the layout of a new site already uses it. To announce your feed on every page, write the address in your layout:
+
+```html
+<link rel="alternate" type="application/rss+xml" title="Blog" href="/blog/feed.xml">
+```
+
+## Setting the time of a post
+
+A post with a [time](pages.md#dates-with-a-time) counts as published at that moment. Without one, it is midnight GMT, so
+readers in America can see the day before.
+
+> **Note:** When a post gets another address, feed readers show it as a new post.
+
+
+"""
+
+priv const MANUAL_TEMPLATES: str = """
+# Templates
+
+## Introduction
+
+Templates decide how your pages look. They are HTML files with a few additions: `{{ … }}` shows a value, and words that start
+with `@` make choices and repeat things. If you know Laravel's Blade, you know most of it already, but there is no PHP.
+
+Templates are in the folder `templates/` and end in `.html`. This is a complete one:
+
+```html
+<!doctype html>
+<html lang="{{ site.language }}">
+<head>
+  <title>{{ page.title }}</title>
+</head>
+<body>
+  <h1>{{ page.title }}</h1>
+  {{ page.content }}
+</body>
+</html>
+```
+
+Save it as `templates/page.html`, and every page uses it, unless the page [chooses another](pages.md#choosing-a-template).
+When you have more than one template, [a layout](layouts.md) keeps the parts that they share in one place.
+
+## Displaying values
+
+To show a value, put it between two curly braces. `page` is the page that is being made, and `site` is your whole site:
+
+```html
+<h1>{{ page.title }}</h1>
+<p>From {{ site.title }}</p>
+```
+
+A dot goes deeper, so `page.extra.author` is the setting `author` under `[extra]` in the page. All names are in
+[Template data](data.md). A name that doesn't exist stops the build, so a spelling mistake never becomes an empty space on
+your site.
+
+### Values that may be missing
+
+Some values aren't on every page, such as a subtitle that you chose yourself. Say with `??` what to show instead:
+
+```html
+<p>{{ page.extra.subtitle ?? 'No subtitle' }}</p>
+```
+
+### Choosing between two values
+
+For a small choice, write a condition, a `?`, and the two values with a `:` between them:
+
+```html
+<p>{{ page.draft ? 'Draft' : 'Published' }}</p>
+```
+
+### Changing a value
+
+Values have methods that change them, which you write after a dot. For example, this shows a date in a way that people like
+to read. The page needs a date for it, so [check that first](#checking-whether-a-value-exists):
+
+```html
+{{ page.date.date('j F Y') }}
+{{-- 31 January 2027 --}}
+```
+
+There are more than forty for text, lists and dates, all with an example in [Methods](methods.md). `+` adds two numbers, and
+puts two texts together:
+
+```html
+<title>{{ page.title + ' - ' + site.title }}</title>
+```
+
+### Displaying HTML
+
+Bloodleaf makes every value safe to show. When a title has a `<` in it, readers see that character, and it can't break your
+page. `page.content` is already HTML, so it shows up as it should.
+
+To show HTML from one of your own settings, use `{!! … !!}`:
+
+```html
+@isset(page.extra.embed){!! page.extra.embed !!}@endisset
+```
+
+> **Warning:** Only do this with HTML that you trust, because Bloodleaf no longer makes it safe.
+
+## Conditions
+
+### If
+
+Use `@if` to show something only when a condition is true. `@elseif` and `@else` are optional:
+
+```html
+@if(page.draft)
+  <p>This is a draft.</p>
+@elseif(page.url == '/')
+  <p>Welcome!</p>
+@else
+  <p>Thanks for reading.</p>
+@endif
+```
+
+You can compare with `==`, `!=`, `<`, `<=`, `>` and `>=`, and combine conditions with `&&`, `||` and `!`. An empty text and
+an empty list count as false.
+
+`@unless` is the opposite of `@if`:
+
+```html
+@unless(page.url == '/')
+  <a href="/">Home</a>
+@endunless
+```
+
+### Checking whether a value exists
+
+Use `@isset` for something that not every page has, such as a date. Without a date, this shows nothing:
+
+```html
+@isset(page.date)
+  <time datetime="{{ page.date }}">{{ page.date.date('j F Y') }}</time>
+@endisset
+```
+
+`@empty` does the opposite. It shows its content when a value is missing or has nothing in it:
+
+```html
+@empty(page.tags)
+  <p>This post has no tags.</p>
+@endempty
+```
+
+## Loops
+
+To repeat something for each item in a list, use `@foreach`:
+
+```html
+<ul>
+  @foreach(page.pages as post)
+  <li><a href="{{ post.url }}">{{ post.title }}</a></li>
+  @endforeach
+</ul>
+```
+
+If the list can be empty, use `@forelse` and say what to show then:
+
+```html
+@forelse(page.pages as post)
+  <p>{{ post.title }}</p>
+@empty
+  <p>There are no posts yet.</p>
+@endforelse
+```
+
+### The loop variable
+
+Inside a loop, `loop` tells you where you are. This puts a comma between tags, but not after the last one:
+
+```html
+@foreach(page.tags as tag){{ tag.title }}@if(!loop.last), @endif@endforeach
+```
+
+| Name | Holds |
+| --- | --- |
+| `loop.index` | The number of this round, starting at 0 |
+| `loop.iteration` | The number of this round, starting at 1 |
+| `loop.count` | How many items there are |
+| `loop.first`, `loop.last` | Whether this is the first or the last round |
+
+### Skipping items
+
+`@continue` goes on with the next item, and `@break` ends the loop. Both can have a condition. For example, this leaves out
+pages without a date:
+
+```html
+@foreach(page.pages as post)
+  @continue(!post.date)
+  <p>{{ post.title }}</p>
+@endforeach
+```
+
+## Naming a value {#names-of-your-own}
+
+When you need a value more than once, give it a name with `@set`:
+
+```html
+@set(posts = page.pages
+    .where('draft', false)
+    .sortBy('title'))
+<p>{{ posts.count() }} posts</p>
+```
+
+As you can see, a long chain of methods can go on in the next line, when that line starts with the dot.
+
+A name lasts until the end of the block it is in, such as an `@if` or a loop. To choose a value inside an `@if`, give it a
+name before the `@if` too. The `@set` inside then changes it:
+
+```html
+@set(label = 'Read more')
+@if(page.url == '/')
+  @set(label = 'Start here')
+@endif
+<p>{{ label }}</p>
+```
+
+You can also keep a piece of HTML, with `@endset` at its end:
+
+```html
+@set(badge)
+  <b>New</b>
+@endset
+<p>{{ badge }} {{ page.title }}</p>
+```
+
+Layouts, components and the templates around an `@include` don't see these names.
+
+## Including a template
+
+To use the same piece of HTML in several templates, put it in a file of its own. This includes `templates/nav.html`:
+
+```html
+@include('nav')
+```
+
+The other template sees the same values as this one. You can give it more:
+
+```html
+@include('nav', ['here' => 'blog'])
+```
+
+A dot in the name of a template stands for a folder, so `@include('blog.card')` is `templates/blog/card.html`. For pieces
+such as buttons and cards, [components](layouts.md#components) are usually nicer.
+
+## Comments
+
+A comment in a template isn't published, so your readers can't find it in the source of the page:
+
+```html
+{{-- Ask Ann about the colours. --}}
+```
+
+## Table of contents
+
+`page.headings` has all headings of the page. Each has a `title`, a `level` and a `url`, where the level of
+`## Install` is 2. This makes a table of contents from the larger headings:
+
+```html
+<nav>
+  @foreach(page.headings.where('level', '<=', 3) as heading)
+    <a class="level-{{ heading.level }}" href="{{ heading.url }}">{{ heading.title }}</a>
+  @endforeach
+</nav>
+```
+
+A heading without any letter from `a` to `z` or digit, such as `## 日本語`, has no `url` until you
+[give it a name](markdown.md#naming-a-heading-yourself).
+
+## Previous and next
+
+To help people read on, link to the posts around this one. In a blog the newest post comes first, so
+`page.previous` is the newer one and `page.next` the older one:
+
+```html
+@isset(page.previous)
+  <a href="{{ page.previous.url }}">Newer: {{ page.previous.title }}</a>
+@endisset
+@isset(page.next)
+  <a href="{{ page.next.url }}">Older: {{ page.next.title }}</a>
+@endisset
+```
+
+Pages without a date are in the order of their file names, which suits chapters such as `01-start.md`. Only pages in the same
+list count, so a post in `blog/` never leads to `about.md`.
+
+### Following your own order
+
+Documentation often follows the order of a menu. Put that order in `site.toml`:
+
+```toml
+[extra]
+guide = ["/start/", "/pages/", "/deploy/"]
+```
+
+Then find this page in the list, and link to the ones beside it:
+
+```html
+@foreach(site.extra.guide as url)
+  @if(url == page.url && !loop.first)
+    <a href="{{ site.extra.guide.take(loop.index).last() }}">Back</a>
+  @endif
+  @if(url == page.url && !loop.last)
+    <a href="{{ site.extra.guide.take(loop.index + 2).last() }}">Next</a>
+  @endif
+@endforeach
+```
+
+## Scripts and styles
+
+A value is safe in text and in an attribute with quotes. In some other places nothing can make it safe, so Bloodleaf refuses
+it there and tells you what to do instead.
+
+To use a value in a script, write it with `@json`, without quotes around it:
+
+```html
+<script>
+  let title = @json(page.title);
+</script>
+```
+
+These are the other places:
+
+| Place | Do this instead |
+| --- | --- |
+| `onclick`, `style`, and attributes of Alpine, Vue and htmx that hold code | Put the value in a `data-…` attribute |
+| `<a href={{ page.url }}>` | Add quotes |
+| A link such as `javascript:…` | Use `http`, `https`, `mailto`, `tel` or a link inside your site |
+| `<style>` | Use a class |
+| `<!-- … -->` | Use `{{-- … --}}` |
+
+### Displaying curly braces
+
+Some scripts use curly braces themselves. To leave a single one alone, put an `@` before it. This also works for words such as
+`@if`:
+
+```html
+Hello @{{ name }}, write @@if here.
+```
+
+For a larger piece, use `@verbatim`:
+
+```html
+@verbatim
+  <p>Hello {{ name }}</p>
+@endverbatim
+```
+
+## Coming from Blade
+
+Most of what you know works the same. These are the differences:
+
+- Names have no `$$`, and a dot replaces the arrow. So `$$page->title` is `page.title`.
+- `@foreach(posts as post)` has no `$$` either.
+- `@php`, `@for`, `@while`, `@switch`, `@push`, `@stack` and `@once` don't exist. The error says what to use instead.
+
+
+"""
+
+priv const MANUAL_LAYOUTS: str = """
+# Layouts and components
+
+## Introduction
+
+Most pages of a site share the same frame: a header, a menu and a footer. With a layout, you write that frame once. Components
+are for the smaller parts that come back in many places, such as a card or a button. Both are normal
+[templates](templates.md).
+
+## Layouts {#layouts-with-sections}
+
+### Defining a layout
+
+A layout is a complete page with holes in it. Each `@yield` is a hole that a page can fill. Save this one as
+`templates/layouts/base.html`:
+
+```html
+<!doctype html>
+<html lang="{{ site.language }}">
+<head>
+  <title>@yield('title', site.title)</title>
+</head>
+<body>
+  <main>@yield('body')</main>
+</body>
+</html>
+```
+
+The second value of a `@yield` is its default. Here, a page that doesn't give a title gets the title of the site.
+
+### Using a layout
+
+A template names its layout with `@extends`, and fills each hole with a `@section`. This is `templates/post.html`:
+
+```html
+@extends('layouts.base')
+
+@section('title', page.title)
+
+@section('body')
+  <h1>{{ page.title }}</h1>
+  {{ page.content }}
+@endsection
+```
+
+In `layouts.base`, the dot stands for a folder. A short value such as the title fits on one line. For anything longer, close
+the section with `@endsection`.
+
+### Adding to a section
+
+Sometimes a page should add something to the layout instead of replacing it. In the layout, write a section that ends with
+`@show`:
+
+```html
+@section('footer')
+  <p>© Pond Press</p>
+@show
+```
+
+A template that says nothing about `footer` gets this text. To keep it and add a line, use `@parent`:
+
+```html
+@section('footer')
+  @parent
+  <p>Thanks for reading.</p>
+@endsection
+```
+
+## Components
+
+A component is a piece of HTML with its own name, which you use like a tag. Save this one as
+`templates/components/card.html`:
+
+```html
+<div class="card">
+  {{ slot }}
+</div>
+```
+
+The name of the tag is `x-` and the name of the file. Everything you put inside the tag ends up in `slot`:
+
+```html
+<x-card>
+  <p>We open at nine.</p>
+</x-card>
+```
+
+### Passing values
+
+A component can ask for values, which are called *props*. List them at the top with `@props`. This card needs a title, and
+has a default for its kind:
+
+```html
+@props(['title', 'kind' => 'info'])
+<div class="card">
+  <h2>{{ title }} ({{ kind }})</h2>
+  {{ slot }}
+</div>
+```
+
+To give a text, write it like any other attribute. To give a value, put a `:` before the name:
+
+```html
+<x-card title="Opening hours">We open at nine.</x-card>
+<x-card :title="page.title" kind="big">We open at nine.</x-card>
+```
+
+> **Note:** A component doesn't see `page`. This way, it does the same everywhere. If it needs the page, pass it with
+> `:page="page"`, and add `page` to its `@props`.
+
+### Passing more than one piece of HTML
+
+For a second place to put HTML, give it a name with `<x-slot:name>`. This fills a footer:
+
+```html
+<x-card title="Opening hours">
+  We open at nine.
+  <x-slot:footer>Closed on Mondays</x-slot:footer>
+</x-card>
+```
+
+The component shows it by that name. With `@isset`, cards without a footer work too:
+
+```html
+@props(['title'])
+<div class="card">
+  <h2>{{ title }}</h2>
+  {{ slot }}
+  @isset(footer)<footer>{{ footer }}</footer>@endisset
+</div>
+```
+
+### Passing attributes
+
+You may want to give one card an extra class or an `id`. Everything that isn't in `@props` is in `attributes`, so print
+that in the tag. With `merge`, the card also keeps its own class:
+
+```html
+@props(['title'])
+<div {{ attributes.merge(['class' => 'card']) }}>
+  <h2>{{ title }}</h2>
+</div>
+```
+
+Now `<x-card title="Hello" class="wide" id="top" />` gives this:
+
+```html
+<div class="card wide" id="top">
+  <h2>Hello</h2>
+</div>
+```
+
+To print only some of them, name those: `{{ attributes.only(['id']) }}`.
+
+### Choosing classes
+
+Use `@class` to add a class only when something is true. Here, the heading gets the class `big` when `kind` is `hero`:
+
+```html
+@props(['title', 'kind' => 'info'])
+<h2 @class(['big' => kind == 'hero'])>{{ title }}</h2>
+```
+
+"""
+
+priv const MANUAL_DATA: str = """
+# Template data
+
+## Introduction
+
+Every template can use two names: `page`, the page that is being made, and `site`, your whole site. This page lists what is in
+them. [Displaying values](templates.md#displaying-values) explains how to use them.
+
+## The page
+
+### Title, content and date
+
+These are what most templates need. `page.title` is always there, but a page can be without a date, so check for that first:
+
+```html
+<h1>{{ page.title }}</h1>
+@isset(page.date)<p>{{ page.date.date('j F Y') }}</p>@endisset
+{{ page.content }}
+```
+
+| Name | Holds |
+| --- | --- |
+| `page.title` | The title |
+| `page.content` | The text of the page, as HTML |
+| `page.date` | The day, such as `2027-01-31`, or nothing |
+| `page.draft` | Whether it is a draft |
+| `page.extra` | What is under `[extra]` in the page |
+| `page.headings` | The headings, each with `title`, `level` and `url`. See [Table of contents](templates.md#table-of-contents) |
+| `page.tags` | The [tags](tags.md), each with `title` and `url` |
+
+### Addresses
+
+Use `page.url` for links inside your site. Search engines and other sites need the full address:
+
+```html
+@isset(page.address)<link rel="canonical" href="{{ page.address }}">@endisset
+```
+
+| Name | Holds |
+| --- | --- |
+| `page.url` | The address inside the site, such as `/blog/hello/` |
+| `page.address` | The full address, such as `https://pond.example/blog/hello/`, when the site has an [address](settings.md#the-address) |
+| `page.path` | The file of the page |
+| `page.markdown` | The address of the [Markdown copy](settings.md#markdown-copies), when there is one |
+| `page.feed` | The address of the [feed](feeds.md), when the page has one |
+
+Always write links from the top of the site, such as `/style.css`. When your site is published in a folder, `build` puts that
+folder before them.
+
+### Other pages
+
+An `index.md` can show [the pages in its folder](lists.md#listing-pages), and a post can link to the posts around it:
+
+| Name | Holds |
+| --- | --- |
+| `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
+| `page.pager` | On a [split list](lists.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
+| `page.previous`, `page.next` | The [pages before and after](templates.md#previous-and-next) this one, each with `title`, `url` and `date`, or nothing |
+
+An `index.md`, the page of a tag and `404.md` have no previous or next page.
+
+## The site
+
+`site` is the same on every page, also in components. This shows the three newest pages of your whole site:
+
+```html
+@foreach(site.pages.whereNotNull('date').take(3) as post)
+  <a href="{{ post.url }}">{{ post.title }}</a>
+@endforeach
+```
+
+| Name | Holds |
+| --- | --- |
+| `site.title`, `site.language` | From [`site.toml`](settings.md) |
+| `site.address` | The full address of the site, or nothing |
+| `site.extra` | [Your own settings](settings.md#your-own-settings) |
+| `site.pages` | All pages, newest first |
+| `site.tags` | All tags in alphabetical order, each with `title`, `url` and `pages` |
+
+> **Note:** On a site with thousands of pages, don't sort `site.pages` in a layout. That sorts all of them again for every
+> page.
+
+## The page of a tag
+
+The template `templates/tag.html` has the same names. `page.title` is the tag, and `page.pages` has the pages with that tag.
+`page.content` and `page.extra` are empty, because there is no file behind it.
+
+
+"""
+
+priv const MANUAL_METHODS: str = """
+# Methods
+
+## Introduction
+
+Methods change a value before a template shows it. You write them after a dot, and you can put several in a row:
+
+```html
+{{ page.title.lower().replace(' ', '-') }}
+```
+
+Most have the name and the meaning of the string helpers and collections in Laravel. The examples below show the result in a
+comment. Those with `page.pages` are for a blog with three posts.
+
+**Text:** [`upper`](#text-upper) [`lower`](#text-lower) [`title`](#text-title) [`ucfirst`](#text-ucfirst)
+[`limit`](#text-limit) [`words`](#text-words) [`replace`](#text-replace) [`before`](#text-before) [`after`](#text-after)
+[`startsWith`](#text-startswith) [`endsWith`](#text-endswith) [`contains`](#text-contains) [`explode`](#text-explode)
+[`trim`](#text-trim) [`squish`](#text-squish) [`slug`](#text-slug) [`count`](#text-count) [`wordCount`](#text-wordcount)
+[`readingTime`](#text-readingtime) [`stripTags`](#text-striptags) [`markdown`](#text-markdown) [`isEmpty`](#text-isempty)
+
+**Dates:** [`date`](#dates)
+
+**Lists:** [`count`](#list-count) [`first`](#list-first) [`last`](#list-last) [`take`](#list-take) [`skip`](#list-skip)
+[`reverse`](#list-reverse) [`join`](#list-join) [`contains`](#list-contains) [`where`](#list-where)
+[`whereIn`](#list-wherein) [`whereNotNull`](#list-wherenotnull) [`firstWhere`](#list-firstwhere) [`pluck`](#list-pluck)
+[`unique`](#list-unique) [`sort`](#list-sort) [`sortBy`](#list-sortby) [`sortByDesc`](#list-sortbydesc)
+[`groupBy`](#list-groupby) [`chunk`](#list-chunk) [`sum`](#list-sum) [`isEmpty`](#list-isempty)
+
+**Dicts:** [`count`](#dict-count) [`contains`](#dict-contains), and [`isEmpty`](#list-isempty) as for lists
+
+**Attributes of a component:** [`merge` and `only`](layouts.md#passing-attributes)
+
+## Examples
+
+### Using the content of a page
+
+`page.content` is HTML, so take the text out of it with `stripTags` before you cut it. This uses the
+description of a page, and makes one from its first words when there is none:
+
+```html
+<meta name="description" content="{{ page.extra.description ?? page.content.stripTags().words(30) }}">
+```
+
+A page without text has an empty content, and then so is the description.
+
+> **Note:** Chinese, Japanese and Thai have no spaces between words, so `words`, `wordCount` and `readingTime` don't suit them.
+
+### Grouping pages by year
+
+`groupBy` gives a list for each value. For a date, add which part of it counts, here the year. The loop
+then gets the year and its posts:
+
+```html
+@foreach(page.pages.groupBy('date', 'Y') as year => posts)
+  <h2>{{ year }}</h2>
+  @foreach(posts as post)
+    <a href="{{ post.url }}">{{ post.title }}</a>
+  @endforeach
+@endforeach
+```
+
+## Dates
+
+`date()` shows a date the way you want. Each letter stands for a part of it. When a page can be without a date,
+[check that first](templates.md#checking-whether-a-value-exists):
+
+```html
+{{ page.date.date('l j F Y') }}
+{{-- Sunday 31 January 2027 --}}
+```
+
+To show a letter as it is, put a backslash before it. The names of days and months are in English.
+
+| Letter | Gives |
+| --- | --- |
+| `j`, `d` | The day: `5` or `05` |
+| `l`, `D` | The day of the week: `Sunday` or `Sun` |
+| `n`, `m` | The month: `1` or `01` |
+| `F`, `M` | The name of the month: `January` or `Jan` |
+| `Y`, `y` | The year: `2027` or `27` |
+
+## Text
+
+### `upper()` {#text-upper}
+
+Writes the text in capital letters:
+
+```html
+{{ 'Winter birds'.upper() }}
+{{-- WINTER BIRDS --}}
+```
+
+### `lower()` {#text-lower}
+
+Writes the text in small letters:
+
+```html
+{{ 'Winter birds'.lower() }}
+{{-- winter birds --}}
+```
+
+### `title()` {#text-title}
+
+Gives each word a capital, and small letters for the rest:
+
+```html
+{{ 'snow on the pond'.title() }}
+{{-- Snow On The Pond --}}
+```
+
+### `ucfirst()` {#text-ucfirst}
+
+Gives only the first letter a capital:
+
+```html
+{{ 'snow on the pond'.ucfirst() }}
+{{-- Snow on the pond --}}
+```
+
+### `limit()` {#text-limit}
+
+Keeps the first characters, and adds `…` when there were more:
+
+```html
+{{ 'Snow on the pond'.limit(7) }}
+{{-- Snow on… --}}
+```
+
+### `words()` {#text-words}
+
+Keeps the first words, and adds `…` when there were more:
+
+```html
+{{ 'Snow on the pond'.words(2) }}
+{{-- Snow on… --}}
+```
+
+This is useful for a [summary of a page](#using-the-content-of-a-page).
+
+### `replace()` {#text-replace}
+
+Changes every place where a text occurs into another text:
+
+```html
+{{ '10:00 and 12:00'.replace(':', '.') }}
+{{-- 10.00 and 12.00 --}}
+```
+
+### `before()` {#text-before}
+
+Gives what comes before the first place where a text occurs. If it doesn't occur, you get the whole text:
+
+```html
+{{ 'ann@pond.example'.before('@') }}
+{{-- ann --}}
+```
+
+### `after()` {#text-after}
+
+Gives what comes after the first place where a text occurs. If it doesn't occur, you get the whole text:
+
+```html
+{{ 'ann@pond.example'.after('@') }}
+{{-- pond.example --}}
+```
+
+### `startsWith()` {#text-startswith}
+
+Tells whether the text starts with another text. For example, this marks a whole part of the site in a menu:
+
+```html
+{{ page.url.startsWith('/blog/') ? 'In the blog' : 'Somewhere else' }}
+{{-- In the blog --}}
+```
+
+### `endsWith()` {#text-endswith}
+
+Tells whether the text ends with another text:
+
+```html
+{{ 'menu.pdf'.endsWith('.pdf') ? 'A download' : 'A page' }}
+{{-- A download --}}
+```
+
+### `contains()` {#text-contains}
+
+Tells whether another text is in the text. Capital letters count:
+
+```html
+{{ 'Winter birds'.contains('birds') ? 'yes' : 'no' }}
+{{-- yes --}}
+```
+
+### `explode()` {#text-explode}
+
+Splits the text into a list:
+
+```html
+{{ 'tea, coffee, juice'.explode(', ').last() }}
+{{-- juice --}}
+```
+
+### `trim()` {#text-trim}
+
+Removes the spaces around the text:
+
+```html
+{{ '[' + '  tea  '.trim() + ']' }}
+{{-- [tea] --}}
+```
+
+### `squish()` {#text-squish}
+
+Removes the spaces around the text, and makes one space of several inside it:
+
+```html
+{{ '[' + '  tea   and  juice '.squish() + ']' }}
+{{-- [tea and juice] --}}
+```
+
+### `slug()` {#text-slug}
+
+Makes a text that fits in an `id` or a class. Letters such as `é` stay:
+
+```html
+{{ 'My first post!'.slug() }}
+{{-- my-first-post --}}
+```
+
+The address of a tag can differ from this, so use the `url` in [`page.tags`](tags.md#showing-the-tags-of-a-page) for links.
+
+### `count()` {#text-count}
+
+Counts the characters:
+
+```html
+{{ 'pond'.count() }}
+{{-- 4 --}}
+```
+
+### `wordCount()` {#text-wordcount}
+
+Counts the words. It also works on `page.content`:
+
+```html
+{{ 'Snow on the pond'.wordCount() }}
+{{-- 4 --}}
+```
+
+### `readingTime()` {#text-readingtime}
+
+Gives how many minutes it takes to read the text, with 200 words a minute and rounded up. It also works on
+`page.content`:
+
+```html
+{{ page.content.readingTime() + ' min read' }}
+{{-- 1 min read --}}
+```
+
+### `stripTags()` {#text-striptags}
+
+Keeps only the text of some HTML, on one line:
+
+```html
+{{ page.content.stripTags() }}
+{{-- Notes from the pond. --}}
+```
+
+### `markdown()` {#text-markdown}
+
+Turns Markdown into HTML. Use it for text in your settings:
+
+```html
+{{ 'Open **every** day'.markdown() }}
+{{-- <p>Open <strong>every</strong> day</p> --}}
+```
+
+You get whole paragraphs, so put it in a `<div>` and not in a `<p>`. Write links in it from the top of your site, such as
+`/about/`, and not as `about.md`.
+
+### `isEmpty()` {#text-isempty}
+
+Tells whether there is no text:
+
+```html
+{{ ''.isEmpty() ? 'Nothing here' : 'Something' }}
+{{-- Nothing here --}}
+```
+
+`isNotEmpty()` is the opposite.
+
+## Lists
+
+### `count()` {#list-count}
+
+Counts the items:
+
+```html
+{{ page.pages.count() }}
+{{-- 3 --}}
+```
+
+### `first()` {#list-first}
+
+Gives the first item, or nothing when the list is empty:
+
+```html
+{{ page.pages.first().title }}
+{{-- Snow on the pond --}}
+```
+
+### `last()` {#list-last}
+
+Gives the last item, or nothing when the list is empty:
+
+```html
+{{ page.pages.last().title }}
+{{-- A new bench --}}
+```
+
+### `take()` {#list-take}
+
+Keeps the first items:
+
+```html
+{{ page.pages.take(2).pluck('title').join(', ') }}
+{{-- Snow on the pond, Ducks --}}
+```
+
+### `skip()` {#list-skip}
+
+Leaves out the first items:
+
+```html
+{{ page.pages.skip(2).pluck('title').join(', ') }}
+{{-- A new bench --}}
+```
+
+### `reverse()` {#list-reverse}
+
+Turns the order around:
+
+```html
+{{ page.pages.reverse().pluck('title').join(', ') }}
+{{-- A new bench, Ducks, Snow on the pond --}}
+```
+
+### `join()` {#list-join}
+
+Makes one text of the items, with something between them:
+
+```html
+{{ ['tea', 'juice'].join(' and ') }}
+{{-- tea and juice --}}
+```
+
+### `contains()` {#list-contains}
+
+Tells whether something is in the list:
+
+```html
+{{ ['tea', 'juice'].contains('tea') ? 'yes' : 'no' }}
+{{-- yes --}}
+```
+
+### `where()` {#list-where}
+
+Keeps the items that have a certain value:
+
+```html
+{{ page.pages.where('extra.author', 'Ann').pluck('title').join(', ') }}
+{{-- Snow on the pond, A new bench --}}
+```
+
+A dot goes deeper, so `'extra.author'` is the setting `author` under `[extra]`. You can also compare, with `=`, `!=`, `<`,
+`<=`, `>` or `>=`:
+
+```html
+{{ page.pages.where('extra.price', '<', 10).pluck('title').join(', ') }}
+{{-- Ducks --}}
+```
+
+What is under `extra` may be missing from some items. Any other name has to exist, so a spelling mistake never gives an empty
+list.
+
+### `whereIn()` {#list-wherein}
+
+Keeps the items that have one of several values:
+
+```html
+{{ page.pages.whereIn('extra.author', ['Ann', 'Bo']).count() }}
+{{-- 3 --}}
+```
+
+### `whereNotNull()` {#list-wherenotnull}
+
+Keeps the items that have a value at all:
+
+```html
+{{ page.pages.whereNotNull('extra.price').pluck('title').join(', ') }}
+{{-- Ducks, A new bench --}}
+```
+
+### `firstWhere()` {#list-firstwhere}
+
+Gives the first item with a certain value, or nothing:
+
+```html
+{{ page.pages.firstWhere('extra.author', 'Bo').title }}
+{{-- Ducks --}}
+```
+
+### `pluck()` {#list-pluck}
+
+Keeps only one value of each item. Items without it are left out:
+
+```html
+{{ page.pages.pluck('title').join(', ') }}
+{{-- Snow on the pond, Ducks, A new bench --}}
+```
+
+### `unique()` {#list-unique}
+
+Keeps each value once:
+
+```html
+{{ ['tea', 'juice', 'tea'].unique().join(', ') }}
+{{-- tea, juice --}}
+```
+
+To compare one value of each item, name it: `unique('extra.author')` keeps the first post of each author.
+
+### `sort()` {#list-sort}
+
+Puts texts or numbers in order. Capital letters make no difference:
+
+```html
+{{ ['tea', 'Juice', 'coffee'].sort().join(', ') }}
+{{-- coffee, Juice, tea --}}
+```
+
+### `sortBy()` {#list-sortby}
+
+Puts items in the order of one of their values. Items without it come last:
+
+```html
+{{ page.pages.sortBy('title').pluck('title').join(', ') }}
+{{-- A new bench, Ducks, Snow on the pond --}}
+```
+
+### `sortByDesc()` {#list-sortbydesc}
+
+Does the same from high to low. Items without the value still come last:
+
+```html
+{{ page.pages.sortByDesc('extra.price').pluck('title').join(', ') }}
+{{-- A new bench, Ducks, Snow on the pond --}}
+```
+
+### `groupBy()` {#list-groupby}
+
+Makes groups of items with the same value. This one needs [a loop](#grouping-pages-by-year). To see how many
+authors there are, count the groups:
+
+```html
+{{ page.pages.groupBy('extra.author').count() }}
+{{-- 2 --}}
+```
+
+### `chunk()` {#list-chunk}
+
+Cuts the list into pieces of a certain size, for example to make rows of three:
+
+```html
+{{ page.pages.chunk(3).count() + ' rows' }}
+{{-- 1 rows --}}
+```
+
+### `sum()` {#list-sum}
+
+Adds up numbers:
+
+```html
+{{ [2, 3, 5].sum() }}
+{{-- 10 --}}
+```
+
+To add up one value of each item, name it: `sum('extra.price')`.
+
+### `isEmpty()` {#list-isempty}
+
+Tells whether the list has no items:
+
+```html
+{{ page.tags.isEmpty() ? 'No tags' : 'Tags' }}
+{{-- No tags --}}
+```
+
+`isNotEmpty()` is the opposite.
+
+## Dicts
+
+A dict is a group of values with names, such as `page.extra`.
+
+### `count()` {#dict-count}
+
+Counts the names:
+
+```html
+{{ ['tea' => 2, 'juice' => 3].count() }}
+{{-- 2 --}}
+```
+
+### `contains()` {#dict-contains}
+
+Tells whether a name is there:
+
+```html
+{{ page.extra.contains('author') ? 'yes' : 'no' }}
+{{-- yes --}}
+```
+
+
+"""
+
+priv const MANUAL_REVIEW: str = """
+# Reviewing changes
+
+## Introduction
+
+A small edit can change more than you expect. One line in a layout is on every page, and a renamed file breaks the links
+to it. The `diff` command builds your site before and after a change, and shows the difference as your readers will see
+it. That is useful before you publish, and even more so when someone else made the change, or an AI agent.
+
+## Comparing with your last commit
+
+Your site has to be in a Git repository. Change something, and before you commit, run:
+
+```sh
+bloodleaf diff
+```
+
+This only looks. It doesn't change your files or the site in `public/`.
+
+## Comparing with a branch
+
+To review everything on a branch, name the branch that it will go into. You can also use a tag or a commit:
+
+```sh
+bloodleaf diff main
+```
+
+## Reading the result
+
+The result starts with a summary. Here, somebody changed one number and removed a page:
+
+```text
+Compared with main (0c917ff): 51 changed, 0 added, 1 removed
+
+Look at these first
+  /about/ is gone, but 54 pages still link to it: /, /blog/guide-01/, /blog/guide-02/ and 51 more
+
+content/pricing.md:7
+  /pricing/
+    - The limit is 230 files.
+    + The limit is 320 files.
+```
+
+**Look at these first** has what is most likely a mistake: pages that are gone, and lost titles and headings. It also
+shows when someone removed a [promise](promises.md) or [evidence](evidence.md).
+
+After that come the changes, each with the file and the line that caused it. The same change on many pages is shown once, with
+the number of pages.
+
+> **Note:** Files in Git LFS always show as changed.
+
+## Finding where a text comes from
+
+When you see a mistake on a page, it isn't always clear which file to correct. It can be in the page, a
+template or `site.toml`. Give `trace` the address of the page and the text:
+
+```sh
+bloodleaf trace /blog/hello/ --text "3 March"
+```
+
+The first line of the answer is what put the text on the page. The lines below it show where the value came from:
+
+```text
+Posted on 3 March
+  templates/post.html:9     <p>Posted on {{ page.date.date('j F') }}</p>
+  content/blog/hello.md:3   date = 2026-03-03
+```
+
+So to correct this date, change line 3 of `content/blog/hello.md`. You can also look for page titles, descriptions, the
+text of images and the addresses of links. `trace` can't find what a script adds later.
+
+### Finding the files of a page
+
+Without `--text`, you get every file that the page is made from:
+
+```sh
+bloodleaf trace /blog/hello/
+```
+
+### Finding the pages of a template
+
+Before you change a template, you may want to know which pages use it:
+
+```sh
+bloodleaf trace templates/post.html
+```
+
+
+"""
+
+priv const MANUAL_PROMISES: str = """
+# Promises
+
+## Introduction
+
+Some things on your site must stay as they are: an address that is printed on a poster, or a legal notice
+on every page. Write such a rule down as a *promise*. Bloodleaf checks it on every build, and stops when it is broken,
+whoever made the change.
+
+## Writing a promise
+
+Promises are in the file `promises.toml`, next to `site.toml`. Each has a name, which you see when it is broken, and at
+least one rule. This one keeps three addresses alive:
+
+```toml
+[[promise]]
+name = "Addresses people have linked to"
+must_exist = ["/about/", "/blog/hello/", "/blog/feed.xml"]
+```
+
+Add as many promises as you like, each starting with `[[promise]]`.
+
+## When a promise is broken
+
+The build stops, and nothing changes in the finished site. You see the page and the promise:
+
+```text
+content/blog/hello.md:12:1: "TODO" is on /blog/hello/, against the promise "No leftovers" [promise-broken]
+  fix: change it, or add the page to `except` in promises.toml
+```
+
+While you work, `dev` shows the same message and keeps showing the site.
+
+## Available rules {#the-rules}
+
+### Addresses that must exist
+
+`must_exist` lists addresses of pages or files that have to be in the finished site:
+
+```toml
+[[promise]]
+name = "The menu can be downloaded"
+must_exist = ["/downloads/menu.pdf"]
+```
+
+### Settings that pages must have
+
+`must_have` lists settings that may not be missing or empty. You can use `title`, `date`, `template`, `tags`, and your own such as
+`extra.description`:
+
+```toml
+[[promise]]
+name = "Every post can be shared"
+pages = ["/blog/*"]
+must_have = ["date", "extra.description"]
+```
+
+### Text that must be there
+
+`must_say` lists texts that readers have to see on the page. Bloodleaf looks in the finished page, so the text can also come from a
+template:
+
+```toml
+[[promise]]
+name = "The legal notice is on every page"
+must_say = ["© 2027 Pond Press"]
+```
+
+### Text that must not be there
+
+`must_not_say` is the opposite. It also looks in the title of the page, the description and the text of images:
+
+```toml
+[[promise]]
+name = "No leftovers"
+must_not_say = ["Lorem ipsum", "TODO"]
+```
+
+> **Note:** Capital letters count, and line breaks don't. A text is also found inside a longer word. There are no patterns, such
+> as "any number".
+
+## Choosing pages {#which-pages}
+
+By default, the rules about settings and text are for all pages. To choose some, use `pages`. The `*` stands for
+everything below an address, but not for that address itself:
+
+```toml
+[[promise]]
+name = "The blog has no leftovers"
+pages = ["/blog/", "/blog/*"]
+must_not_say = ["TODO"]
+```
+
+To leave pages out, use `except`:
+
+```toml
+[[promise]]
+name = "No leftovers"
+must_not_say = ["TODO"]
+except = ["/blog/how-i-write/"]
+```
+
+If no page is left, the build stops too, because the promise would check nothing.
+
+## Protecting your promises {#when-someone-changes-a-promise}
+
+Whoever breaks a promise can also remove it. So [`diff`](review.md) shows promises that are gone or changed before anything
+else:
+
+```text
+Look at these first
+  a promise is gone: "No leftovers"
+```
+
+This makes the change visible, but doesn't prevent it. On GitHub, you can require your own review for `promises.toml`, with a
+`CODEOWNERS` file and a rule for the branch.
+
+
+"""
+
+priv const MANUAL_EVIDENCE: str = """
+# Evidence
+
+## Introduction
+
+Pages often repeat something from another file, such as a price list or the default setting of a program.
+When that file changes, nobody thinks of the page. With *evidence*, you say where a fact comes from. When its source
+changes, the build stops and names the sentence that may be wrong now.
+
+This is most useful for documentation that is next to the code it describes.
+
+## Adding evidence
+
+This documentation says that a [feed](feeds.md) has the newest 20 pages. That number comes from a line in the source of
+Bloodleaf, so the settings of that page have this:
+
+```toml
+[[evidence]]
+claim = "the newest 20 pages"
+file = "../feed.blood"
+has = "FEED_LENGTH: u64 = 20"
+```
+
+- `claim` has words from your page, as readers see them.
+- `file` is where the fact comes from. The path starts from the folder of your site, and can lead out of it.
+- `has` is what that file must say for your claim to be true.
+
+Add another `[[evidence]]` for each fact. If your page has its settings in YAML, write it like this:
+
+```yaml
+evidence:
+  - claim: the newest 20 pages
+    file: ../feed.blood
+    has: "FEED_LENGTH: u64 = 20"
+```
+
+## When a fact changes
+
+When the file no longer has the text, the build stops:
+
+```text
+content/feeds.md:7:7: `FEED_LENGTH: u64 = 20` isn't in ../feed.blood any more, so "the newest 20 pages" may be wrong [evidence-stale]
+  fix: look at the file, then correct the page and its evidence
+```
+
+The build also stops when the claim is no longer on your page. This way, no evidence stays behind when you remove a sentence.
+
+While you work, `dev` shows these messages and keeps showing the site. It checks again when you change your site, but not
+when only the other file changes.
+
+## Choosing what to look for
+
+Evidence only looks for the text in `has`. It doesn't notice other changes in the file, so choose the part that decides
+whether your claim is true. Capital letters count, while line breaks and extra spaces don't. Numbers have to match as a
+whole, so `4000` isn't found in `40000`.
+
+> **Note:** Evidence shows that the source still says the same. It can't tell whether your sentence is true.
+
+The file has to be there when the site is built. If it is in another repository, your build server has to fetch both. A
+web page can't be evidence, because the same site could then build today and fail tomorrow.
+
+## Reviewing evidence
+
+Whoever breaks evidence can also remove it. So [`diff`](review.md) shows evidence that is gone or changed before anything
+else.
+
+
+"""
+
+priv const MANUAL_COMMANDS: str = """
+# Commands
+
+## Introduction
+
+You use Bloodleaf in a terminal. These are all commands:
+
+| Command | Does |
+| --- | --- |
+| [`new`](#new) | Makes a new site |
+| [`dev`](#dev) | Shows the site while you work on it |
+| [`check`](#check) | Looks for problems |
+| [`diff`](#diff) | Shows what your changes do to the finished site |
+| [`trace`](#trace) | Shows where a text on a page comes from |
+| [`build`](#build) | Writes the finished site |
+| [`preview`](#preview) | Shows the finished site |
+| [`docs`](#docs) | Shows this documentation |
+
+To see the options of a command in your terminal, add `--help`:
+
+```sh
+bloodleaf build --help
+```
+
+By default, a command works on the site in the folder you are in. For `dev`, `check`, `build` and `preview`, you can name
+another folder at the end. For `diff` and `trace`, use `--dir`:
+
+```sh
+bloodleaf build my-site
+bloodleaf diff --dir my-site
+```
+
+## Creating a site {#new}
+
+`new` makes a [small site](start.md#make-a-site) in a new folder:
+
+```sh
+bloodleaf new my-site
+```
+
+## Working on a site {#dev}
+
+`dev` shows the site at <http://127.0.0.1:4000/>, and reloads your browser when you save a file. Problems are shown as warnings
+where possible, so you can keep working:
+
+```sh
+bloodleaf dev
+```
+
+- `--port PORT` uses another port. The default is 4000.
+- `--drafts` includes your [drafts](pages.md#drafts).
+
+## Looking for problems {#check}
+
+`check` finds the same problems as `build`, but writes nothing:
+
+```sh
+bloodleaf check
+```
+
+- `--drafts` includes your drafts.
+- `--json` prints the problems [for a script](#using-bloodleaf-in-a-script).
+
+## Reviewing a change {#diff}
+
+`diff` compares the finished site with your last commit, or with the branch, tag or commit that you name.
+[Reviewing changes](review.md) explains the result:
+
+```sh
+bloodleaf diff main
+```
+
+- `--dir FOLDER` uses the site in another folder.
+- `--drafts` includes your drafts.
+- `--json` prints the changes for a script.
+
+## Finding a text {#trace}
+
+`trace` shows which file and line [a text comes from](review.md#finding-where-a-text-comes-from):
+
+```sh
+bloodleaf trace /blog/hello/ --text "3 March"
+```
+
+- `--text TEXT` is the text to look for. Without it, you get the files that the page is made from.
+- `--dir FOLDER` uses the site in another folder.
+- `--drafts` includes your drafts.
+- `--json` prints the result for a script.
+
+## Building the site {#build}
+
+`build` writes the finished site to `public/`. When there is a problem, it stops and leaves the old site as it was:
+
+```sh
+bloodleaf build
+```
+
+- `--out FOLDER` writes to another folder.
+- `--drafts` includes your drafts.
+- `--json` prints the problems for a script.
+
+Bloodleaf keeps a list of the files it wrote in `public/.bloodleaf`. If it finds a file there that it didn't write, it stops
+instead of deleting it.
+
+After a small edit, `build` only replaces the files that changed, one after another. If the power goes in
+that short moment, some files can be new and others old. Build again to repair it.
+
+## Showing the finished site {#preview}
+
+`preview` shows what `build` wrote, at the same address as `dev`. Use it to look at the site once more before you publish:
+
+```sh
+bloodleaf preview
+```
+
+- `--out FOLDER` shows the site in another folder.
+- `--port PORT` uses another port.
+
+## Reading the documentation {#docs}
+
+`docs` shows a page of this documentation, for the version you have. Without a name, it lists the pages:
+
+```sh
+bloodleaf docs templates
+```
+
+## Using Bloodleaf in a script
+
+A script can see from the exit code whether a command worked:
+
+| Exit code | Means |
+| --- | --- |
+| 0 | All is well. `diff` also gives 0 when it finds changes |
+| 1 | The site has problems |
+| 2 | The command is wrong |
+
+To work with the problems themselves, add `--json`:
+
+```sh
+bloodleaf check --json
+```
+
+This prints everything on one line. Here it is over several lines, so you can read it:
+
+```json
+{
+  "schema": 1,
+  "problems": [
+    {
+      "code": "link-missing",
+      "file": "content/about.md",
+      "at": { "line": 5, "column": 8 },
+      "message": "`team.md` leads nowhere: there is no page `content/team.md`",
+      "fix": "correct the name of the file"
+    }
+  ]
+}
+```
+
+Both `at` and `fix` can be `null`. An [error code](errors.md) never changes once it is released. When a field changes its
+meaning or goes away, `schema` goes up.
+
 
 """
 
 priv const MANUAL_ERRORS: str = """
 # Error codes
 
-Each problem names a file, says how to fix it where it can, and ends with a code in brackets. The codes never
-change, so scripts can rely on them.
+## Introduction
+
+When something is wrong, Bloodleaf names the file, the line and the column, and says how to fix it where it can. At the
+end of the first line is a code in brackets:
+
+```text
+content/index.md:7:22: `abuot.md` leads nowhere: there is no page `content/abuot.md` [link-missing]
+  fix: correct the name of the file
+```
+
+If the message isn't enough, look for the code on this page. The codes never change, so scripts can rely on them. You
+always get all problems at once, so you don't have to build again after each fix.
 
 ## Pages
+
+These are about the files in `content/`.
 
 | Code | Means |
 | --- | --- |
 | `bad-url` | The name of the file or its `slug` has a character that can't be in an address. Use letters, digits, `-`, `_` and `.` |
 | `bad-tag` | A tag is empty, or has a character that can't be in an address. Write `cpp` for C++ |
 | `bad-alias` | An address in `aliases` doesn't start with `/`, doesn't end with `/` or `.html`, or has a character that can't be in an address |
-| `alias-taken` | A page or file still uses an address in `aliases`. See [Old addresses](pages.md#old-addresses) |
+| `alias-taken` | A page or file still uses an address in `aliases`. See [Moving pages](pages.md#old-addresses) |
 | `tag-spelling` | Two pages write the same tag in different ways, such as `Garden` and `garden` |
 | `comment-visible` | Readers would see this HTML comment as text |
 | `content-link` | A link in the file system, which isn't followed because it can lead out of the site |
@@ -1219,20 +2843,20 @@ change, so scripts can rely on them.
 | `footnote-unsupported` | Markdown footnotes don't work yet |
 | `frontmatter-missing` | The page doesn't start with a part between two `+++` or two `---` lines |
 | `frontmatter-unclosed` | The second `+++` or `---` line is missing |
-| `heading-name-taken` | A heading has a name such as `{#install}`, and something else on the page has it too. See [Links to a heading](pages.md#links-to-a-heading) |
+| `heading-name-taken` | A heading has a name such as `{#install}`, and something else on the page has it too. See [Linking to a heading](markdown.md#links-to-a-heading) |
 | `hidden-character` | There is a character here that nobody can see. It can also be in a template or in `site.toml` |
-| `hidden-text` | Programs read this text, but people don't see it. See [Hidden text](pages.md#hidden-text) |
-| `html-blocked` | Readers would see this HTML as text. See [HTML in a page](pages.md#html-in-a-page) |
-| `leftover-code` | This looks like code from another site generator, such as `{% include … %}`. Bloodleaf doesn't run it, so readers would see it. See [Leftover code](pages.md#leftover-code) |
+| `hidden-text` | Programs read this text, but people don't see it. See [Text that readers can't see](markdown.md#hidden-text) |
+| `html-blocked` | Readers would see this HTML as text. See [HTML in Markdown](markdown.md#html) |
+| `leftover-code` | This looks like code from another site generator, such as `{% include … %}`. Bloodleaf doesn't run it, so readers would see it. See [Replacing old code](migrate.md#replacing-old-code) |
 | `link-missing` | A link leads to a page or file that isn't there, or to a draft |
-| `link-no-heading` | The part of a link after `#` names something that isn't on that page, so readers would land at its top. See [Links to a heading](pages.md#links-to-a-heading) |
+| `link-no-heading` | The part of a link after `#` names something that isn't on that page, so readers would land at its top. See [Linking to a heading](markdown.md#links-to-a-heading) |
 | `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
 | `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |
-| `yaml-syntax` | The YAML between the `---` lines can't be read. See [Settings in YAML](pages.md#settings-in-yaml) |
+| `yaml-syntax` | The YAML between the `---` lines can't be read. See [Settings in YAML](migrate.md#settings-in-yaml) |
 | `yaml-unsupported` | YAML gives `&`, `*`, `!` and `<<` a special meaning that Bloodleaf doesn't support |
 | `per-page-not-index` | Only an `index.md` lists other pages, so only it can have `per_page` |
 | `feed-not-index` | Only an `index.md` lists other pages, so only it can have a `feed` |
-| `feed-no-address` | A feed needs full addresses, so `site.toml` needs an `address` |
+| `feed-no-address` | A feed needs full addresses, so `site.toml` needs an [`address`](settings.md#the-address) |
 
 ## Settings
 
@@ -1250,6 +2874,8 @@ These are about `site.toml`, and about the part at the top of a page.
 
 ## Templates
 
+These are about the files in [`templates/`](templates.md).
+
 | Code | Means |
 | --- | --- |
 | `template-circle` | Templates that use each other in a circle |
@@ -1257,7 +2883,7 @@ These are about `site.toml`, and about the part at the top of a page.
 | `template-missing` | A page asks for a template that isn't there |
 | `template-name` | A name in a template that doesn't exist |
 | `template-not-html` | Only `.html` files belong in `templates/` |
-| `template-place` | A value in a place where escaping can't make it safe. See [Templates](templates.md) |
+| `template-place` | A value in a place where escaping can't make it safe. See [Scripts and styles](templates.md#scripts-and-styles) |
 | `template-syntax` | The template can't be read |
 | `template-value` | A value that doesn't fit here, such as text in a loop |
 | `templates-missing` | A site needs at least one template |
@@ -1288,6 +2914,8 @@ These are about the [evidence](evidence.md) at the top of a page.
 
 ## Files and builds
 
+These are about reading your files and writing the finished site.
+
 | Code | Means |
 | --- | --- |
 | `build-running` | Another build of this site is busy |
@@ -1304,6 +2932,8 @@ These are about the [evidence](evidence.md) at the top of a page.
 | `static-name` | A file in `static/` has a name that can't be published |
 
 ## New sites, diff and trace
+
+These are about [the commands](commands.md) `new`, `diff` and `trace`.
 
 | Code | Means |
 | --- | --- |
@@ -1335,19 +2965,29 @@ in the program and matches the installed version:
 
 | Before you | Read |
 | --- | --- |
-| Write or move a page | `bloodleaf docs pages` |
-| Add an image, a style or another file | `bloodleaf docs files` |
-| Split a list, or work on tags or a feed | `bloodleaf docs lists` |
+| Set up a site | `bloodleaf docs start` |
 | Change `site.toml` | `bloodleaf docs settings` |
+| Bring a site from another generator, or write settings in YAML | `bloodleaf docs migrate` |
+| Put a site online | `bloodleaf docs deploy` |
+| Add, move or rename a page, or change its settings | `bloodleaf docs pages` |
+| Write links, headings, code or HTML in a page | `bloodleaf docs markdown` |
+| Add an image, a style or another file | `bloodleaf docs files` |
+| Work on a list of pages, or split one | `bloodleaf docs lists` |
+| Work on tags | `bloodleaf docs tags` |
+| Work on a feed | `bloodleaf docs feeds` |
 | Change anything in `templates/` | `bloodleaf docs templates` |
-| Fix a problem by its code, such as `[link-missing]` | `bloodleaf docs errors` |
+| Change a layout or a component | `bloodleaf docs layouts` |
+| Use a value in a template, such as `page.url` | `bloodleaf docs data` |
+| Filter, sort or format a value | `bloodleaf docs methods` |
+| Use `diff` or `trace` | `bloodleaf docs review` |
 | Touch `promises.toml` | `bloodleaf docs promises` |
 | Touch `[[evidence]]` in a page | `bloodleaf docs evidence` |
-| Use `diff`, `trace` or JSON output | `bloodleaf docs commands` |
-| Set up a site | `bloodleaf docs start` |
-| Put a site online | `bloodleaf docs deploy` |
+| Use a command in a script, or its JSON output | `bloodleaf docs commands` |
+| Fix a problem by its code, such as `[link-missing]` | `bloodleaf docs errors` |
+| Change this skill or the rules for agents | `bloodleaf docs agents` |
 
-A link in it such as `lists.md#tags` means the part "Tags" of `bloodleaf docs lists`.
+A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf docs pages`. A heading that ends in
+`{#name}` goes by that name.
 
 ## Each change
 

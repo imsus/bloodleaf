@@ -1,5 +1,5 @@
 +++
-title = "Deploy"
+title = "Deployment"
 
 # So that a release can't change the version there and forget it here.
 [[evidence]]
@@ -8,53 +8,62 @@ file = "content/start.md"
 has = "version=0.9.0"
 
 [extra]
-description = "Put your site on the web, and publish each change with a push."
+description = "Put your site online, and publish each change with a push."
 +++
 
-## Before you start
+## Introduction
 
-Look at the finished site on your own computer first:
+A finished site is a folder with plain files, so it can go on any host for static files. This page shows how to publish it
+with GitHub Pages, which builds your site again each time you push. If you use another host, go to
+[Deploying to another host](#another-host).
+
+## Building the site
+
+Before you publish, look at the finished site on your own computer. The `build` command writes it to `public/`, and
+`preview` shows it in your browser:
 
 ```sh
 bloodleaf build
 bloodleaf preview
 ```
 
-`build` stops when something is wrong, and then writes nothing. The same happens on GitHub, so a mistake never replaces
-the site that people see.
+When something is wrong, `build` stops and changes nothing. The same happens on GitHub, so a mistake never replaces the site
+that people see.
 
-## GitHub Pages
+## Deploying to GitHub Pages {#github-pages}
 
-GitHub builds the site each time you push, so `public/` doesn't go in your repository. A new site already has a
-`.gitignore` that leaves it out. This guide is for a repository with `site.toml` at its top.
+With GitHub Pages, your repository only has the source of your site. GitHub makes the finished pages itself, so `public/`
+stays out of it. New sites already have a `.gitignore` for that.
 
-### 1. Set the address
+The steps below are for a repository with `site.toml` at its top.
 
-It follows from the name of your repository. Put it in `site.toml`, above the first line with `[`:
+### 1. Setting the address
+
+The address of your site follows from the names of your account and your repository. For the repository `me/blog`, add this to
+`site.toml`, above the first line that starts with `[`:
 
 ```toml
 address = "https://me.github.io/blog"
 ```
 
-| Repository | Address |
-| --- | --- |
-| `me/blog` | `https://me.github.io/blog` |
-| `me/me.github.io` | `https://me.github.io` |
+If your repository is named `me.github.io`, the site is at the top of the address, so leave out the folder:
 
-Without the right address, links and styles lead to the wrong place. [More about the address](settings.md#the-address)
+```toml
+address = "https://me.github.io"
+```
 
-### 2. Turn it on
+### 2. Turning on GitHub Pages
 
 On GitHub, open **Settings** in your repository, then **Pages**. Under **Build and deployment**, set **Source** to
-**GitHub Actions**. Do this before the first push, or that one can't be published.
+**GitHub Actions**. Do this before your first push, because GitHub refuses to publish until then.
 
-The site is public, also when the repository is private. Whether a private repository can have a site depends on your
-GitHub plan.
+> **Warning:** The site is public, even when its repository is private.
 
-### 3. Add the workflow
+Whether you can use a private repository depends on your GitHub plan.
 
-Save this as `.github/workflows/deploy.yml`. For `BLOODLEAF`, write the version you use yourself, which
-`bloodleaf --version` shows. If your main branch has another name than `main`, change that too.
+### 3. Adding the workflow
+
+A workflow tells GitHub what to do after each push. Save this one as `.github/workflows/deploy.yml`:
 
 ```yaml
 name: Deploy
@@ -93,36 +102,70 @@ jobs:
         uses: actions/deploy-pages@v5
 ```
 
-### 4. Push
+Set `BLOODLEAF` to the version that you use yourself, which `bloodleaf --version` shows. Your site then looks the same on
+GitHub as on your computer. If your main branch isn't called `main`, change that name too.
 
-Commit both files and push them. The **Actions** tab shows how it goes, and the link to your site when it is done. From now on,
-each push to `main` publishes the site. To publish again without a change, choose **Deploy** in that tab, then **Run
-workflow**.
+### 4. Pushing your changes
 
-### Use your own domain
+Commit both files and push them. The **Actions** tab of your repository shows the progress, and links to your site when it is
+done. From now on, each push to `main` publishes the site.
 
-1. In **Settings**, then **Pages**, fill in your domain under **Custom domain** and save it. Do this before the next step, so
-   that nobody else can claim it on GitHub.
-2. Where you manage the domain, add a record. For `www.example.com` or `blog.example.com`, that is a `CNAME` to
-   `me.github.io`, without the name of the repository. For `example.com` itself, follow
-   [GitHub's list](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
-3. Change `address` in `site.toml` to the domain, such as `https://www.example.com`, and push.
-4. Back on the settings page, turn on **Enforce HTTPS**. It can take a day before GitHub lets you.
+To publish again without a change, choose **Deploy** in the **Actions** tab, then **Run workflow**.
 
-You don't need a file named `CNAME`.
+## Using your own domain
 
-### When something is wrong
+By default, your site is at `github.io`. To use a domain of your own, follow these steps in this order:
 
-| You see | Do this |
-| --- | --- |
-| The page has no styles, or its links lead nowhere | Correct [the address](#1-set-the-address) and push |
-| `build` fails in the **Actions** tab | It names the file and the line. `bloodleaf check` shows the same on your computer |
-| `deploy-pages` fails the first time | [Turn it on](#2-turn-it-on), then run the workflow again |
-| The old page is still there | Wait 10 minutes. GitHub lets browsers keep a page that long |
-| A file whose name starts with a dot is missing, such as `.well-known` | Add `include-hidden-files: true` under `path: public` |
+1. On GitHub, open **Settings**, then **Pages**. Fill in your domain under **Custom domain** and save it.
+2. At the company where you manage the domain, add a `CNAME` record that points to `me.github.io`. Leave out the name of the
+   repository.
+3. In `site.toml`, change `address` to the domain, such as `https://www.example.com`, and push.
+4. Back in the settings on GitHub, turn on **Enforce HTTPS**. It can take a day before GitHub lets you.
 
-## Another host
+> **Warning:** Always start with the settings on GitHub. If you add the record first, someone else can claim your domain for
+> their own site.
 
-`public/` has the whole site as plain files, so any host for static files can show it, such as Netlify or Cloudflare
-Pages. Set [the address](settings.md#the-address), build, and upload what is in `public/`. You can leave out
-`public/.bloodleaf`, which is [only for Bloodleaf](start.md#publish).
+A `CNAME` record works for a name such as `www.example.com` or `blog.example.com`. For `example.com` itself, you need
+other records, which [GitHub
+lists](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
+You don't need a file named `CNAME` in your repository.
+
+## When something goes wrong
+
+### The page has no styles
+
+When styles are missing or links lead nowhere, the `address` in `site.toml` is usually wrong. Compare it with the address in
+your browser, [correct it](#1-setting-the-address) and push.
+
+### The workflow fails
+
+Open the failed run in the **Actions** tab. If `bloodleaf build` failed, it names the file and the line, and `bloodleaf check`
+shows the same on your own computer. If `deploy-pages` failed on your first push, GitHub Pages wasn't
+[turned on](#2-turning-on-github-pages) yet. Turn it on, then run the workflow again.
+
+### The old page is still there
+
+GitHub lets browsers keep a page for 10 minutes. Wait a little, then reload.
+
+### A file with a dot is missing
+
+GitHub leaves out files and folders whose names start with a dot, such as `.well-known`. To publish them, add a line under
+`path: public` in the workflow:
+
+```yaml
+        with:
+          path: public
+          include-hidden-files: true
+```
+
+## Deploying to another host {#another-host}
+
+Any host for static files works, such as Netlify or Cloudflare Pages. [Set the address](settings.md#the-address) of your site
+first, then build it:
+
+```sh
+bloodleaf build
+```
+
+Upload everything in `public/`. You can leave out `public/.bloodleaf`, which is a list of the files that Bloodleaf wrote. It
+only uses that list on your own computer, [to clean up after itself](commands.md#build).

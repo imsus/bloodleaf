@@ -12,7 +12,7 @@ echo 'namespace bloodleaf'
 echo
 echo 'priv struct Manual { name: str, about: str, text: str }'
 echo
-pages='start pages files lists settings templates commands promises evidence deploy errors'
+pages='start settings agents migrate deploy pages markdown files lists tags feeds templates layouts data methods review promises evidence commands errors'
 echo "priv const MANUAL: [Manual; $(echo $pages skill | wc -w | tr -d ' ')] = ["
 for p in $pages; do
   about=$(sed -n 's/^description = "\(.*\)"$/\1/p' "site/content/$p.md" | head -1 | text)
@@ -29,7 +29,7 @@ for p in $pages; do
     /^\+\+\+$/ && marks < 2 { marks++; next }
     marks < 2 { if (/^title = /) { sub(/^title = "/, "# "); sub(/"$/, ""); print } next }
     /^```/ { code = !code }
-    /^## / && !code { skip = ($0 == "## Install") }
+    /^## / && !code { skip = ($0 ~ /^## Installing Bloodleaf/) }
     skip || /^\[Since v[0-9.]+\]: / { next }
     { gsub(/\[Since v[0-9.]+\] /, ""); print }
   ' "site/content/$p.md" | text

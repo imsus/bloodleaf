@@ -2,38 +2,188 @@
 title = "Templates"
 
 [extra]
-description = "The template language: values, conditions, loops, layouts and components."
+description = "The template language: showing values, conditions, loops and including other templates."
 +++
 
-Bloodleaf's template language works like Laravel's Blade, without PHP. Templates are `.html` files
-in `templates/`. A dot in a name stands for a folder: `layouts.post` is `templates/layouts/post.html`.
+## Introduction
 
-## Values
+Templates decide how your pages look. They are HTML files with a few additions: `{{ … }}` shows a value, and words that start
+with `@` make choices and repeat things. If you know Laravel's Blade, you know most of it already, but there is no PHP.
+
+Templates are in the folder `templates/` and end in `.html`. This is a complete one:
 
 ```html
-{{ page.title }}                      escaped
-{{ page.subtitle ?? 'No subtitle' }}  with a default
-{{ page.draft ? 'Draft' : 'Live' }}
-{!! page.embed !!}                    not escaped: only for HTML you trust
-{{-- a comment, not published --}}
+<!doctype html>
+<html lang="{{ site.language }}">
+<head>
+  <title>{{ page.title }}</title>
+</head>
+<body>
+  <h1>{{ page.title }}</h1>
+  {{ page.content }}
+</body>
+</html>
 ```
 
-- Names have no `$`, and members use a dot: `page.title`, not `$page->title`.
-- A name that doesn't exist is an error, not an empty space.
-- `+` adds numbers and joins text. Lists are `['a', 'b']`, dicts are `['key' => value]`.
-- Write `@@if` or `@{{ x }}` to print these as they are, or `@verbatim` … `@endverbatim`.
+Save it as `templates/page.html`, and every page uses it, unless the page [chooses another](pages.md#choosing-a-template).
+When you have more than one template, [a layout](layouts.md) keeps the parts that they share in one place.
 
-| On | Methods |
+## Displaying values
+
+To show a value, put it between two curly braces. `page` is the page that is being made, and `site` is your whole site:
+
+```html
+<h1>{{ page.title }}</h1>
+<p>From {{ site.title }}</p>
+```
+
+A dot goes deeper, so `page.extra.author` is the setting `author` under `[extra]` in the page. All names are in
+[Template data](data.md). A name that doesn't exist stops the build, so a spelling mistake never becomes an empty space on
+your site.
+
+### Values that may be missing
+
+Some values aren't on every page, such as a subtitle that you chose yourself. Say with `??` what to show instead:
+
+```html
+<p>{{ page.extra.subtitle ?? 'No subtitle' }}</p>
+```
+
+### Choosing between two values
+
+For a small choice, write a condition, a `?`, and the two values with a `:` between them:
+
+```html
+<p>{{ page.draft ? 'Draft' : 'Published' }}</p>
+```
+
+### Changing a value
+
+Values have methods that change them, which you write after a dot. For example, this shows a date in a way that people like
+to read. The page needs a date for it, so [check that first](#checking-whether-a-value-exists):
+
+```html
+{{ page.date.date('j F Y') }}
+{{-- 31 January 2027 --}}
+```
+
+There are more than forty for text, lists and dates, all with an example in [Methods](methods.md). `+` adds two numbers, and
+puts two texts together:
+
+```html
+<title>{{ page.title + ' - ' + site.title }}</title>
+```
+
+### Displaying HTML
+
+Bloodleaf makes every value safe to show. When a title has a `<` in it, readers see that character, and it can't break your
+page. `page.content` is already HTML, so it shows up as it should.
+
+To show HTML from one of your own settings, use `{!! … !!}`:
+
+```html
+@isset(page.extra.embed){!! page.extra.embed !!}@endisset
+```
+
+> **Warning:** Only do this with HTML that you trust, because Bloodleaf no longer makes it safe.
+
+## Conditions
+
+### If
+
+Use `@if` to show something only when a condition is true. `@elseif` and `@else` are optional:
+
+```html
+@if(page.draft)
+  <p>This is a draft.</p>
+@elseif(page.url == '/')
+  <p>Welcome!</p>
+@else
+  <p>Thanks for reading.</p>
+@endif
+```
+
+You can compare with `==`, `!=`, `<`, `<=`, `>` and `>=`, and combine conditions with `&&`, `||` and `!`. An empty text and
+an empty list count as false.
+
+`@unless` is the opposite of `@if`:
+
+```html
+@unless(page.url == '/')
+  <a href="/">Home</a>
+@endunless
+```
+
+### Checking whether a value exists
+
+Use `@isset` for something that not every page has, such as a date. Without a date, this shows nothing:
+
+```html
+@isset(page.date)
+  <time datetime="{{ page.date }}">{{ page.date.date('j F Y') }}</time>
+@endisset
+```
+
+`@empty` does the opposite. It shows its content when a value is missing or has nothing in it:
+
+```html
+@empty(page.tags)
+  <p>This post has no tags.</p>
+@endempty
+```
+
+## Loops
+
+To repeat something for each item in a list, use `@foreach`:
+
+```html
+<ul>
+  @foreach(page.pages as post)
+  <li><a href="{{ post.url }}">{{ post.title }}</a></li>
+  @endforeach
+</ul>
+```
+
+If the list can be empty, use `@forelse` and say what to show then:
+
+```html
+@forelse(page.pages as post)
+  <p>{{ post.title }}</p>
+@empty
+  <p>There are no posts yet.</p>
+@endforelse
+```
+
+### The loop variable
+
+Inside a loop, `loop` tells you where you are. This puts a comma between tags, but not after the last one:
+
+```html
+@foreach(page.tags as tag){{ tag.title }}@if(!loop.last), @endif@endforeach
+```
+
+| Name | Holds |
 | --- | --- |
-| Text | `upper()` `lower()` `limit(20)` `count()` `contains('x')` `date('j F Y')`, and [more](#text) |
-| Lists | `count()` `first()` `last()` `take(5)` `reverse()` `join(', ')` `contains(x)`, and [more](#lists) |
-| Dicts | `count()` `contains('key')` |
+| `loop.index` | The number of this round, starting at 0 |
+| `loop.iteration` | The number of this round, starting at 1 |
+| `loop.count` | How many items there are |
+| `loop.first`, `loop.last` | Whether this is the first or the last round |
 
-[Since v0.8.0] A chain can go on in the next line, when that line starts with the dot.
+### Skipping items
 
-## Names of your own
+`@continue` goes on with the next item, and `@break` ends the loop. Both can have a condition. For example, this leaves out
+pages without a date:
 
-[Since v0.8.0] `@set` gives a value a name, so you can use it more than once:
+```html
+@foreach(page.pages as post)
+  @continue(!post.date)
+  <p>{{ post.title }}</p>
+@endforeach
+```
+
+## Naming a value {#names-of-your-own}
+
+[Since v0.8.0] When you need a value more than once, give it a name with `@set`:
 
 ```html
 @set(posts = page.pages
@@ -42,81 +192,59 @@ in `templates/`. A dot in a name stands for a folder: `layouts.post` is `templat
 <p>{{ posts.count() }} posts</p>
 ```
 
-- A new name lasts until the end of its block, such as an `@if`, a loop or a section. To choose a value in an `@if`,
-  use `@set` before it too. Inside, `@set` then changes that name.
-- Layouts, components and the templates around an `@include` don't see it.
-- Without a value, it keeps a block of HTML: `@set(badge) <b>New</b> @endset`, and later `{{ badge }}`.
+As you can see, a long chain of methods can go on in the next line, when that line starts with the dot.
 
-## Lists
-
-[Since v0.8.0] These work on every list, and have the names of Laravel's collections. The name in quotes is what to look
-at in each item. A dot goes deeper, as in `'extra.author'`.
-
-| Method | Gives |
-| --- | --- |
-| `where('draft', false)` | The items with that value. Compares too: `where('extra.price', '<', 20)` |
-| `whereIn('extra.kind', ['a', 'b'])` | The items with one of these values |
-| `whereNotNull('date')` | The items that have a value |
-| `firstWhere('url', '/about/')` | The first item with that value, or nothing |
-| `skip(5)` | All but the first five |
-| `unique()`, `unique('extra.author')` | Each value once |
-| `sort()`, `sortBy('title')`, `sortByDesc('title')` | In order. Capitals don't count, and items without a value come last |
-| `groupBy('extra.kind')`, `groupBy('date', 'Y')` | A dict with a list for each value. For dates, say [which part](#values) counts |
-| `chunk(3)` | Lists of three |
-| `pluck('title')` | Only that value of each item, for the items that have it |
-| `sum('extra.price')` | The numbers added up |
-| `isEmpty()`, `isNotEmpty()` | True or false. For text and dicts too |
-
-An archive by year:
+A name lasts until the end of the block it is in, such as an `@if` or a loop. To choose a value inside an `@if`, give it a
+name before the `@if` too. The `@set` inside then changes it:
 
 ```html
-@foreach(page.pages.groupBy('date', 'Y') as year => posts)
-  <h2>{{ year }}</h2>
-  @foreach(posts as post)<a href="{{ post.url }}">{{ post.title }}</a>@endforeach
-@endforeach
+@set(label = 'Read more')
+@if(page.url == '/')
+  @set(label = 'Start here')
+@endif
+<p>{{ label }}</p>
 ```
 
-A name that no item has is an error, so a typing mistake never gives an empty list. What is under `extra` may be missing.
-
-With thousands of pages, don't sort `site.pages` in a layout: that sorts all of them again for every page.
-
-## Text
-
-[Since v0.8.0] These work on every text, and have the names of Laravel's strings. Only `readingTime` is our own.
-
-| Method | Gives |
-| --- | --- |
-| `replace('a', 'b')` | Every `a` changed into `b` |
-| `before('/')`, `after('/')` | What comes before or after the first `/`. Without a `/`, the whole text |
-| `startsWith('/blog/')`, `endsWith('.pdf')` | True or false |
-| `explode(',')` | A list of the parts between the commas |
-| `trim()`, `squish()` | Without spaces around it. `squish` also makes one space of several |
-| `title()`, `ucfirst()` | A capital for each word and small letters for the rest, or only a capital for the first letter |
-| `slug()` | `My first post!` as `my-first-post`, for an `id` or a class. `é` stays `é` |
-| `words(30)` | The first 30 words, with `…` when there are more |
-| `wordCount()`, `readingTime()` | How many words, and how many minutes they take: 200 words a minute, rounded up |
-| `stripTags()` | Only the text of some HTML, on one line |
-| `markdown()` | HTML, made from Markdown |
-
-`page.content` is HTML. `stripTags`, `wordCount` and `readingTime` work on it directly. For the others, take the text out
-first:
+You can also keep a piece of HTML, with `@endset` at its end:
 
 ```html
-<meta name="description" content="{{ page.extra.description ?? (page.content ? page.content.stripTags().words(30) : site.title) }}">
-<p>{{ page.content.readingTime() }} min read</p>
+@set(badge)
+  <b>New</b>
+@endset
+<p>{{ badge }} {{ page.title }}</p>
 ```
 
-- `??` only helps when there is no value. A page without text, such as a list, has an empty `page.content`, so ask for
-  that with `?` and `:` as above.
-- `markdown()` is for text in your settings, such as `{{ site.extra.about.markdown() }}`. It gives whole paragraphs, so
-  put it in a `<div>` and not in a `<p>`. Write its links from the top, such as `/about/`, not `about.md`.
-- Chinese, Japanese and Thai have no spaces between words, so `words`, `wordCount` and `readingTime` don't suit them.
-- The address of a tag's page can differ from `slug()`. Use the `url` in `page.tags`.
+Layouts, components and the templates around an `@include` don't see these names.
+
+## Including a template
+
+To use the same piece of HTML in several templates, put it in a file of its own. This includes `templates/nav.html`:
+
+```html
+@include('nav')
+```
+
+The other template sees the same values as this one. You can give it more:
+
+```html
+@include('nav', ['here' => 'blog'])
+```
+
+A dot in the name of a template stands for a folder, so `@include('blog.card')` is `templates/blog/card.html`. For pieces
+such as buttons and cards, [components](layouts.md#components) are usually nicer.
+
+## Comments
+
+A comment in a template isn't published, so your readers can't find it in the source of the page:
+
+```html
+{{-- Ask Ann about the colours. --}}
+```
 
 ## Table of contents
 
-[Since v0.8.0] `page.headings` lists the headings in `page.content`, each with `title`, `level` and `url`. `level` is 2 for
-`## Install`, and `url` is a link such as `#install`:
+[Since v0.8.0] `page.headings` has all headings of the page. Each has a `title`, a `level` and a `url`, where the level of
+`## Install` is 2. This makes a table of contents from the larger headings:
 
 ```html
 <nav>
@@ -127,145 +255,94 @@ first:
 ```
 
 A heading without any letter from `a` to `z` or digit, such as `## 日本語`, has no `url` until you
-[give it a name](pages.md#links-to-a-heading): `## 日本語 {#japanese}`.
-
-## What a template can see
-
-A page uses `templates/page.html`, unless it says `template = "post"` for `templates/post.html`.
-
-| Name | Holds |
-| --- | --- |
-| `page.title`, `page.url`, `page.path`, `page.draft` | From the page and its file |
-| `page.address` | [Since v0.1.1] The full address, such as `https://example.com/blog/`, when `site.toml` has an `address` |
-| `page.markdown` | [Since v0.2.0] The address of the [Markdown copy](settings.md#markdown-copies), when there is one |
-| `page.date` | Text such as `2027-01-31`, or nothing |
-| `page.tags` | [Since v0.3.0] The page's [tags](lists.md#tags), each with `title` and `url` |
-| `page.content` | The page's Markdown as HTML |
-| `page.headings` | [Since v0.8.0] The headings in it, for a [table of contents](#table-of-contents) |
-| `page.extra` | What is under `[extra]` in the page |
-| `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
-| `page.pager` | [Since v0.3.0] For a [split list](lists.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
-| `page.previous`, `page.next` | [Since v0.6.0] The pages [before and after](#previous-and-next) this one in its list, each with `title`, `url` and `date`, or nothing |
-| `page.feed` | [Since v0.3.0] The address of the page's [feed](lists.md#feeds), when it has one |
-| `site.title`, `site.language`, `site.extra` | From `site.toml` |
-| `site.address` | [Since v0.1.1] From `site.toml`, or nothing |
-| `site.pages` | All pages, newest first |
-| `site.tags` | [Since v0.3.0] All tags by name, each with `title`, `url` and `pages` |
-
-Write addresses inside the site from its top, such as `/style.css` and `{{ page.url }}`. When the site is
-published in a folder, `build` puts that folder before them.
-
-The page of a [tag](lists.md#tags) has the same names. Its `page.content` and `page.extra` are empty, and its
-`page.pages` has the pages with that tag.
+[give it a name](markdown.md#naming-a-heading-yourself).
 
 ## Previous and next
 
-[Since v0.6.0] `page.previous` and `page.next` are the pages before and after this one, in the order of `page.pages`.
-In a blog the newest post comes first, so `previous` is newer and `next` is older:
+[Since v0.6.0] To help people read on, link to the posts around this one. In a blog the newest post comes first, so
+`page.previous` is the newer one and `page.next` the older one:
 
 ```html
-@isset(page.previous)<a href="{{ page.previous.url }}">Newer: {{ page.previous.title }}</a>@endisset
-@isset(page.next)<a href="{{ page.next.url }}">Older: {{ page.next.title }}</a>@endisset
+@isset(page.previous)
+  <a href="{{ page.previous.url }}">Newer: {{ page.previous.title }}</a>
+@endisset
+@isset(page.next)
+  <a href="{{ page.next.url }}">Older: {{ page.next.title }}</a>
+@endisset
 ```
 
-Pages without a date are in the order of their file names, which suits chapters such as `01-start.md`. Only pages with
-the same nearest `index.md` count, so a post in `blog/` never leads to `about.md`. An `index.md`, the page of a tag and
-`404.md` have neither.
+Pages without a date are in the order of their file names, which suits chapters such as `01-start.md`. Only pages in the same
+list count, so a post in `blog/` never leads to `about.md`.
 
-To follow a menu of your own instead, such as `guide = ["/start/", "/pages/"]` under `[extra]` in `site.toml`:
+### Following your own order
+
+Documentation often follows the order of a menu. Put that order in `site.toml`:
+
+```toml
+[extra]
+guide = ["/start/", "/pages/", "/deploy/"]
+```
+
+Then find this page in the list, and link to the ones beside it:
 
 ```html
 @foreach(site.extra.guide as url)
-  @if(url == page.url && !loop.first)<a href="{{ site.extra.guide.take(loop.index).last() }}">Back</a>@endif
-  @if(url == page.url && !loop.last)<a href="{{ site.extra.guide.take(loop.index + 2).last() }}">Next</a>@endif
+  @if(url == page.url && !loop.first)
+    <a href="{{ site.extra.guide.take(loop.index).last() }}">Back</a>
+  @endif
+  @if(url == page.url && !loop.last)
+    <a href="{{ site.extra.guide.take(loop.index + 2).last() }}">Next</a>
+  @endif
 @endforeach
 ```
 
-## Conditions and loops
+## Scripts and styles
+
+A value is safe in text and in an attribute with quotes. In some other places nothing can make it safe, so Bloodleaf refuses
+it there and tells you what to do instead.
+
+To use a value in a script, write it with `@json`, without quotes around it:
 
 ```html
-@if(page.draft) … @elseif(page.content) … @else … @endif
-@unless(page.draft) … @endunless
-@isset(page.date) … @endisset
-@empty(page.tags) … @endempty
-
-@foreach(posts as post)
-  {{ loop.iteration }} of {{ loop.count }}: {{ post.title }}
-@endforeach
-
-@forelse(posts as post) … @empty Nothing yet. @endforelse
+<script>
+  let title = @json(page.title);
+</script>
 ```
 
-`loop` has `index`, `iteration`, `count`, `first` and `last`. `@break` and `@continue` can take a
-condition: `@continue(post.draft)`.
+These are the other places:
 
-## Layouts with sections
-
-```html
-{{-- templates/layouts/base.html --}}
-<title>@yield('title', 'My site')</title>
-<main>@yield('body')</main>
-@section('footer')<p>© Me</p>@show
-```
-
-```html
-{{-- templates/post.html --}}
-@extends('layouts.base')
-@section('title', page.title)
-@section('body')
-  <h1>{{ page.title }}</h1>
-@endsection
-@section('footer')
-  @parent
-  <p>Thanks for reading.</p>
-@endsection
-```
-
-`@include('nav', ['here' => 'blog'])` puts in another template, which sees the same values.
-
-## Components
-
-```html
-{{-- templates/components/card.html --}}
-@props(['title', 'kind' => 'info'])
-<div {{ attributes.merge(['class' => 'card']) }}>
-  <h2 @class(['big' => kind == 'hero'])>{{ title }}</h2>
-  {{ slot }}
-  @isset(footer)<footer>{{ footer }}</footer>@endisset
-</div>
-```
-
-```html
-<x-card :title="page.title" class="wide">
-  Any HTML.
-  <x-slot:footer>Bye</x-slot:footer>
-</x-card>
-```
-
-- `:title="page.title"` gives a value, and `title="Hi {{ page.author }}"` gives text.
-- A component sees only its props, its slots and what every template sees. It doesn't see `page`
-  unless you pass it.
-- What isn't in `@props` ends up in `attributes`. `merge` adds classes up, and
-  `attributes.only(['href'])` leaves out all but the ones you name.
-
-## What is refused, and why
-
-Escaping makes a value safe in text and in quoted attributes. Elsewhere it is an error:
-
-| Place | Do this |
+| Place | Do this instead |
 | --- | --- |
-| `<script>` | `let title = @json(page.title);` without quotes around it |
-| `onclick`, `style`, and attributes of Alpine, Vue and htmx that hold code | Put it in `data-…` |
-| `<a href={{ x }}>` | Add quotes |
-| A link such as `javascript:…` | Use `http`, `https`, `mailto`, `tel` or a relative link |
-| `<style>` and HTML comments | Use a class, or `{{-- --}}` |
+| `onclick`, `style`, and attributes of Alpine, Vue and htmx that hold code | Put the value in a `data-…` attribute |
+| `<a href={{ page.url }}>` | Add quotes |
+| A link such as `javascript:…` | Use `http`, `https`, `mailto`, `tel` or a link inside your site |
+| `<style>` | Use a class |
+| `<!-- … -->` | Use `{{-- … --}}` |
 
-## Not in the language
+### Displaying curly braces
 
-`@php`, `@for`, `@while`, `@switch`, `@push`, `@stack` and `@once`. The error says what to use instead.
+Some scripts use curly braces themselves. To leave a single one alone, put an `@` before it. This also works for words such as
+`@if`:
 
-[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+```html
+Hello @{{ name }}, write @@if here.
+```
+
+For a larger piece, use `@verbatim`:
+
+```html
+@verbatim
+  <p>Hello {{ name }}</p>
+@endverbatim
+```
+
+## Coming from Blade
+
+Most of what you know works the same. These are the differences:
+
+- Names have no `$`, and a dot replaces the arrow. So `$page->title` is `page.title`.
+- `@foreach(posts as post)` has no `$` either.
+- `@php`, `@for`, `@while`, `@switch`, `@push`, `@stack` and `@once` don't exist. The error says what to use instead.
+
 [Since v0.6.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.8.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

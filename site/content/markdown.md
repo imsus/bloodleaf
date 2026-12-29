@@ -1,0 +1,174 @@
++++
+title = "Writing Markdown"
+
+[extra]
+description = "Links, headings, code and HTML in the text of a page."
++++
+
+## Introduction
+
+The text of a page is written in Markdown, with the additions that GitHub made popular, such as tables. If Markdown is new to
+you, [this guide](https://www.markdownguide.org/basic-syntax/) shows it in a few minutes. The page you are reading now is
+about what Bloodleaf adds, and about the mistakes it finds for you.
+
+## Links
+
+To link to another page, use the path to its file, as seen from the file you are in:
+
+```md
+Read more [about us](about.md), or go to [the blog](blog/index.md).
+```
+
+Bloodleaf turns this into the address of the page. The link also works in your editor and on GitHub, because it leads to a
+real file. If you prefer addresses, `/about/` works as well.
+
+[Since v0.1.1] When a link leads nowhere, the build stops and names the line:
+
+```text
+content/index.md:7:22: `abuot.md` leads nowhere: there is no page `content/abuot.md` [link-missing]
+  fix: correct the name of the file
+```
+
+While you write, `dev` shows the page anyway, with a warning. So you can link to a page before you create it.
+
+> **Note:** Links that start with `https://` aren't checked, even when they lead to your own site.
+
+To link to an image or a download, see [Images and files](files.md).
+
+### Linking to a heading {#links-to-a-heading}
+
+Every heading has a name, which Bloodleaf makes from its text. For example, `## Opening hours` has the name `opening-hours`.
+To link to it, add that name after a `#`:
+
+```md
+See our [opening hours](about.md#opening-hours).
+```
+
+[Since v0.6.0] The build stops when that page has nothing with this name. An `id` in a template or in your own HTML counts
+too. Capital letters matter, as they do in browsers.
+
+### Naming a heading yourself
+
+When you change the text of a heading, its name changes too, and links from other sites no longer find it.
+[Since v0.5.0] To keep the name, write it at the end of the heading, between `{#` and `}`:
+
+```markdown
+## When we are open {#opening-hours}
+```
+
+Readers don't see this part. A name can have letters, digits, `-`, `_` and `.`, and each name can be on a page only once.
+
+You also need this for headings without any letter from `a` to `z`, such as `## 日本語`, because Bloodleaf can't make a name
+from those. To show the characters `{#name}` to your readers, put them between backticks.
+
+## Code blocks
+
+To show code, put it between two lines with three backticks. Write the name of the language after the first three:
+
+````md
+```toml
+title = "Hello"
+```
+````
+
+[Since v0.4.0] Bloodleaf can mark the parts of the code, so that your stylesheet can colour them. Your readers need no
+script for this. New sites have it turned on in `site.toml`:
+
+```toml
+[markdown]
+highlight = true
+```
+
+New sites have the colours too. If your site is older, add something like this to your stylesheet:
+
+```text
+.code-comment { color: #6b5f5d; }
+.code-keyword, .code-removed { color: #a3182b; }
+.code-string, .code-added { color: #2f6a2b; }
+.code-constant { color: #8a4b00; }
+.code-name { color: #2a5a92; }
+```
+
+These are all the classes:
+
+| Class | For |
+| --- | --- |
+| `code-comment` | Comments |
+| `code-keyword` | Words of the language, such as `return`, and the names of HTML tags |
+| `code-string` | Texts in quotes |
+| `code-constant` | Numbers, `true`, `null`, and `{{ … }}` in a template |
+| `code-name` | Settings, functions, types and attributes |
+| `code-added`, `code-removed` | Lines in a diff |
+
+Bloodleaf knows Blood, C, C++, diff, HTML, JavaScript, JSON, Kotlin, Objective-C, Python, Rust, shell, SQL, SVG, Swift, TOML,
+TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
+
+## HTML in Markdown {#html}
+
+By default, readers see HTML in your Markdown as text. That is almost never what you want, so the build stops when it finds a
+tag such as `<div>`. [Since v0.5.0] You see where it is, and `dev` shows the page with a warning.
+
+If you trust everyone who writes for your site, allow HTML in `site.toml`:
+
+```toml
+[markdown]
+unsafe_html = true
+```
+
+You can then use most tags in a page, for example to hide a long text until someone asks for it:
+
+```html
+<details>
+<summary>How we count the birds</summary>
+Every morning at eight, from the same bench.
+</details>
+```
+
+HTML comments work too. They don't end up on the page, or in its Markdown copy.
+
+### Embedding a video
+
+Some tags always show up as text, such as `<script>`, `<style>` and `<iframe>`. They can do too much to be in a text, so they
+belong in a template. For a video, put its address in the settings of the page:
+
+```toml
+[extra]
+video = "https://www.youtube.com/embed/T1itpPvFWHI"
+```
+
+Then show it in the template of that page:
+
+```html
+@isset(page.extra.video)
+  <iframe src="{{ page.extra.video }}" title="Video" allowfullscreen></iframe>
+@endisset
+```
+
+## Text that readers can't see {#hidden-text}
+
+[Since v0.2.0] AI agents read text that people don't see. If someone sends you a page, they could hide instructions for an
+agent in it. To protect you, the build stops at three things:
+
+- **Invisible characters**, such as a space without a width. Emoji and languages that need some of them, such as Persian,
+  still work.
+- **Table cells outside the table**, which browsers leave out.
+- **Lines such as `[//]: # (a note)`** that nothing on the page uses. This only counts when you publish
+  [Markdown copies](settings.md#markdown-copies).
+
+If you need an invisible character, write it so that everyone can see it in the source: `&#x200B;` in a page or a template, or
+`"\u200B"` in a setting.
+
+> **Note:** Bloodleaf doesn't find text that a style or a script hides, and doesn't look inside `static/`. It also can't tell
+> whether a visible text means harm.
+
+## Showing curly braces {#leftover-code}
+
+[Since v0.5.0] Code such as `{% include video.html %}` or `{{ site.title }}` does nothing in Markdown. It is often
+[left over from another generator](migrate.md#replacing-old-code), so the build stops when readers would see it. To show such
+code on purpose, put it between backticks or in a code block. In normal text, write `\{{` and `\{%`.
+
+[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.5.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.6.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

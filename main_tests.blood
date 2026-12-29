@@ -104,7 +104,7 @@ test "the manual is in the program" {
         let list = ran("docs")?
         assert list.status == 0 && list.out.contains("\n  bloodleaf docs templates   The template language")
         let page = ran("docs templates")?
-        assert page.status == 0 && page.out.contains("# Templates\n\nBloodleaf's template language")
+        assert page.status == 0 && page.out.contains("# Templates\n\n## Introduction\n\nTemplates decide")
         let wrong = ran("docs template")?
         assert wrong.status == 2 && wrong.err == "there is no page `template` in the manual: did you mean `templates`?\n"
     }

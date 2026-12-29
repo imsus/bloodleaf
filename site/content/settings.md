@@ -1,106 +1,144 @@
 +++
-title = "Site settings"
+title = "Configuration"
 
 [extra]
-description = "Everything you can set for the whole site, in site.toml."
+description = "The settings of your whole site, in site.toml."
 +++
 
-## All settings
+## Introduction
 
-`site.toml` holds the settings of the whole site:
+The settings of your site are in one file, `site.toml`, next to the folders `content/` and `templates/`. Only `title` is
+required, so the smallest configuration is a single line:
 
 ```toml
-title = "My site"
-language = "en"
-address = "https://me.github.io/blog"
-
-[extra]
-author = "Me"
-
-[markdown]
-copies = true
-unsafe_html = true
+title = "Pond Press"
 ```
 
-| Setting | Means |
-| --- | --- |
-| `title` | Required |
-| `language` | `en`, unless you set it |
-| `address` | [Since v0.1.1] Where the site will be |
-| `[extra]` | Anything you like. Templates read it as `site.extra` |
-| `tags.per_page` | [Since v0.3.0] How many pages the page of a tag lists. See [Long lists](lists.md#long-lists) |
-| `markdown.copies` | [Since v0.2.0] `true` also publishes [each page as Markdown](#markdown-copies) |
-| `markdown.highlight` | [Since v0.4.0] `true` prepares code blocks for [colours](#colours-in-code) |
-| `markdown.unsafe_html` | `true` lets HTML and every kind of link in Markdown through, but scripts and styles still show as text. Without it, all HTML does |
+The file is written in [TOML](https://toml.io). When a setting doesn't exist or has a wrong value, Bloodleaf tells you so,
+with the line it is on.
+
+## Title and language
+
+The title is the name of your site, and templates can show it as `site.title`. The language tells browsers and screen readers
+how to treat your texts. By default it is `en`, for English:
+
+```toml
+title = "Pond Press"
+language = "nl"
+```
 
 ## The address
 
-[Since v0.1.1] Keep writing links from the top of your site, such as `/about/`. With the address above, `build` makes that
-`/blog/about/` in the finished pages, and `preview` serves them there too. `dev` leaves the folder out.
+[Since v0.1.1] Once you know where your site will be, set its full address:
 
-Addresses in stylesheets and scripts aren't changed. Write those without the first `/`, such as
-`url(photo.jpg)`.
-
-[Since v0.2.0] With an address, `build` also writes `sitemap.xml`, the list of your pages for search engines. If
-you put your own in `static/`, that one is used. To tell search engines about it, add this line to
-`robots.txt` at the top of your host:
-
-```text
-Sitemap: https://example.com/sitemap.xml
+```toml
+address = "https://pond.example"
 ```
 
-## Colours in code
+Bloodleaf needs it for everything that has to work outside your site, such as [feeds](feeds.md).
+[Since v0.2.0] With an address, `build` also writes `sitemap.xml`, a list of your pages for search engines.
 
-[Since v0.4.0] A code block that names its language can have colours. Turn this on in `site.toml`:
+### Publishing in a folder
+
+Sometimes a site isn't at the top of its address. On GitHub Pages, for example, it is often in a folder with the name of the
+repository:
+
+```toml
+address = "https://me.github.io/blog"
+```
+
+You don't have to change your links. Keep writing them from the top of your site, such as `/about/`, and `build` turns that
+into `/blog/about/`. The `preview` command shows the site in its folder too, while `dev` leaves the folder out.
+
+> **Note:** Bloodleaf doesn't change addresses inside stylesheets and scripts. See
+> [Files in stylesheets](files.md#in-stylesheets-and-scripts).
+
+### Telling search engines about the sitemap
+
+Search engines look for the address of your sitemap in `robots.txt`. Create `static/robots.txt` with this line:
+
+```text
+Sitemap: https://pond.example/sitemap.xml
+```
+
+This file only works at the top of a host. If your site is in a folder, it belongs to the site at the top. To write the
+sitemap yourself, put your own `sitemap.xml` in `static/`, and Bloodleaf uses that one.
+
+## Your own settings
+
+Anything that is only for your templates goes under `[extra]`. You can choose the names, and use texts, numbers, lists and
+tables:
+
+```toml
+[extra]
+author = "Ann"
+
+[[extra.menu]]
+name = "Home"
+url = "/"
+
+[[extra.menu]]
+name = "Blog"
+url = "/blog/"
+```
+
+Templates read them as `site.extra`. This is how the menu of a new site works:
+
+```html
+@foreach(site.extra.menu as item)
+  <a href="{{ item.url }}">{{ item.name }}</a>
+@endforeach
+```
+
+## Markdown
+
+The settings under `[markdown]` decide what Bloodleaf does with the text of your pages. A new site has the first two turned
+on:
 
 ```toml
 [markdown]
+copies = true
 highlight = true
+unsafe_html = false
 ```
 
-Name the language right after the three backticks that open the block, such as `toml`. Bloodleaf puts the names of
-classes on the parts while it builds, so readers need no script. Your CSS gives them their colours. New sites start
-with both. For an existing site, add something like this to your CSS:
+### Markdown copies
 
-```text
-.code-comment { color: #6b5f5d; }
-.code-keyword, .code-removed { color: #a3182b; }
-.code-string, .code-added { color: #2f6a2b; }
-.code-constant { color: #8a4b00; }
-.code-name { color: #2a5a92; }
-```
+[Since v0.2.0] With `copies`, each page is also published as Markdown, which AI agents read more easily than HTML. The copy
+is at the address of the page with `index.md` after it, such as `/blog/hello/index.md`.
 
-| Class | For |
-| --- | --- |
-| `code-comment` | Comments |
-| `code-keyword` | Words of the language, such as `return`, and the names of HTML tags |
-| `code-string` | Texts in quotes |
-| `code-constant` | Numbers, `true`, `null`, and `{{ ... }}` in a template |
-| `code-name` | Settings, functions, types and attributes |
-| `code-added`, `code-removed` | Lines in a diff |
+A copy has the title, the full address and the Markdown that you wrote. Links to other pages become full addresses when your
+site has an `address`. The copy doesn't have what a template adds, such as a list of posts, so a page without text of its own
+has none.
 
-It knows Blood, C, C++, diff, HTML, JavaScript, JSON, Kotlin, Objective-C, Python, Rust, shell, SQL, SVG, Swift, TOML,
-TypeScript, XML and YAML. Other blocks, such as CSS, stay without colours. Feeds and Markdown copies have none, because
-your CSS isn't there.
-
-## Markdown copies
-
-[Since v0.2.0] AI agents read Markdown more easily than HTML. With `copies = true` under `[markdown]`, each page is
-also published as Markdown, at its address with `index.md` after it: `/blog/hello/index.md`. New sites start
-with this on.
-
-A copy starts with the title and the full address, then has the Markdown you wrote, without comments. It doesn't have what a
-template adds, such as a list of posts, and a page without text of its own has no copy. Links to other pages
-become full addresses when the site has an `address`. Links in HTML tags stay as you wrote them.
-
-So that agents can find the copy, put this in the `<head>` of your layout:
+So that agents can find the copy, link to it in the `<head>` of your layout. New sites already do:
 
 ```html
 @isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
 ```
 
-Some agents ask for Markdown at the page's own address, with `Accept: text/markdown`. Only your host can answer
-that. GitHub Pages can't.
+### Colours in code
+
+[Since v0.4.0] With `highlight`, code blocks that name their language are prepared for colours. Bloodleaf marks the parts
+of the code, and your stylesheet gives them their colours. [Writing Markdown](markdown.md#code-blocks) shows how.
+
+### Allowing HTML
+
+By default, HTML in your Markdown shows up as text. This keeps a site safe when others write for it. If you trust everyone
+who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](markdown.md#html) explains what is allowed then.
+
+## All settings
+
+| Setting | Means |
+| --- | --- |
+| `title` | The name of the site. Required |
+| `language` | The language of the site. `en`, unless you set it |
+| `address` | [Since v0.1.1] The full address of the site |
+| `[extra]` | Your own settings |
+| `tags.per_page` | [Since v0.3.0] How many pages the page of a tag lists. See [Splitting the pages of tags](tags.md#splitting-the-pages-of-tags) |
+| `markdown.copies` | [Since v0.2.0] `true` also publishes each page as Markdown |
+| `markdown.highlight` | [Since v0.4.0] `true` prepares code blocks for colours |
+| `markdown.unsafe_html` | `true` allows HTML and every kind of link in Markdown |
 
 [Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
 [Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md

@@ -27,8 +27,8 @@ diff "$logs/codes" "$logs/documented" || { echo "site/content/errors.md: < is mi
 
 # The manual names every method of the template language, and everything that `page` has.
 for name in $(sed -n '/^priv const METHODS/,/^]/p' template/methods.blood | grep -oE '"[A-Za-z]+"' | tr -d '"'); do
-  grep -q "[\`.]$name(" site/content/templates.md || { echo "site/content/templates.md: the method $name is missing"; exit 1; }
+  grep -q "\`$name\`\|\`$name()\`" site/content/methods.md || { echo "site/content/methods.md: the method $name is missing"; exit 1; }
 done
 for name in $(sed -n '/^priv const PAGE_KEYS/s/.*= //p' site.blood | grep -oE '[a-z]+'); do
-  grep -q "\`page.$name\`" site/content/templates.md || { echo "site/content/templates.md: page.$name is missing"; exit 1; }
+  grep -q "\`page.$name\`" site/content/data.md || { echo "site/content/data.md: page.$name is missing"; exit 1; }
 done

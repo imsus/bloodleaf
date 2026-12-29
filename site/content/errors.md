@@ -5,17 +5,29 @@ title = "Error codes"
 description = "Every code that Bloodleaf can give, what it means and what to do."
 +++
 
-Each problem names a file, says how to fix it where it can, and ends with a code in brackets. The codes never
-change, so scripts can rely on them.
+## Introduction
+
+When something is wrong, Bloodleaf names the file, the line and the column, and says how to fix it where it can. At the
+end of the first line is a code in brackets:
+
+```text
+content/index.md:7:22: `abuot.md` leads nowhere: there is no page `content/abuot.md` [link-missing]
+  fix: correct the name of the file
+```
+
+If the message isn't enough, look for the code on this page. The codes never change, so scripts can rely on them. You
+always get all problems at once, so you don't have to build again after each fix.
 
 ## Pages
+
+These are about the files in `content/`.
 
 | Code | Means |
 | --- | --- |
 | `bad-url` | The name of the file or its `slug` has a character that can't be in an address. Use letters, digits, `-`, `_` and `.` |
 | `bad-tag` | [Since v0.3.0] A tag is empty, or has a character that can't be in an address. Write `cpp` for C++ |
 | `bad-alias` | [Since v0.5.0] An address in `aliases` doesn't start with `/`, doesn't end with `/` or `.html`, or has a character that can't be in an address |
-| `alias-taken` | [Since v0.5.0] A page or file still uses an address in `aliases`. See [Old addresses](pages.md#old-addresses) |
+| `alias-taken` | [Since v0.5.0] A page or file still uses an address in `aliases`. See [Moving pages](pages.md#old-addresses) |
 | `tag-spelling` | [Since v0.3.0] Two pages write the same tag in different ways, such as `Garden` and `garden` |
 | `comment-visible` | Readers would see this HTML comment as text |
 | `content-link` | A link in the file system, which isn't followed because it can lead out of the site |
@@ -24,20 +36,20 @@ change, so scripts can rely on them.
 | `footnote-unsupported` | Markdown footnotes don't work yet |
 | `frontmatter-missing` | The page doesn't start with a part between two `+++` or two `---` lines |
 | `frontmatter-unclosed` | The second `+++` or `---` line is missing |
-| `heading-name-taken` | [Since v0.5.0] A heading has a name such as `{#install}`, and something else on the page has it too. See [Links to a heading](pages.md#links-to-a-heading) |
+| `heading-name-taken` | [Since v0.5.0] A heading has a name such as `{#install}`, and something else on the page has it too. See [Linking to a heading](markdown.md#links-to-a-heading) |
 | `hidden-character` | [Since v0.2.0] There is a character here that nobody can see. It can also be in a template or in `site.toml` |
-| `hidden-text` | [Since v0.2.0] Programs read this text, but people don't see it. See [Hidden text](pages.md#hidden-text) |
-| `html-blocked` | [Since v0.5.0] Readers would see this HTML as text. See [HTML in a page](pages.md#html-in-a-page) |
-| `leftover-code` | [Since v0.5.0] This looks like code from another site generator, such as `{% include … %}`. Bloodleaf doesn't run it, so readers would see it. See [Leftover code](pages.md#leftover-code) |
+| `hidden-text` | [Since v0.2.0] Programs read this text, but people don't see it. See [Text that readers can't see](markdown.md#hidden-text) |
+| `html-blocked` | [Since v0.5.0] Readers would see this HTML as text. See [HTML in Markdown](markdown.md#html) |
+| `leftover-code` | [Since v0.5.0] This looks like code from another site generator, such as `{% include … %}`. Bloodleaf doesn't run it, so readers would see it. See [Replacing old code](migrate.md#replacing-old-code) |
 | `link-missing` | [Since v0.1.1] A link leads to a page or file that isn't there, or to a draft |
-| `link-no-heading` | [Since v0.6.0] The part of a link after `#` names something that isn't on that page, so readers would land at its top. See [Links to a heading](pages.md#links-to-a-heading) |
+| `link-no-heading` | [Since v0.6.0] The part of a link after `#` names something that isn't on that page, so readers would land at its top. See [Linking to a heading](markdown.md#links-to-a-heading) |
 | `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
 | `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |
-| `yaml-syntax` | [Since v0.4.0] The YAML between the `---` lines can't be read. See [Settings in YAML](pages.md#settings-in-yaml) |
+| `yaml-syntax` | [Since v0.4.0] The YAML between the `---` lines can't be read. See [Settings in YAML](migrate.md#settings-in-yaml) |
 | `yaml-unsupported` | [Since v0.4.0] YAML gives `&`, `*`, `!` and `<<` a special meaning that Bloodleaf doesn't support |
 | `per-page-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have `per_page` |
 | `feed-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have a `feed` |
-| `feed-no-address` | [Since v0.3.0] A feed needs full addresses, so `site.toml` needs an `address` |
+| `feed-no-address` | [Since v0.3.0] A feed needs full addresses, so `site.toml` needs an [`address`](settings.md#the-address) |
 
 ## Settings
 
@@ -55,6 +67,8 @@ These are about `site.toml`, and about the part at the top of a page.
 
 ## Templates
 
+These are about the files in [`templates/`](templates.md).
+
 | Code | Means |
 | --- | --- |
 | `template-circle` | Templates that use each other in a circle |
@@ -62,7 +76,7 @@ These are about `site.toml`, and about the part at the top of a page.
 | `template-missing` | A page asks for a template that isn't there |
 | `template-name` | A name in a template that doesn't exist |
 | `template-not-html` | Only `.html` files belong in `templates/` |
-| `template-place` | A value in a place where escaping can't make it safe. See [Templates](templates.md) |
+| `template-place` | A value in a place where escaping can't make it safe. See [Scripts and styles](templates.md#scripts-and-styles) |
 | `template-syntax` | The template can't be read |
 | `template-value` | A value that doesn't fit here, such as text in a loop |
 | `templates-missing` | A site needs at least one template |
@@ -93,6 +107,8 @@ These are about the [evidence](evidence.md) at the top of a page.
 
 ## Files and builds
 
+These are about reading your files and writing the finished site.
+
 | Code | Means |
 | --- | --- |
 | `build-running` | Another build of this site is busy |
@@ -109,6 +125,8 @@ These are about the [evidence](evidence.md) at the top of a page.
 | `static-name` | A file in `static/` has a name that can't be published |
 
 ## New sites, diff and trace
+
+These are about [the commands](commands.md) `new`, `diff` and `trace`.
 
 | Code | Means |
 | --- | --- |

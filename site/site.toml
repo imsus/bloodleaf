@@ -11,56 +11,101 @@ source = "https://github.com/imsus/bloodleaf"
 
 # The menu, and the order of "Previous" and "Next".
 [[extra.menu]]
-name = "Get started"
+name = "Installation"
 url = "/start/"
-group = "Start"
+group = "Getting started"
+
+[[extra.menu]]
+name = "Configuration"
+url = "/settings/"
+group = "Getting started"
+
+[[extra.menu]]
+name = "AI agents"
+url = "/agents/"
+group = "Getting started"
+
+[[extra.menu]]
+name = "Moving to Bloodleaf"
+url = "/migrate/"
+group = "Getting started"
+
+[[extra.menu]]
+name = "Deployment"
+url = "/deploy/"
+group = "Getting started"
 
 [[extra.menu]]
 name = "Pages"
 url = "/pages/"
-group = "Build"
+group = "The basics"
+
+[[extra.menu]]
+name = "Writing Markdown"
+url = "/markdown/"
+group = "The basics"
 
 [[extra.menu]]
 name = "Images and files"
 url = "/files/"
-group = "Build"
+group = "The basics"
 
 [[extra.menu]]
-name = "Lists, tags and feeds"
+name = "Lists of pages"
 url = "/lists/"
-group = "Build"
+group = "The basics"
 
 [[extra.menu]]
-name = "Site settings"
-url = "/settings/"
-group = "Build"
+name = "Tags"
+url = "/tags/"
+group = "The basics"
+
+[[extra.menu]]
+name = "Feeds"
+url = "/feeds/"
+group = "The basics"
 
 [[extra.menu]]
 name = "Templates"
 url = "/templates/"
-group = "Build"
+group = "Templates"
+
+[[extra.menu]]
+name = "Layouts and components"
+url = "/layouts/"
+group = "Templates"
+
+[[extra.menu]]
+name = "Template data"
+url = "/data/"
+group = "Templates"
+
+[[extra.menu]]
+name = "Methods"
+url = "/methods/"
+group = "Templates"
+
+[[extra.menu]]
+name = "Reviewing changes"
+url = "/review/"
+group = "Checking your site"
 
 [[extra.menu]]
 name = "Promises"
 url = "/promises/"
-group = "Check and publish"
+group = "Checking your site"
 
 [[extra.menu]]
 name = "Evidence"
 url = "/evidence/"
-group = "Check and publish"
-
-[[extra.menu]]
-name = "Deploy"
-url = "/deploy/"
-group = "Check and publish"
+group = "Checking your site"
 
 [[extra.menu]]
 name = "Commands"
 url = "/commands/"
-group = "Look up"
+group = "Reference"
 
 [[extra.menu]]
 name = "Error codes"
 url = "/errors/"
-group = "Look up"
+group = "Reference"
