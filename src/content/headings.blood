@@ -134,7 +134,8 @@ priv fn headings_in(html: str) -> Vec<Heading> {
     let b: [u8] = html
     let at = 0u64
     while at < b.len {
-        if !starts_tag(b, at) { at += 1; continue }
+        at = next_tag(b, at)
+        if at >= b.len { break }
         let start = at
         at = tag_end(html, start)
         let name = tag_name(html[start..at])

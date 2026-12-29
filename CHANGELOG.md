@@ -3,6 +3,11 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://imsus.github.io/bloodleaf/changelog/) from this file.
 
+## Unreleased
+
+- **`check` and `build` are a bit faster on large sites.** With 5,000 posts, `check` takes about 0.36 s instead of 0.41, and a build
+  after an edit 0.54 s instead of 0.58. The finished site is the same.
+
 ## 0.12.0 (2026-12-29)
 
 - **`<x-head>` writes the `<head>` of your pages:** the title, the description, and what search engines and previews of a link

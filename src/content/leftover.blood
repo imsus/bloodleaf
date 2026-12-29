@@ -138,7 +138,8 @@ priv fn find_blocked(block: str, start: u64, unsafe_html: bool, mut all: Vec<Lef
     let b: [u8] = text
     let at = 0u64
     while at < b.len {
-        if !starts_tag(b, at) { at += 1; continue }
+        at = next_tag(b, at)
+        if at >= b.len { break }
         let end = tag_end(text, at)
         if is_blocked(text[at..end], unsafe_html) { add_blocked(mut all, start + at, tag_name(text[at..end])) }
         at = end

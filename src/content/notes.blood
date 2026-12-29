@@ -64,7 +64,8 @@ priv fn with_note_end(html: str) -> str {
     let at = 0u64
     let inside = 0u64
     while at < b.len {
-        if !starts_tag(b, at) { at += 1; continue }
+        at = next_tag(b, at)
+        if at >= b.len { break }
         let end = tag_end(html, at)
         let name = tag_name(html[at..end])
         if name == "blockquote" { inside += 1 }

@@ -26,7 +26,7 @@ priv fn pieces(page: str) -> Vec<str> {
             continue
         }
         at += 1
-        while at < b.len && !starts_tag(b, at) { at += 1 }
+        at = next_tag(b, at)
         if pre > 0 {
             let block = page[start..at].clone()
             for line in block.split("\n") { out.push(line.replace("\r", "")) }
@@ -42,6 +42,17 @@ priv fn starts_tag(b: [u8], at: u64) -> bool {
     if b[at] != '<' || at + 1 >= b.len { return false }
     let next = b[at + 1]
     next == '/' || next == '!' || (next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z')
+}
+
+/// Where the next tag starts, or the end of the page.
+priv fn next_tag(b: [u8], from: u64) -> u64 {
+    let at = from
+    while at < b.len {
+        at = std.bytes.find_byte(b, at, b.len, '<')
+        if at >= b.len || starts_tag(b, at) { return at }
+        at += 1
+    }
+    b.len
 }
 
 /// Just after the `>`. A `>` in a quoted value doesn't count.
@@ -116,7 +127,8 @@ priv fn address_spans(page: str, names: Vec<str>) -> Vec<(u64, u64)> {
     let b: [u8] = page
     let at = 0u64
     while at < b.len {
-        if !starts_tag(b, at) { at += 1; continue }
+        at = next_tag(b, at)
+        if at >= b.len { break }
         let start = at
         at = tag_end(page, start)
         if b[start + 1] == '!' || b[start + 1] == '/' { continue }
@@ -235,7 +247,8 @@ priv fn comment_spans(html: str) -> Vec<(u64, u64)> {
     let b: [u8] = html
     let at = 0u64
     while at < b.len {
-        if !starts_tag(b, at) { at += 1; continue }
+        at = next_tag(b, at)
+        if at >= b.len { break }
         let from = at
         let rest = html[at..b.len]
         if rest.starts_with("<!--") {

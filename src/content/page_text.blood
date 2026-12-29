@@ -51,7 +51,7 @@ priv fn shown_text(html: str, what: What) -> PageText {
             continue
         }
         at += 1
-        while at < b.len && !starts_tag(b, at) { at += 1 }
+        at = next_tag(b, at)
         if what == .Shown { out.add(html, from, at) }
     }
     out
