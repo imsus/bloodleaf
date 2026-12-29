@@ -1,7 +1,7 @@
 #!/bin/sh
-# Tests site/static/install.sh without a network: `curl` and `uname` are small stand-ins. Usage: sh install_test.sh
+# Tests site/static/install.sh without a network: `curl` and `uname` are small stand-ins. Usage: sh scripts/install_test.sh
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 script=$PWD/site/static/install.sh
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT

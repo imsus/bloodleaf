@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks what only the built binary can show: exit status, output streams and version.
-# Usage: sh smoke.sh ./bloodleaf
+# Usage: sh scripts/smoke.sh ./bloodleaf
 set -eu
 bin=$1
 dir=$(mktemp -d)
@@ -164,7 +164,7 @@ fi
 
 
 # The example is what people copy from.
-cp -R "$(dirname "$0")/examples/blog" "$dir/example"
+cp -R "$(dirname "$0")/../examples/blog" "$dir/example"
 expect 0 build "$dir/example"
 grep -q '"headline":"Winter birds"' "$dir/example/public/blog/winter-birds/index.html"
 [ ! -e "$dir/example/public/blog/spring-plans" ] || { echo "a draft was published"; exit 1; }

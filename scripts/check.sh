@@ -1,13 +1,13 @@
 #!/bin/sh
-# Everything CI checks. Run it before you push: sh check.sh
+# Everything CI checks. Run it before you push: sh scripts/check.sh
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
-sh manual.sh | cmp -s - src/commands/manual.blood || { echo "src/commands/manual.blood is out of date: sh manual.sh > src/commands/manual.blood"; exit 1; }
+sh scripts/manual.sh | cmp -s - src/commands/manual.blood || { echo "src/commands/manual.blood is out of date: sh scripts/manual.sh > src/commands/manual.blood"; exit 1; }
 
-sh changelog.sh | cmp -s - site/content/changelog.md || { echo "site/content/changelog.md is out of date: sh changelog.sh > site/content/changelog.md"; exit 1; }
+sh scripts/changelog.sh | cmp -s - site/content/changelog.md || { echo "site/content/changelog.md is out of date: sh scripts/changelog.sh > site/content/changelog.md"; exit 1; }
 
 blood check
 
@@ -30,13 +30,13 @@ wait "$tests" || failed=1
 cat "$logs/lint" "$logs/test"
 [ "$failed" = 0 ] || exit 1
 blood build bloodleaf.main -o bloodleaf
-sh smoke.sh ./bloodleaf
-sh install_test.sh
+sh scripts/smoke.sh ./bloodleaf
+sh scripts/install_test.sh
 
 # The examples on the homepage are what the program really says.
-sh homepage.sh "$logs/homepage"
+sh scripts/homepage.sh "$logs/homepage"
 for part in demo speed template; do
-  cmp -s "$logs/homepage/$part.html" "site/templates/components/$part.html" || { echo "the homepage is out of date: sh homepage.sh site/templates/components"; exit 1; }
+  cmp -s "$logs/homepage/$part.html" "site/templates/components/$part.html" || { echo "the homepage is out of date: sh scripts/homepage.sh site/templates/components"; exit 1; }
 done
 
 # The documentation builds, and has exactly the error codes that the program can give.

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Writes src/commands/manual.blood: the documentation and the agent skill as text, because Blood can't put files in a program.
-# Run it after you change site/content/ or skills/. check.sh compares: sh manual.sh > src/commands/manual.blood
+# Run it after you change site/content/ or skills/. check.sh compares: sh scripts/manual.sh > src/commands/manual.blood
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # A file as text in Blood.
 text() { sed -e 's/\\/\\\\/g' -e 's/\$/$$/g' -e 's/"""/\\"\\"\\"/g'; }

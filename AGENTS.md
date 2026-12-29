@@ -6,12 +6,12 @@ use exactly this version. For people and AI agents alike.
 ## Check your work
 
 ```sh
-sh check.sh                      # everything CI runs
+sh scripts/check.sh              # everything CI runs
 blood test -k "part of a name"   # only some tests
 ```
 
-Run `check.sh` before you say that something works. If you change the release build, also run
-`sh smoke.sh` on a binary made with `--release`.
+Run `scripts/check.sh` before you say that something works. If you change the release build, also run
+`sh scripts/smoke.sh` on a binary made with `--release`.
 
 ## Where things are
 
@@ -23,15 +23,15 @@ planned, and `docs/` why. `site/` is the homepage and the documentation. Change 
 does. What was in 0.1.0 has none.
 
 **Before you write or change a page in `site/content/`, read [docs/WRITING.md](docs/WRITING.md).** It says how the menu, a
-page, a section and a sentence are built. A new page also goes in the menu in `site/site.toml`, in `manual.sh` and in
+page, a section and a sentence are built. A new page also goes in the menu in `site/site.toml`, in `scripts/manual.sh` and in
 `skills/bloodleaf/SKILL.md`.
 
 `skills/bloodleaf/SKILL.md` is what AI agents of our users read first. Keep it short, and put details in `site/`. After a
-change in `site/content/` or `skills/`, run `sh manual.sh > src/commands/manual.blood`, which puts both in the program.
+change in `site/content/` or `skills/`, run `sh scripts/manual.sh > src/commands/manual.blood`, which puts both in the program.
 
-The examples and the times on the homepage come from `homepage.sh`, which runs the real program and reads
-[docs/BENCHMARK.md](docs/BENCHMARK.md). When `check.sh` says that they are out of date, look at what changed, and then run
-`sh homepage.sh site/templates/components`.
+The examples and the times on the homepage come from `scripts/homepage.sh`, which runs the real program and reads
+[docs/BENCHMARK.md](docs/BENCHMARK.md). When `scripts/check.sh` says that they are out of date, look at what changed, and then run
+`sh scripts/homepage.sh site/templates/components`.
 
 ## Rules
 
@@ -43,7 +43,7 @@ The examples and the times on the homepage come from `homepage.sh`, which runs t
 - **No new dependencies** without a reason in ARCHITECTURE.md. Only `markdown.blood` calls `md`, only
   `yaml.blood` calls `yaml`, and only `highlight.blood` calls `syntax`.
 - **A folder in `src/` only uses the ones before it:** core, content, site, render, output, checks, review, commands. When
-  two need the same thing, move it to the first of them. `check.sh` looks.
+  two need the same thing, move it to the first of them. `scripts/check.sh` looks.
 - **Don't build for later.** No options, layers or plugins that nothing uses yet.
 - Check what Blood can do by running it. Its docs and your memory can be out of date.
 

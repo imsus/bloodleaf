@@ -1,9 +1,9 @@
 #!/bin/sh
 # Writes the parts of the homepage that show what Bloodleaf does. It makes a small site, tries three edits on it with the
 # real program, and takes the times from docs/BENCHMARK.md. check.sh compares:
-#   sh homepage.sh site/templates/components
+#   sh scripts/homepage.sh site/templates/components
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 bloodleaf=$PWD/bloodleaf
 mkdir -p "$1"
 out=$(cd "$1" && pwd)

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Writes site/content/changelog.md from CHANGELOG.md, so that the versions are only written once.
-# Run it after you change CHANGELOG.md. check.sh compares: sh changelog.sh > site/content/changelog.md
+# Run it after you change CHANGELOG.md. check.sh compares: sh scripts/changelog.sh > site/content/changelog.md
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 cat <<'X'
 +++

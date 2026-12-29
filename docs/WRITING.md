@@ -71,7 +71,7 @@ Then the next step, with its own sentence and its own code. Never two blocks of 
 ## Before you commit
 
 - Each new feature has [its badge](../AGENTS.md#where-things-are).
-- `sh manual.sh > src/commands/manual.blood`, then `sh check.sh`.
+- `sh scripts/manual.sh > src/commands/manual.blood`, then `sh scripts/check.sh`.
 - Read the page once as someone who only wants one thing from it. How far did you have to scroll?
 
 ## Where they come from

@@ -43,7 +43,7 @@ beside the code, as `*_tests.blood`. `src/content/golden/` has Markdown with the
 | [`commands/`](#commands) | The program itself, and what each command does |
 
 **A folder only uses the ones above it.** So you can read them from top to bottom, and a change in one can't break those above
-it. `check.sh` refuses anything else, with the uses that Blood itself counts. Tests may use everything.
+it. `scripts/check.sh` refuses anything else, with the uses that Blood itself counts. Tests may use everything.
 
 All of `src/` is one package and one namespace, so a file can move without a change in the code. More packages would only
 add paperwork: `template/` is one because it knows nothing about sites.
@@ -131,14 +131,15 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | `main.blood` | Commands and exit status | everything, at the root only |
 | `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
-| `manual.blood` | The documentation and the agent skill as text, for `docs` and `new`. Made by `manual.sh`, never by hand | none |
+| `manual.blood` | The documentation and the agent skill as text, for `docs` and `new`. Made by `scripts/manual.sh`, never by hand | none |
 
 ### Outside `src/`
 
 | File | Job | Needs |
 | --- | --- | --- |
 | `template/` | The template language, a package of its own | none |
-| `site/static/install.sh` | Installs the program from a release. `install_test.sh` tests it without a network | the folder that the user chose |
+| `scripts/` | `check.sh` runs everything that CI checks. The others are its parts: tests of the finished program, and what makes the manual, the changelog page and the examples on the homepage | none of it is in the program |
+| `site/static/install.sh` | Installs the program from a release. `scripts/install_test.sh` tests it without a network | the folder that the user chose |
 
 Wrapping `md` and `http` in one file each limits what a Blood upgrade can break.
 

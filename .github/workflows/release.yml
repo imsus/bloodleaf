@@ -33,7 +33,7 @@ jobs:
       - run: blood test
       - run: blood build --release bloodleaf.main -o bloodleaf
       - name: Smoke test the binary that people will download
-        run: sh smoke.sh ./bloodleaf
+        run: sh scripts/smoke.sh ./bloodleaf
       - name: Pack
         run: |
           name=bloodleaf-${GITHUB_REF_NAME#v}-$TARGET

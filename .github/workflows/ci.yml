@@ -33,4 +33,4 @@ jobs:
         with:
           target: ${{ matrix.target }}
       - run: blood pkg fetch
-      - run: sh check.sh
+      - run: sh scripts/check.sh
