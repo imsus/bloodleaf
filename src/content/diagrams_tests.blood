@@ -1,0 +1,76 @@
+namespace bloodleaf
+
+priv const DIAGRAM: str = "```mermaid\nflowchart LR\n  A[Write & send] -->|yes| B{Mistakes?}\n  subgraph Later\n  B --> C\n  end\n```\n"
+
+priv fn drawn(body: str) -> str { with_diagrams(noted(body)) }
+
+test "a diagram becomes a drawing in the colour of the text" {
+    let html = drawn("Hi\n\n$DIAGRAM\nBye\n")
+    assert html.starts_with("<p>Hi</p>\n<div class=\"diagram\">\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"") && html.trim_end().ends_with("</svg>\n</div>\n<p>Bye</p>")
+    assert !html.contains("language-mermaid") && html.contains(">Write &amp; send</text>") && html.contains(">Mistakes?</text>")
+    for class in ["text", "box", "group", "border", "line"] { assert html.contains("class=\"diagram-$class\" ") }
+}
+
+test "every kind of diagram has only the colours of the page and of its author" {
+    for body in [
+        DIAGRAM, "```mermaid\nsequenceDiagram\n  actor Ann\n  Ann->>+Bob: Hello\n  Note right of Bob: thinks\n  alt yes\n  Bob-->>-Ann: Hi\n  else no\n  Bob-xAnn: Bye\n  end\n```\n",
+        "```mermaid\nstateDiagram-v2\n  [*] --> Still\n  state Big {\n  Still --> Moving\n  }\n  Moving --> [*]\n  note right of Still: Hm\n```\n",
+        "```mermaid\nclassDiagram\n  Animal <|-- Duck\n  Animal *-- Leg\n  Animal : +int age\n```\n",
+    ] {
+        let html = drawn(body)
+        assert html.starts_with("<div class=\"diagram\">\n<svg ")
+        assert !html.contains("=\"#")
+    }
+    // The author chose this one.
+    let own = drawn("```mermaid\nflowchart TD\n  A --> B\n  style A fill:#ff0000\n```\n")
+    assert own.contains("fill=\"#ff0000\"") && own.split("=\"#").len() == 2
+    // The parts of a pie need colours of their own.
+    assert drawn("```mermaid\npie title Pets\n  \"Dogs\" : 3\n  \"Cats\" : 1\n```\n").starts_with("<div class=\"diagram\">\n<svg ")
+}
+
+test "nothing in a diagram becomes HTML or a script" {
+    let html = drawn("```mermaid\nflowchart LR\n  A[\"<script>x</script>\"] --> B[\"<img src=x onerror=y>\"]\n  click A \"javascript:x\"\n  click B call x()\n```\n")
+    assert html.starts_with("<div class=\"diagram\">\n<svg ") && !html.contains("<script") && !html.contains("<img") && !html.contains("javascript:") && !html.contains("<a ")
+}
+
+test "a diagram that can't be drawn stays code, and is reported" {
+    let bad: Vec<(str, str)> = [
+        ("```mermaid\nflowchart LR\n  A[oops --> B\n```\n", "3:3"), ("```mermaid\ngantt\n  title X\n```\n", "2:1"), ("```mermaid\n```\n", "1:1"),
+        ("- a\n\n  ```mermaid\n  flowchart LR\n    A[oops --> B\n  ```\n", "5:5"), ("> ```mermaid\n> mindmap\n> ```\n", "2:3"), ("```mermaid\r\nflowchart LR\r\n  A[é😀 --> B\r\n```\r\n", "3:3"),
+    ]
+    for b in bad {
+        assert drawn(b.0) == noted(b.0)
+        let found = check_diagrams("a.md", b.0, 1)
+        assert found.len() == 1 && found[0].code == "bad-diagram"
+        if found[0].at is .Some(at) { std.test.assert_eq(b.0, "${at.line}:${at.column}", b.1) }
+    }
+    std.test.assert_eq("gantt", check_diagrams("a.md", bad[1].0, 1)[0].message, "readers would see this diagram as code, because Bloodleaf can't draw `gantt`")
+    for good in [DIAGRAM, "```text\ngantt\n```\n", "```\nmermaid\n```\n", "`mermaid`\n"] { assert check_diagrams("a.md", good, 1).is_empty() }
+}
+
+test "odd diagrams never trap, and every one is drawn or reported" {
+    let pieces = ["flowchart LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "classDiagram\n", "pie\n", "  A", " --> ", "-->|", "|", "[", "]", "{", "}", "((", "))", "\"", "é😀", "&amp;", "<b>", "\n", "\n  ", "B: ", "subgraph ", "end\n", "->>", ": 3\n", "%%{init: ", "---\n", "style A fill:#", ";", "note ", "[*]", "~", "`", "\\", "\t", "classDef x ", ":::", "linkStyle 0 ", "loop "]
+    verify.property(seed: 2041, trials: 3_000) { mut t =>
+        let code = pieces[t.pick(5)].clone()
+        for _ in 0..t.pick(14) { code.push(pieces[t.pick(pieces.len())]) }
+        let body = "```mermaid\n$code\n```\n"
+        let html = drawn(body)
+        let last = position(body, body.len).line
+        let found = check_diagrams("a.md", body, 1)
+        (html.starts_with("<div class=\"diagram\">\n<svg ") == found.is_empty() || code.contains("```")) && found.all({ p => p.at is .Some(at) && at.line <= last })
+    }
+}
+
+test "only pages have drawings, and only with the setting" {
+    provide { std.sys.MemFs } {
+        traceable([
+            ("site.toml", "title = \"S\"\nmarkdown.diagrams = true\nextra = { menu = [], author = { name = \"Ann\" } }\n"),
+            ("content/index.md", "+++\ntitle = \"Home\"\n+++\nHi\n\n$DIAGRAM\nEnd\n"),
+        ])?
+        std.test.assert_eq("Write & send", places_of("/", "Write & send"), "templates/page.html:8 content/index.md:8")
+        std.test.assert_eq("yes", places_of("/", "yes"), "templates/page.html:8 content/index.md:8")
+        std.test.assert_eq("Later", places_of("/", "Later"), "templates/page.html:8 content/index.md:9")
+        std.test.assert_eq("End", places_of("/", "End"), "templates/page.html:8 content/index.md:14")
+    }
+    assert noted(DIAGRAM).starts_with("<pre><code class=\"language-mermaid\">")
+}

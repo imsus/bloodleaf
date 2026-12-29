@@ -43,7 +43,7 @@ test "copies leave the name out, and trace finds the text after it" {
     let html = render_markdown(body, false, note_words()).text
     let shown = shown_text(html, .Shown)
     let all = spots(shown, "last words")
-    assert markdown_line(body, solid_before(html, shown.places[all[0]]), false, note_words()) == 6
+    assert markdown_line(body, solid_before(html, shown.places[all[0]]), false, note_words(), false) == 6
 }
 
 test "names never break a page" {

@@ -1,0 +1,133 @@
+/// Drawings for code blocks in the language `mermaid`. The only file that calls `mermaid`, which writes the SVG.
+/// Its colours are fixed, so they become the colour of the text around the drawing, and names for CSS.
+namespace bloodleaf
+
+priv const DIAGRAM_START: str = "<pre><code class=\"language-mermaid\">"
+
+/// What a colour is for. `red` makes a colour that nobody uses, and `hex` is how `mermaid` writes it, to find it again.
+priv struct Ink { red: f32, hex: str, class: str, attributes: str }
+
+priv const TEXT: Ink = Ink { red: 0.0, hex: "#00ff27", class: "diagram-text", attributes: "currentColor" }
+priv const BOX: Ink = Ink { red: 0.2, hex: "#7cff27", class: "diagram-box", attributes: "currentColor\" fill-opacity=\"0.08" }
+priv const GROUP: Ink = Ink { red: 0.4, hex: "#aaff27", class: "diagram-group", attributes: "currentColor\" fill-opacity=\"0.05" }
+priv const BORDER: Ink = Ink { red: 0.6, hex: "#cbff27", class: "diagram-border", attributes: "currentColor" }
+priv const LINE: Ink = Ink { red: 0.8, hex: "#e7ff27", class: "diagram-line", attributes: "currentColor" }
+/// The colour of the page itself.
+priv const PAPER: Ink = Ink { red: 1.0, hex: "#ffff27", class: "", attributes: "none" }
+
+pub fn Ink.colour(i: Ink) -> color.Rgba { color.Rgba { r: i.red, g: 1.0, b: 0.02, a: 1.0 } }
+
+/// Puts a drawing in place of each diagram. One with a mistake stays code, and `check_diagrams` reports it.
+priv fn with_diagrams(html: str) -> str {
+    let out = ""
+    let rest = html.clone()
+    loop {
+        let parts = rest.split_once(DIAGRAM_START) ?? break
+        let block = parts.after.split_once(CODE_END) ?? break
+        out.push(parts.before)
+        if drawing(unescaped(block.before)) is .Some(svg) { out.push("<div class=\"diagram\">\n$svg\n</div>") } else { out.push("$DIAGRAM_START${block.before}$CODE_END") }
+        rest = block.after.clone()
+    }
+    out.push(rest)
+    out
+}
+
+/// The `<svg>` for a diagram, or nothing when it has a mistake.
+priv fn drawing(code: str) -> Option<str> {
+    try { .Some(draw(code)?) } catch {
+        mermaid.Error.Empty | mermaid.Error.UnsupportedDiagram { .. } | mermaid.Error.Syntax { .. } | mermaid.Error.LimitExceeded { .. } => .None
+    }
+}
+
+priv fn draw(code: str) -> str fails { mermaid.Error } {
+    let svg = mermaid.render_svg_bare(code, mermaid.Style {
+        text: TEXT.colour(), muted: TEXT.colour(), surface: PAPER.colour(), surface_border: BORDER.colour(), node_fill: BOX.colour(), node_border: BORDER.colour(),
+        line: LINE.colour(), cluster_fill: GROUP.colour(), cluster_border: BORDER.colour(), label_bg: PAPER.colour(),
+    })?
+    for ink in [TEXT, BOX, GROUP, BORDER, LINE, PAPER] {
+        for part in ["fill", "stroke"] {
+            let class = if ink.class.is_empty() { "" } else { "class=\"${ink.class}\" " }
+            svg = svg.replace("$part=\"${ink.hex}\"", "$class$part=\"${ink.attributes.replace("fill-", "$part-")}\"")
+        }
+    }
+    svg.trim_end().clone()
+}
+
+/// Reports the diagrams that readers would see as code. `body_line` is the line of the file where `body` starts.
+priv fn check_diagrams(file: str, body: str, body_line: u64) -> Vec<Problem> {
+    let out: Vec<Problem> = []
+    if !body.contains("mermaid") { return out }
+    md.parse_events(body, .Gfm, { batch, mut _ =>
+        for i in 0..batch.events.len {
+            let .Code { info, text } = batch.events[i] else { continue }
+            if !is_diagram(info.slice(batch.text)) { continue }
+            let code = std.text.from_utf8_slice(text.slice(batch.text)) ?? ""
+            let (line, message, fix) = try { draw(code)?; continue } catch { e => words_for(e) }
+            // An empty one has no line of its own.
+            let place = if code.trim().is_empty() { batch.sources[i].start } else { batch.source_span(line_in(code, text, line)).start }
+            let at = position(body, place)
+            out.push(Problem { code: "bad-diagram", file: file.clone(), at: .Some(Position { line: body_line - 1 + at.line, column: at.column }), message, fix: .Some(fix) })
+        }
+    })
+    out
+}
+
+/// `md` takes the first word after the ``` as the language.
+priv fn is_diagram(info: [u8]) -> bool { (std.text.from_utf8_slice(info) ?? "").trim().split(" ")[0] == "mermaid" }
+
+/// Where the text of this line starts, counted from 1.
+priv fn line_in(code: str, text: md.Span, line: u64) -> md.Span {
+    let start = 0u64
+    for _ in 1..line {
+        let (_, next) = line_end(code, start)
+        if next >= code.len { break }
+        start = next
+    }
+    let (end, _) = line_end(code, start)
+    let at = std.num.min(after_blanks(code, start), std.num.max(end, start + 1) - 1)
+    md.Span { start: text.start + at, end: text.start + at + 1 }
+}
+
+priv const NO_DRAWING: str = "readers would see this diagram as code"
+
+priv fn words_for(e: mermaid.Error) -> (u64, str, str) {
+    match e {
+        .Empty => (1, "this diagram is empty", "write a diagram in it, or delete it")
+        .UnsupportedDiagram { header, line, .. } => (line.to_u64(), "$NO_DRAWING, because Bloodleaf can't draw `$header`", "start it with flowchart, sequenceDiagram, stateDiagram-v2, classDiagram or pie. To show it as code, write `text` instead of `mermaid`")
+        .Syntax { line, message, .. } => (line.to_u64(), "$NO_DRAWING: $message", "correct this line. The language is at https://mermaid.js.org")
+        .LimitExceeded { line, .. } => (line.to_u64(), "$NO_DRAWING, because it is too big", "make two diagrams of it")
+    }
+}
+
+/// The line of the code that the `wanted`th letter of the drawing comes from. The drawing has its texts in
+/// another order, so this looks for the text.
+priv fn diagram_line(code: str, svg: str, wanted: u64) -> u64 {
+    let seen = 0u64
+    for part in svg.split("</text>") {
+        let label = part.split(">")
+        let text = unescaped(label[label.len() - 1].clone())
+        seen += solid(text)
+        if seen > wanted { return line_with(code, text.trim()) }
+    }
+    0
+}
+
+/// The first line with exactly these words, or else with these letters.
+priv fn line_with(code: str, text: str) -> u64 {
+    let found: Option<u64> = .None
+    let n = 0u64
+    for line in code.split("\n") {
+        let b: [u8] = line
+        let from = 0u64
+        loop {
+            let at = from + (place_of(line[from..line.len], text) ?? break)
+            let end = at + text.len
+            if (at == 0 || !is_word_byte(b[at - 1])) && (end >= b.len || !is_word_byte(b[end])) { return n }
+            if found is .None { found = .Some(n) }
+            from = end
+            if text.is_empty() { break }
+        }
+        n += 1
+    }
+    found ?? 0
+}

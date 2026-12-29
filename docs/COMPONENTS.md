@@ -1,6 +1,6 @@
 # Built-in components (0.12)
 
-The design. Built so far: the three tags, notes, captions and toggles.
+The design. Built so far: the three tags, notes, captions, toggles and diagrams.
 
 ## The idea
 
@@ -208,8 +208,10 @@ build, so visitors need no JavaScript and we need no browser.
 - The Markdown copy of a page keeps the text of the diagram.
 
 Tried on 2026-12-29 with the package of 0.0.24: flowchart, sequence, state, pie and class diagrams work, `gantt` and `erDiagram` don't. A
-`<script>` in a label comes out as text. To measure when building: the time, and the size of the program. To look at: what a screen
-reader says, and `trace` for the words in a drawing.
+`<script>` in a label comes out as text. 
+**Built.** Measured on 2026-12-29: 0.1 milliseconds for a small flowchart, and the program is 4.9 MB instead of 4.3. The words are text, so a
+screen reader reads them, in the order of the drawing. `trace` finds the first line with the same words. Feeds keep the code, because
+many programs that show them leave out SVG.
 
 ## Later
 

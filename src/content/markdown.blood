@@ -415,7 +415,7 @@ priv fn solid(text: str) -> u64 {
 
 /// Which line of `body`, from 0, has the visible text that comes after `wanted` bytes without blanks. The
 /// events of `md` have the same text in the same order as its HTML, which has no places.
-priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool, words: Vec<str>) -> u64 {
+priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool, words: Vec<str>, diagrams: bool) -> u64 {
     let w = Walk { wanted, tags: unsafe_html, seen: 0, line: 0, raw_at: 0, raw_line: 0, found: .None }
     // Readers don't see the own names of headings, and see other words for notes, captions and toggles.
     let unnamed = as_read(body, our_syntax(body, unsafe_html), words)
@@ -433,6 +433,16 @@ priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool, words: Vec<str>
                 .Raw { text } if unsafe_html => {
                     w.line = 0
                     w.html_words(std.text.from_utf8_slice(text.slice(batch.text)) ?? "")
+                    w.settle(batch, unnamed, text, 0)
+                }
+                .Code { info, text } if diagrams && is_diagram(info.slice(batch.text)) => {
+                    w.line = 0
+                    let code = std.text.from_utf8_slice(text.slice(batch.text)) ?? ""
+                    if drawing(code) is .Some(svg) {
+                        let all = solid_before(svg, svg.len)
+                        if w.seen + all > w.wanted { w.line = diagram_line(code, svg, w.wanted - w.seen) }
+                        w.seen += all
+                    } else { w.words(text.slice(batch.text)) }
                     w.settle(batch, unnamed, text, 0)
                 }
                 .Code { text, .. } | .Raw { text } => {

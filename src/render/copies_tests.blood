@@ -67,7 +67,7 @@ test "dev serves a copy as Markdown, without the reload script" {
 test "copying never traps, and changes nothing but addresses" {
     let urls: Map<str, str> = Map.new()
     urls.insert("blog/b.md", "/blog/b/")
-    let config = Config { title: "T", language: "en", address: .None, unsafe_html: false, copies: true, highlight: false, tags_per_page: .None, notes: note_words(), extra: .None }
+    let config = Config { title: "T", language: "en", address: .None, unsafe_html: false, copies: true, highlight: false, diagrams: false, tags_per_page: .None, notes: note_words(), extra: .None }
     verify.property(seed: 2030, trials: 3_000) { mut t =>
         let text = ""
         for _ in 0..t.pick(14) { text.push(MD_PIECES[t.pick(41)]); if t.pick(4) == 0 { text.push("[z](b.md)") } }

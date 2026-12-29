@@ -16,6 +16,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 - **Toggles in Markdown:** text between `<details>` and `</details>` opens with a click, as on GitHub. You no longer have to allow
   all HTML for this. [How to write one](https://imsus.github.io/bloodleaf/markdown/#toggles).
 - **Captions:** an image in a paragraph of its own shows its title below it. [How to add one](https://imsus.github.io/bloodleaf/files/#adding-a-caption).
+- **Diagrams in Markdown:** with `diagrams = true` under `[markdown]`, a code block in the language `mermaid` becomes a drawing, without a
+  script for your visitors. [Which kinds there are](https://imsus.github.io/bloodleaf/markdown/#diagrams).
 - **`check` finds two more mistakes:** a kind of note that doesn't exist, and the tag of a component in Markdown, such as `<x-card>`.
   Your readers would see both as text.
 

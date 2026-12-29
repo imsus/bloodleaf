@@ -176,6 +176,62 @@ These are all the classes:
 Bloodleaf knows Blood, C, C++, diff, HTML, JavaScript, JSON, Kotlin, Objective-C, Python, Rust, shell, SQL, SVG, Swift, TOML,
 TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
 
+## Diagrams
+
+[Since v0.12.0] To show how things hang together, describe a diagram in a few lines, and Bloodleaf draws it. First turn this on in
+`site.toml`:
+
+```toml
+[markdown]
+diagrams = true
+```
+
+Then write a code block with the language `mermaid`, as on GitHub:
+
+````markdown
+```mermaid
+flowchart LR
+  A[Write] --> B{Mistakes?}
+  B -->|no| C[Publish]
+  B -->|yes| A
+```
+````
+
+The drawing is part of the page, so your visitors need no script. It has the colour of the text around it, so it also works on a dark
+page.
+
+Bloodleaf can draw these kinds. The [documentation of Mermaid](https://mermaid.js.org) shows how to write each of them:
+
+| First line | Shows |
+| --- | --- |
+| `flowchart LR` | Steps and choices, from left to right. `TD` goes from top to bottom |
+| `sequenceDiagram` | Who says what to whom, one after the other |
+| `stateDiagram-v2` | The states that something can be in |
+| `classDiagram` | Kinds of things, and what they have in common |
+| `pie` | The parts of a whole |
+
+Other kinds, such as `gantt`, and diagrams with a mistake stop the build. To show one as code, write `text` instead of `mermaid`.
+
+Feeds and the Markdown copies of your pages keep the lines that you wrote. So does [`markdown()`](templates.md) in a template.
+
+### Giving diagrams a style
+
+A wide drawing doesn't fit on a phone until your CSS lets it shrink:
+
+```css
+.diagram svg { max-width: 100%; height: auto; }
+```
+
+A drawing follows the `color` of your page. To give it colours of its own, set them here:
+
+```css
+.diagram { color: #92400e; }
+.diagram-box { fill: #fde68a; fill-opacity: 1; }
+.diagram-text { fill: #1c1917; }
+```
+
+`diagram-group` is the area around several boxes, and `diagram-border` and `diagram-line` are the lines.
+
 ## HTML in Markdown {#html}
 
 By default, readers see HTML in your Markdown as text. That is almost never what you want, so the build stops when it finds a

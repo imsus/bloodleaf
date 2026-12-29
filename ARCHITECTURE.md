@@ -71,6 +71,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | `notes.blood` | Turns a quote that starts with `[!NOTE]` into a note. `markdown.blood` calls it before and after `md` | none |
 | `captions.blood`, `toggles.blood` | The same for an image with a title, and for `<details>` | none |
 | `highlight.blood` | Colours in code blocks. The only file that calls `syntax`, which Blood ships and which saves us a lexer for each language. HTML is our own | none |
+| `diagrams.blood` | Drawings for code blocks in the language `mermaid`. The only file that calls `mermaid`, which Blood ships. Reading diagrams and finding a place for each part is a program of its own, and the other way is a large script for each visitor. It makes Bloodleaf 0.6 MB bigger. `color` is only there because `mermaid` wants its colours in it | none |
 | `leftover.blood` | Find code from other generators and blocked HTML that readers would see. `markdown.blood` calls it for each block | none |
 | `hidden.blood` | Finds characters that only programs would read | none |
 | `html.blood` | Splits HTML into tags and texts, finds links and comments | none |

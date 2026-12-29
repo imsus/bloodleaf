@@ -223,6 +223,11 @@ So that agents can find the copy, link to it in the `<head>` of your layout. New
 With `highlight`, code blocks that name their language are prepared for colours. Bloodleaf marks the parts
 of the code, and your stylesheet gives them their colours. [Writing Markdown](markdown.md#code-blocks) shows how.
 
+### Drawing diagrams
+
+With `diagrams = true`, code blocks in the language `mermaid` become drawings. This is off at first, because your site may
+already have a script for them. [Diagrams](markdown.md#diagrams) shows how to write one.
+
 ### Allowing HTML
 
 By default, HTML in your Markdown shows up as text. This keeps a site safe when others write for it. If you trust everyone
@@ -239,6 +244,7 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 | `tags.per_page` | How many pages the page of a tag lists. See [Splitting the pages of tags](tags.md#splitting-the-pages-of-tags) |
 | `markdown.copies` | `true` also publishes each page as Markdown |
 | `markdown.highlight` | `true` prepares code blocks for colours |
+| `markdown.diagrams` | `true` draws code blocks in the language `mermaid`. See [Diagrams](markdown.md#diagrams) |
 | `markdown.notes` | The words above notes. See [Changing the words](markdown.md#changing-the-words) |
 | `markdown.unsafe_html` | `true` allows HTML and every kind of link in Markdown |
 
@@ -766,6 +772,62 @@ These are all the classes:
 
 Bloodleaf knows Blood, C, C++, diff, HTML, JavaScript, JSON, Kotlin, Objective-C, Python, Rust, shell, SQL, SVG, Swift, TOML,
 TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
+
+## Diagrams
+
+To show how things hang together, describe a diagram in a few lines, and Bloodleaf draws it. First turn this on in
+`site.toml`:
+
+```toml
+[markdown]
+diagrams = true
+```
+
+Then write a code block with the language `mermaid`, as on GitHub:
+
+````markdown
+```mermaid
+flowchart LR
+  A[Write] --> B{Mistakes?}
+  B -->|no| C[Publish]
+  B -->|yes| A
+```
+````
+
+The drawing is part of the page, so your visitors need no script. It has the colour of the text around it, so it also works on a dark
+page.
+
+Bloodleaf can draw these kinds. The [documentation of Mermaid](https://mermaid.js.org) shows how to write each of them:
+
+| First line | Shows |
+| --- | --- |
+| `flowchart LR` | Steps and choices, from left to right. `TD` goes from top to bottom |
+| `sequenceDiagram` | Who says what to whom, one after the other |
+| `stateDiagram-v2` | The states that something can be in |
+| `classDiagram` | Kinds of things, and what they have in common |
+| `pie` | The parts of a whole |
+
+Other kinds, such as `gantt`, and diagrams with a mistake stop the build. To show one as code, write `text` instead of `mermaid`.
+
+Feeds and the Markdown copies of your pages keep the lines that you wrote. So does [`markdown()`](templates.md) in a template.
+
+### Giving diagrams a style
+
+A wide drawing doesn't fit on a phone until your CSS lets it shrink:
+
+```css
+.diagram svg { max-width: 100%; height: auto; }
+```
+
+A drawing follows the `color` of your page. To give it colours of its own, set them here:
+
+```css
+.diagram { color: #92400e; }
+.diagram-box { fill: #fde68a; fill-opacity: 1; }
+.diagram-text { fill: #1c1917; }
+```
+
+`diagram-group` is the area around several boxes, and `diagram-border` and `diagram-line` are the lines.
 
 ## HTML in Markdown {#html}
 
@@ -3408,6 +3470,7 @@ These are about the files in `content/`.
 | `bad-alias` | An address in `aliases` doesn't start with `/`, doesn't end with `/` or `.html`, or has a character that can't be in an address |
 | `alias-taken` | A page or file still uses an address in `aliases`. See [Moving pages](pages.md#old-addresses) |
 | `tag-spelling` | Two pages write the same tag in different ways, such as `Garden` and `garden` |
+| `bad-diagram` | A diagram has a mistake, or is of a kind that Bloodleaf can't draw. See [Diagrams](markdown.md#diagrams) |
 | `bad-note` | A quote starts with a kind of note that doesn't exist, or with text on the same line. See [Notes](markdown.md#notes) |
 | `bad-toggle` | A `<details>` in Markdown isn't complete, or has something else in it. See [Toggles](markdown.md#toggles) |
 | `comment-visible` | Readers would see this HTML comment as text |
@@ -3590,6 +3653,7 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 - **Your own settings** go under `[extra]`, in a page or in `site.toml`. Templates read them as `page.extra` and `site.extra`.
 - **HTML, scripts and `<x-…>` tags** go in templates. In Markdown they show up as text. A note there is a quote that starts
   with `[!WARNING]` on its own line. `<details>` with a `<summary>` works too, with an empty line after it.
+- With `diagrams = true` under `[markdown]`, a ```` ```mermaid ```` block becomes a drawing: flowchart, sequence, state, class or pie.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.
 - **An address** comes from the name of the file. When you rename a page, keep the old address in `aliases`.
 - **Promises and evidence** are the owner's checks on what pages say. When one fails, correct the page. If the check

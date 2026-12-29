@@ -41,7 +41,7 @@ The examples and the times on the homepage come from `scripts/homepage.sh`, whic
 - **Report every problem at once**, as a `Problem` with a file, a line and a fix. Its `code` never changes
   once it is released.
 - **No new dependencies** without a reason in ARCHITECTURE.md. Only `markdown.blood` calls `md`, only
-  `yaml.blood` calls `yaml`, and only `highlight.blood` calls `syntax`.
+  `yaml.blood` calls `yaml`, only `highlight.blood` calls `syntax`, and only `diagrams.blood` calls `mermaid`.
 - **A folder in `src/` only uses the ones before it:** core, content, site, render, output, checks, review, commands. When
   two need the same thing, move it to the first of them. `scripts/check.sh` looks.
 - **Don't build for later.** No options, layers or plugins that nothing uses yet.

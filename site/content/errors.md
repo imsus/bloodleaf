@@ -29,6 +29,7 @@ These are about the files in `content/`.
 | `bad-alias` | [Since v0.5.0] An address in `aliases` doesn't start with `/`, doesn't end with `/` or `.html`, or has a character that can't be in an address |
 | `alias-taken` | [Since v0.5.0] A page or file still uses an address in `aliases`. See [Moving pages](pages.md#old-addresses) |
 | `tag-spelling` | [Since v0.3.0] Two pages write the same tag in different ways, such as `Garden` and `garden` |
+| `bad-diagram` | [Since v0.12.0] A diagram has a mistake, or is of a kind that Bloodleaf can't draw. See [Diagrams](markdown.md#diagrams) |
 | `bad-note` | [Since v0.12.0] A quote starts with a kind of note that doesn't exist, or with text on the same line. See [Notes](markdown.md#notes) |
 | `bad-toggle` | [Since v0.12.0] A `<details>` in Markdown isn't complete, or has something else in it. See [Toggles](markdown.md#toggles) |
 | `comment-visible` | Readers would see this HTML comment as text |

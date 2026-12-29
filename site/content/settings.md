@@ -122,6 +122,11 @@ So that agents can find the copy, link to it in the `<head>` of your layout. New
 [Since v0.4.0] With `highlight`, code blocks that name their language are prepared for colours. Bloodleaf marks the parts
 of the code, and your stylesheet gives them their colours. [Writing Markdown](markdown.md#code-blocks) shows how.
 
+### Drawing diagrams
+
+[Since v0.12.0] With `diagrams = true`, code blocks in the language `mermaid` become drawings. This is off at first, because your site may
+already have a script for them. [Diagrams](markdown.md#diagrams) shows how to write one.
+
 ### Allowing HTML
 
 By default, HTML in your Markdown shows up as text. This keeps a site safe when others write for it. If you trust everyone
@@ -138,6 +143,7 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 | `tags.per_page` | [Since v0.3.0] How many pages the page of a tag lists. See [Splitting the pages of tags](tags.md#splitting-the-pages-of-tags) |
 | `markdown.copies` | [Since v0.2.0] `true` also publishes each page as Markdown |
 | `markdown.highlight` | [Since v0.4.0] `true` prepares code blocks for colours |
+| `markdown.diagrams` | [Since v0.12.0] `true` draws code blocks in the language `mermaid`. See [Diagrams](markdown.md#diagrams) |
 | `markdown.notes` | [Since v0.12.0] The words above notes. See [Changing the words](markdown.md#changing-the-words) |
 | `markdown.unsafe_html` | `true` allows HTML and every kind of link in Markdown |
 
