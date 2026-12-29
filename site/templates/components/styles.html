@@ -62,30 +62,53 @@ th { color: var(--quiet); font-size: 0.9rem; font-weight: 600; }
 td:first-child code { padding: 0; background: none; white-space: nowrap; }
 
 nav ul { margin: 0; padding: 0; list-style: none; }
-nav p { margin: 0 0 0.25rem; color: var(--quiet); font-size: 0.85rem; font-weight: 600; }
+nav p, .parts p { margin: 0 0 0.25rem; color: var(--quiet); font-size: 0.85rem; font-weight: 600; }
 
 header nav { display: flex; gap: clamp(1rem, 4vw, 1.5rem); }
 header nav a { padding: 0.5rem 0; color: inherit; text-decoration: none; }
 
 .docs { display: grid; grid-template-columns: 11rem minmax(0, 46rem) 13rem; justify-content: space-between; gap: 3rem; margin-top: 3rem; }
 .menu, .parts { position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; }
-/* Room for the outline of a link, which a box that scrolls cuts off. */
-.docs .menu { margin: 0 -6px; padding: 0 6px; }
-.docs .menu div + div { margin-top: 1.5rem; }
-.menu a, .parts a, .bar a { color: inherit; text-decoration: none; }
-.parts a { color: var(--quiet); }
-.docs .menu a { display: block; padding: 0.25rem 0; }
-.menu [aria-current] { color: var(--accent); font-weight: 600; }
+/* A link has room around it for its background. The words stay in line with the logo. */
+.docs .menu { margin: 0 -0.65rem; font-size: 0.97rem; line-height: 1.4; scrollbar-width: thin; }
+.docs .menu div + div { margin-top: 1.4rem; }
+.docs .menu p { margin: 0 0 0 -0.1rem; padding: 0.3rem 0.65rem; color: var(--text); }
+.menu a, .parts a, .bar a { color: var(--quiet); text-decoration: none; }
+.docs .menu ul a { display: block; padding: 0.35rem 0.65rem 0.35rem 2.05rem; border-radius: 6px; }
+.docs .menu a:focus-visible { outline-offset: -2px; }
+.docs .menu [aria-current] { background: color-mix(in srgb, var(--accent) 11%, var(--back)); color: var(--accent); font-weight: 600; }
 /* Marks the part you are reading, in browsers that can do that without a script. */
 .parts ul { scroll-target-group: auto; }
 .parts a:target-current { color: var(--accent); font-weight: 600; }
 .parts { padding-left: 1.25rem; border-left: 1px solid var(--line); font-size: 0.95rem; line-height: 1.4; }
+.parts p { color: var(--text); }
 .parts a { display: block; padding: 0.3rem 0; }
-.bar { display: none; position: sticky; top: 0; z-index: 1; gap: 1.5rem; margin-bottom: 1.75rem; border-bottom: 1px solid var(--line); background: var(--back); }
-.bar summary { padding: 0.6rem 0; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
-.bar .menu, .bar nav { position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 3.5rem); margin: 0; padding: 0.75rem 0 1rem; border-bottom: 1px solid var(--line); background: var(--back); overflow-y: auto; overscroll-behavior: contain; }
-.bar .menu a, .bar a { display: block; padding: 0.5rem 0; }
-.bar .menu div + div { margin-top: 0.75rem; }
+
+/* What folds open has an arrow at its end, and not the triangle of the browser. */
+summary { list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::after { width: 0.85em; height: 0.85em; opacity: 0.7; transition: transform 180ms var(--ease-out); }
+[open] > summary::after { transform: rotate(180deg); }
+
+/* An icon and its words. icons.html has the icons. */
+:is(.menu p, .copy a, .turn b, header nav a)[data-icon], [data-note] > :first-child, .copy-code { display: flex; align-items: center; gap: 0.45em; }
+.menu p[data-icon]::before { color: var(--accent); }
+.copy a { width: fit-content; }
+
+/* The page you are on, and its parts. Each opens its list over the text. */
+.bar { display: none; position: sticky; top: 0; z-index: 1; align-items: center; gap: 0.75rem; margin-bottom: 1.75rem; border-bottom: 1px solid var(--line); background: var(--back); }
+.bar summary { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.95rem; }
+.bar-menu { flex: 1; min-width: 0; }
+.bar-menu summary { font-weight: 600; }
+.here { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-parts { flex: none; margin-left: auto; }
+.bar-parts summary { color: var(--quiet); }
+.bar-parts[open] summary { color: var(--text); }
+.bar nav { position: absolute; top: calc(100% + 0.5rem); right: 0; width: 18rem; max-height: calc(100dvh - 5rem); padding: 0.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--back); box-shadow: 0 12px 32px -8px rgb(42 15 26 / 0.25); overflow-y: auto; overscroll-behavior: contain; transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
+@starting-style { .bar [open] > nav { opacity: 0; transform: translateY(-6px); } }
+.bar nav a { display: block; padding: 0.5rem 0.65rem; border-radius: 6px; }
+.group { margin: 0 0 0.35rem; color: var(--accent); font-size: 0.9rem; font-weight: 600; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .intro { margin: -0.5rem 0 1.75rem; color: var(--quiet); font-size: 1.2rem; line-height: 1.5; text-wrap: pretty; }
 /* About 70 letters on a line. Code and tables keep the whole width. */
 .docs main > :is(p, ul, ol) { max-width: 38.5rem; }
@@ -106,11 +129,26 @@ header nav a { padding: 0.5rem 0; color: inherit; text-decoration: none; }
 .changes li + li { margin-top: 0.6rem; }
 .changes h2:target { color: var(--accent); }
 blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--code); }
+[data-note] { max-width: 38.5rem; margin: 1.5rem 0; padding: 0.75rem 1.15rem; border-left: 3px solid var(--kind, var(--quiet)); border-radius: 0 8px 8px 0; background: var(--code); }
+[data-note] > * { margin: 0.4rem 0 0; }
+[data-note] > :first-child { margin: 0; color: var(--kind, var(--quiet)); font-size: 0.9rem; }
+[data-note="tip"] { --kind: light-dark(#2f6a2b, #a5cf8d); }
+[data-note="important"] { --kind: var(--accent); }
+[data-note="warning"] { --kind: light-dark(#8a4b00, #f0b36a); }
+[data-note="caution"] { --kind: light-dark(#a3182b, #ff8a94); }
+.docs main > details { max-width: 38.5rem; margin: 1.25rem 0; border: 1px solid var(--line); border-radius: 8px; }
+.docs main > details > * { margin-left: 1.15rem; margin-right: 1.15rem; }
+.docs main > details > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding: 0.7rem 1.15rem; border-radius: 8px; font-weight: 600; }
+.docs main > [open] > summary + * { margin-top: 0.15rem; }
+.diagram { margin: 1.5rem 0; }
+.diagram svg { display: block; max-width: 100%; height: auto; }
+.diagram-box { fill: var(--accent); }
 .copy { margin-top: 3.5rem; font-size: 0.95rem; }
-.turn { display: flex; justify-content: space-between; gap: 1.5rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
-.turn a { font-weight: 600; text-decoration: none; }
+.turn { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem; }
+.turn a { padding: 0.8rem 1.15rem; border: 1px solid var(--line); border-radius: 8px; font-weight: 600; line-height: 1.4; text-decoration: none; }
 .turn span { display: block; color: var(--quiet); font-size: 0.9rem; font-weight: 400; }
-.turn .on { margin-left: auto; text-align: right; }
+.turn .on { grid-column: 2; text-align: right; }
+.turn .on b { flex-direction: row-reverse; }
 
 .lead, .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 3rem; }
 .lead { align-items: center; margin: 3rem 0 0; }
@@ -120,6 +158,8 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .lead pre { font-size: 0.78rem; white-space: pre-wrap; }
 /* The command is there to copy, so the button always shows. */
 .lead .code .copy-code { top: 0.65rem; opacity: 1 !important; }
+/* The command needs the room. */
+.lead .code .copy-code::before { display: none; }
 .lead .code pre { padding-right: 4.35rem; }
 .lead .code code { padding-right: 0; }
 .actions .time { margin-left: -1rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
@@ -289,15 +329,20 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
 
 /* A finger has no hover, and a tap would leave it on. */
 @media (hover: hover) and (pointer: fine) {
-  .menu a, .parts a, .bar a, header nav a { transition: color 120ms ease; }
-  header nav a:hover, .menu a:hover, .parts a:hover, .bar a:hover { color: var(--accent); }
-  .turn a:hover, .docs main a[href*="/changelog/#v"]:hover { text-decoration: underline; }
+  .menu a, .parts a, .bar a, header nav a, .turn a { transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease; }
+  header nav a:hover, .parts a:hover { color: var(--accent); }
+  .menu a:not([aria-current]):hover, .bar nav a:not([aria-current]):hover, .docs main > details > summary:hover { background: var(--code); color: var(--text); }
+  .bar-parts summary:hover { color: var(--text); }
+  .turn a:hover { border-color: var(--accent); }
+  .docs main a[href*="/changelog/#v"]:hover { text-decoration: underline; }
   .button:hover, .cover:hover span { background: #7d0d28; }
   .choices label:hover { color: var(--text); }
   .code:not(:hover) .copy-code:not(:focus-visible, .done) { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  summary::after { transition: none; }
+  @starting-style { .bar [open] > nav { transform: none; } }
   .button:active, .copy-code:active, .choices label:active, .cover:active span { transform: none; }
   .panel :is(code, .mini) { transform: none !important; }
 }
@@ -329,8 +374,13 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   .bar, .bar:not(:has(.bar-parts)) { display: flex; }
   .bar-menu { display: block; }
   /* From one edge of the screen to the other. */
-  .bar, .bar .menu, .bar nav { margin-left: calc(-1 * var(--side)); margin-right: calc(-1 * var(--side)); padding-left: var(--side); padding-right: var(--side); }
-  .bar .menu, .bar nav { margin: 0; }
+  .bar { margin-left: calc(-1 * var(--side)); margin-right: calc(-1 * var(--side)); padding: 0 var(--side); }
+  .bar .menu, .bar nav { top: calc(100% + 1px); left: 0; width: auto; max-height: calc(100dvh - 9rem); margin: 0; padding: 0.75rem calc(var(--side) - 0.65rem) 1rem; border-width: 0 0 1px; border-radius: 0 0 14px 14px; }
+  .docs .bar .menu ul a { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+  .bar nav a { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+  /* The text steps back while a list is open. */
+  .bar::before { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 100vh; background: rgb(23 15 19 / 0.45); opacity: 0; pointer-events: none; transition: opacity 160ms var(--ease-out); }
+  .bar:has([open])::before { opacity: 1; pointer-events: auto; }
   .home .text, .home .text > ul { grid-template-columns: minmax(0, 1fr); }
   .home .text > :is(pre, .code) { grid-column: 1; grid-row: auto; margin: 0.5rem 0 1rem; }
   .lead, .pair, .film { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
@@ -345,6 +395,8 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   /* The search fills the screen, above the keyboard. */
   .search { width: 100%; max-width: none; height: var(--visible, 100dvh); max-height: none; margin: 0; padding: env(safe-area-inset-top) 0 0; border: 0; border-radius: 0; }
   header nav { gap: 0.9rem; font-size: 0.95rem; }
+  /* No room for them next to the words. */
+  header nav [data-icon]::before { display: none; }
   header nav a { padding: 0.6rem 0; }
   table, tbody, tr, td { display: block; }
   thead { display: none; }

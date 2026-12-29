@@ -4,8 +4,18 @@ document.addEventListener('touchstart', () => {}, { passive: true })
 // The two lists at the top of a page on a phone. A link can lead to this same page, so nothing else would close them.
 const lists = document.querySelectorAll('.bar details')
 const closeLists = () => { for (const list of lists) list.open = false }
-document.addEventListener('click', (e) => { if (!e.target.closest('.bar') || e.target.closest('.bar a')) closeLists() })
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLists() })
+document.addEventListener('click', (e) => { if (!e.target.closest('.bar details') || e.target.closest('.bar a')) closeLists() })
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return
+  // Someone with a keyboard goes on from the button of the list, and not from a link that is gone.
+  document.activeElement.closest('.bar [open]')?.querySelector('summary').focus()
+  closeLists()
+})
+// The menu is longer than a phone, so it opens at the page you are on.
+document.querySelector('.bar-menu')?.addEventListener('toggle', (e) => {
+  const list = e.target.querySelector('nav'), here = list.querySelector('[aria-current]')
+  if (e.target.open && here) list.scrollTop = here.offsetTop - list.clientHeight / 2
+})
 
 // A button on each code block that copies it. Without this script, the page only lacks the buttons.
 if (navigator.clipboard) {
@@ -19,9 +29,11 @@ if (navigator.clipboard) {
     // Screen readers say the new text after a click.
     button.setAttribute('aria-live', 'polite')
     button.textContent = 'Copy'
+    button.dataset.icon = 'copy'
     let timer
     const say = (text) => {
       button.textContent = text
+      button.dataset.icon = text === 'Copied' ? 'check' : 'copy'
       button.classList.toggle('done', text !== 'Copy')
       clearTimeout(timer)
       if (text !== 'Copy') timer = setTimeout(say, 1500, 'Copy')

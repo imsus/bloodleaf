@@ -2,6 +2,7 @@
 
 @section('body')
 @set(parts = page.headings.where('level', 2))
+@set(item = site.extra.menu.where('url', page.url).first())
 <div class="docs">
   <x-menu :here="page.url" />
   {{-- Here and not in page.js, so that the menu is in its place before anyone sees the page. --}}
@@ -26,27 +27,28 @@
     {{-- Without room for the lists beside the text, they fold open from here, and this stays in view. --}}
     <div class="bar">
       <details class="bar-menu" name="bar">
-        <summary>Menu</summary>
+        <summary data-icon="menu"><span class="unseen">Menu, now at </span><span class="here">{{ item.name ?? page.title }}</span></summary>
         <x-menu :here="page.url" />
       </details>
       @if(parts.count() > 2)
       <details class="bar-parts" name="bar">
         <summary>On this page</summary>
-        <nav aria-label="On this page"><x-contents :headings="parts" /></nav>
+        <x-contents :page="page" :to="2" />
       </details>
       @endif
     </div>
+    @isset(item.group)<p class="group">{{ item.group }}</p>@endisset
     <h1>{{ page.title }}</h1>
     @isset(page.extra.description)<p class="intro">{{ page.extra.description }}</p>@endisset
     {{ page.content }}
-    @isset(page.markdown)<p class="copy"><a href="{{ page.markdown }}">This page as Markdown</a></p>@endisset
+    @isset(page.markdown)<p class="copy"><a href="{{ page.markdown }}" data-icon="markdown">This page as Markdown</a></p>@endisset
     <x-turn :here="page.url" />
   </main>
   @if(parts.count() > 2)
-  <nav class="parts" aria-label="On this page">
+  <div class="parts">
     <p>On this page</p>
-    <x-contents :headings="parts" />
-  </nav>
+    <x-contents :page="page" :to="2" />
+  </div>
   @endif
 </div>
 @endsection

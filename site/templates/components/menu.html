@@ -5,7 +5,7 @@
   @if(here != '/' || items.count() > 1)
   <div>
     {{-- One link needs no name above it. --}}
-    @if(items.count() > 1)<p>{{ group }}</p>@endif
+    @if(items.count() > 1)<p data-icon="{{ group.slug() }}">{{ group }}</p>@endif
     <ul>
       @foreach(items as item)
       <li><a href="{{ item.url }}"@if(item.url == here) aria-current="page"@endif>{{ item.name }}</a></li>
