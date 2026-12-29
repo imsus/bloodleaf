@@ -3,7 +3,7 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://imsus.github.io/bloodleaf/changelog/) from this file.
 
-## Unreleased
+## 0.12.0 (2026-12-29)
 
 - **`<x-head>` writes the `<head>` of your pages:** the title, the description, and what search engines and previews of a link
   need. [How to use it](https://imsus.github.io/bloodleaf/components/#head). A site with its own

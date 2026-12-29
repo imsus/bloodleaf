@@ -11,7 +11,7 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 
 ## 0.12.0 {#v0.12.0}
 
-Not released yet
+29 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.12.0)
 
 - **`<x-head>` writes the `<head>` of your pages:** the title, the description, and what search engines and previews of a link
   need. [How to use it](components.md#head). A site with its own
