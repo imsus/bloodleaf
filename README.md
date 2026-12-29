@@ -9,6 +9,10 @@ Bloodleaf turns Markdown files into a website of plain HTML files. It is one pro
   not an empty space on your site.
 - **A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
 
+[![A café on New Year's Eve, with nobody at the tables](site/static/film.jpg)](https://imsus.github.io/bloodleaf/#film)
+
+**[Watch the film](https://imsus.github.io/bloodleaf/#film)**: one small change on New Year's Eve, in 90 seconds with sound.
+
 Bloodleaf is young, and versions before 1.0 can change how it works. Its tests pass on macOS with Apple silicon, and on Linux with Intel or ARM.
 
 ## Start
@@ -34,3 +38,4 @@ and [CHANGELOG.md](CHANGELOG.md) says what changed.
 ## License
 
 [MIT](LICENSE). The program also contains parts of Blood, under [its license](THIRD_PARTY.txt).
+The film is not under the MIT license: its voices were made with ElevenLabs.

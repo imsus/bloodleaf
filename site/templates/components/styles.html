@@ -178,8 +178,11 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 /* With the keyboard you go through them quickly, so then nothing moves. */
 .try:has(:focus-visible) .panel :is(code, .mini) { transition: none !important; }
 
+.film { margin: 6rem 0; }
+.film h2 { margin-top: 0; }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-top: 1.5rem; border-radius: 12px; background: var(--leaf); }
 .pair { align-items: center; margin: 6rem 0; }
-.pair h2, .home .text h2, .home > h2 { font-size: clamp(1.6rem, 3.2vw, 2.05rem); }
+.pair h2, .film h2, .home .text h2, .home > h2 { font-size: clamp(1.6rem, 3.2vw, 2.05rem); }
 .pair h2 { margin-top: 0; }
 /* The bar is part of the cell, so the table stays a table. */
 .speed { width: 100%; margin: 0; }
@@ -306,7 +309,7 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   .home .text > :is(pre, .code) { grid-column: 1; grid-row: auto; margin: 0.5rem 0 1rem; }
   .lead, .pair { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .lead { margin: 2rem 0 0; }
-  .pair { margin: 4rem 0; }
+  .film, .pair { margin: 4rem 0; }
 }
 
 /* A row becomes a small block, because two columns don't fit. */

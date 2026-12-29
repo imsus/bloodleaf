@@ -12,6 +12,14 @@
     </div>
     <x-demo />
   </section>
+  <section class="film" id="film">
+    <h2>One small change</h2>
+    <p>It is New Year's Eve, and a café has a link that leads nowhere. A short film, 90 seconds with sound.</p>
+    {{-- Nothing of the film loads before somebody plays it. --}}
+    <video src="/film.mp4" poster="/film.jpg" width="1280" height="720" preload="none" controls playsinline aria-label="One small change, a film about Bloodleaf">
+      <track kind="captions" src="/film.vtt" srclang="en" label="English">
+    </video>
+  </section>
   <section class="pair">
     <div>
       <h2>Quick after every edit</h2>
