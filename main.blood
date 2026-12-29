@@ -167,7 +167,7 @@ priv fn planned(dir: str, drafts: bool) -> (Site, Vec<Output>) needs { std.sys.F
 
 /// The finished files, without a look at where links lead. Pages are only printed when all files
 /// could be read.
-priv fn printed(dir: str, drafts: bool) -> (Site, Vec<Output>) needs { std.sys.Fs } { printed_again(dir, drafts, mut Memory.new()) }
+priv fn printed(dir: str, drafts: bool) -> (Site, Vec<Output>) needs { std.sys.Fs } { printed_again(dir, drafts, mut Memory.none()) }
 
 /// The same, without doing again what `memory` still knows.
 priv fn printed_again(dir: str, drafts: bool, mut memory: Memory) -> (Site, Vec<Output>) needs { std.sys.Fs } {
@@ -176,7 +176,7 @@ priv fn printed_again(dir: str, drafts: bool, mut memory: Memory) -> (Site, Vec<
     site.pages.retain({ p => drafts || !p.draft })
     if !site.problems.is_empty() { return (site, []) }
     if site.config is .Some(c) { memory.fill(mut site.pages, c) }
-    let outputs = plan(mut site)
+    let outputs = plan(mut site, memory.lasts || !site.promises.is_empty())
     (site, outputs)
 }
 

@@ -12,11 +12,11 @@ pub struct Part {
 
 priv fn part_url(list: str, number: u64) -> str { if number == 1 { list.clone() } else { "${list}page/$number/" } }
 
-/// The values of `page` for each part. `values` go with `PAGE_KEYS`, and are for the whole list.
+/// The values of `page` for each part. `values` go with `PAGE_KEYS`, and `whole` has them for the whole list.
 /// A list that fits on one page has one part, without `page.pager`.
-priv fn split_list(mut s: template.Store, values: Vec<template.Ref>, url: str, listed: Vec<template.Ref>, per_page: Option<u64>, config: Config) -> Vec<template.Ref> {
+priv fn split_list(mut s: template.Store, whole: template.Ref, values: Vec<template.Ref>, url: str, listed: Vec<template.Ref>, per_page: Option<u64>, config: Config) -> Vec<template.Ref> {
     let size = per_page ?? 0
-    if size == 0 || listed.len() <= size { return [s.dict(PAGE_KEYS.to_vec(), values.clone())] }
+    if size == 0 || listed.len() <= size { return [whole] }
     let count = (listed.len() - 1) / size + 1
     let urls: Vec<template.Ref> = []
     let numbers: Vec<template.Ref> = []

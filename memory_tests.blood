@@ -11,9 +11,9 @@ priv fn all_said(b: Built) -> str {
     out
 }
 
-/// Answers false when a fresh build gives something else.
+/// Answers false when a build that runs once gives something else.
 priv fn same_as_fresh(mut memory: Memory, drafts: bool) -> bool needs { std.sys.Fs } {
-    all_said(build_again("s", drafts, mut memory)) == all_said(build_again("s", drafts, mut Memory.new()))
+    all_said(build_again("s", drafts, mut memory)) == all_said(build_again("s", drafts, mut Memory.none()))
 }
 
 priv const PAGES: [str; 7] = ["index.md", "blog/index.md", "blog/a.md", "blog/b.md", "blog/c.md", "docs/index.md", "docs/d.md"]
@@ -90,5 +90,22 @@ test "only pages without a problem are remembered, and only for the same text an
         let c = Config.parse("site.toml", "title = \"S\"\n[markdown]\nunsafe_html = true\n", mut [])
         if c is .Some(c) { memory.use_settings(c) }
         assert memory.pages.is_empty()
+    }
+}
+
+priv fn keeps_html() -> bool needs { std.sys.Fs } {
+    let (site, outputs) = printed("s", false)
+    assert outputs[0].content is .Text { text } && text.contains("Words")
+    site.pages[0].content is .Some(_)
+}
+
+test "a build that runs once doesn't hold the HTML twice, unless something reads it later" {
+    provide { std.sys.MemFs } {
+        put("s/site.toml", "title = \"S\"\n")?
+        put("s/templates/page.html", LOOKS[0])?
+        put("s/content/index.md", "+++\ntitle = \"One\"\n+++\nWords\n")?
+        assert !keeps_html()
+        put("s/promises.toml", "[[promise]]\nname = \"N\"\nmust_say = [\"Words\"]\n")?
+        assert keeps_html()
     }
 }

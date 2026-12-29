@@ -5,6 +5,8 @@
 namespace bloodleaf
 
 pub struct Memory {
+    /// Something reads the pages after this build. Otherwise their HTML moves on to the templates, instead of being there twice.
+    pub lasts: bool,
     /// The settings that the pages were read with.
     priv settings: str,
     /// Where every page was published. `Page.content` has links to these.
@@ -17,10 +19,31 @@ pub struct Memory {
     priv links: Map<str, Vec<WrittenLink>>,
 }
 
-pub fn Memory.new() -> Memory { Memory { settings: "", addresses: "", pages: Map.new(), finished: Map.new(), links: Map.new() } }
+pub fn Memory.new() -> Memory { Memory { lasts: true, settings: "", addresses: "", pages: Map.new(), finished: Map.new(), links: Map.new() } }
+
+/// For a build that runs once.
+pub fn Memory.none() -> Memory {
+    let m = Memory.new()
+    m.lasts = false
+    m
+}
 
 /// What the Markdown of a page becomes.
 priv struct Content { html: str, headings: Vec<Heading> }
+
+/// What the Markdown of all pages became, for `share`.
+priv fn contents(pages: Vec<Page>) -> Vec<Content> {
+    let out: Vec<Content> = []
+    for p in pages { out.push(p.content.clone() ?? Content { html: "", headings: [] }) }
+    out
+}
+
+/// The same, and the pages don't have it any more.
+priv fn take_contents(mut pages: Vec<Page>) -> Vec<Content> {
+    let out: Vec<Content> = []
+    for i in 0..pages.len() { out.push(std.mem.take(mut pages[i].content) ?? Content { html: "", headings: [] }) }
+    out
+}
 
 /// Forgets every page that was read with other settings.
 pub fn Memory.use_settings(mut m: Memory, c: Config) {

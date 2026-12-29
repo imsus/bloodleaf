@@ -24,7 +24,8 @@ pub enum OutputContent {
 }
 
 /// All files of the site, sorted by path. Mistakes go to `site.problems`.
-pub fn plan(mut site: Site) -> Vec<Output> {
+/// With `keep`, the pages still have their HTML afterwards.
+pub fn plan(mut site: Site, keep: bool) -> Vec<Output> {
     let out: Vec<Output> = []
     let .Some(config) = site.config else { return out }
     if site.templates.is_empty() {
@@ -35,7 +36,7 @@ pub fn plan(mut site: Site) -> Vec<Output> {
         return out
     }
     site.tags = find_tags(site.dir, site.pages, mut site.problems)
-    let shared = share(config, site.pages, site.tags)
+    let shared = share(config, site.pages, site.tags, if keep { contents(site.pages) } else { take_contents(mut site.pages) })
     let found: Vec<Problem> = []
     // One mistake in a template shows up on every page that uses it.
     let seen: Map<str, u64> = Map.new()

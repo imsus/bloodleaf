@@ -9,6 +9,7 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   [Cloudflare](https://imsus.github.io/bloodleaf/cloudflare/), [Netlify](https://imsus.github.io/bloodleaf/netlify/),
   [Vercel](https://imsus.github.io/bloodleaf/vercel/), [GitLab Pages](https://imsus.github.io/bloodleaf/gitlab/) and
   [your own server](https://imsus.github.io/bloodleaf/server/). Also with `bloodleaf docs`.
+- **`build` needs less memory:** about 141 MB instead of 171 for 5,000 posts. It held the HTML of every page twice.
 
 ## 0.10.0 (2026-12-29)
 

@@ -17,6 +17,7 @@ Not released yet
   [Cloudflare](cloudflare.md), [Netlify](netlify.md),
   [Vercel](vercel.md), [GitLab Pages](gitlab.md) and
   [your own server](server.md). Also with `bloodleaf docs`.
+- **`build` needs less memory:** about 141 MB instead of 171 for 5,000 posts. It held the HTML of every page twice.
 
 ## 0.10.0 {#v0.10.0}
 

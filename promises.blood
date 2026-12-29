@@ -128,7 +128,7 @@ priv fn check_promises(site: Site, outputs: Vec<Output>) -> Vec<Problem> needs {
     let file = under(site.dir, PROMISES)
     let files: Map<str, u64> = Map.new()
     for i in 0..outputs.len() { files.insert(outputs[i].path.clone(), i) }
-    let shared = share(config, site.pages, site.tags)
+    let shared = share(config, site.pages, site.tags, contents(site.pages))
     let texts = site.promises.any({ p => !p.must_say.is_empty() || !p.must_not_say.is_empty() })
     let pages: Vec<ReadPage> = []
     for job in jobs(site, shared) {

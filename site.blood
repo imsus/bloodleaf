@@ -16,7 +16,8 @@ priv struct Shared {
 
 /// `pages` are the ones that are published. Listings are newest first, and pages without a date
 /// come last, by path.
-priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
+/// `made[i]` is what the Markdown of `pages[i]` became.
+priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>, move made: Vec<Content>) -> Shared {
     let g = globals_for(config)
     let order: Vec<u64> = []
     for i in 0..pages.len() { order.push(i) }
@@ -36,12 +37,13 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
             if is_index {
                 for j in order { if pages[j].is_in_list_of(pages[i]) { listed.push(refs[j]) } }
             }
-            let values = page_values(mut g.store, pages[i], shorts[i], config, listed)
+            let own = std.mem.replace(mut made[i], Content { html: "", headings: [] })
+            let values = page_values(mut g.store, pages[i], own, shorts[i], config, listed)
             if around[i].0 is .Some(j) { values.push(shorts[j].all) } else { values.push(nothing) }
             if around[i].1 is .Some(j) { values.push(shorts[j].all) } else { values.push(nothing) }
             // Other pages see the whole list.
             refs[i] = g.store.dict(PAGE_KEYS.to_vec(), values.clone())
-            parts[i] = split_list(mut g.store, values, pages[i].url, listed, pages[i].per_page, config)
+            parts[i] = split_list(mut g.store, refs[i], values, pages[i].url, listed, pages[i].per_page, config)
         }
     }
     let all: Vec<template.Ref> = []
@@ -58,8 +60,9 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
         let list = g.store.list(listed.clone())
         tag_list.push(g.store.dict(["title", "url", "pages"], [title, url, list]))
         let values = tag_values(mut g.store, t, config, title, url, list)
-        tag_refs.push(g.store.dict(PAGE_KEYS.to_vec(), values.clone()))
-        tag_parts.push(split_list(mut g.store, values, t.url, listed, config.tags_per_page, config))
+        let whole = g.store.dict(PAGE_KEYS.to_vec(), values.clone())
+        tag_refs.push(whole)
+        tag_parts.push(split_list(mut g.store, whole, values, t.url, listed, config.tags_per_page, config))
     }
     let title = g.store.text(config.title.clone())
     let language = g.store.text(config.language.clone())
@@ -106,14 +109,13 @@ priv fn is_index_path(path: str) -> bool {
 }
 
 /// In the order of `PAGE_KEYS`, without the last two.
-priv fn page_values(mut s: template.Store, p: Page, own: Short, config: Config, listed: Vec<template.Ref>) -> Vec<template.Ref> {
+priv fn page_values(mut s: template.Store, p: Page, move made: Content, own: Short, config: Config, listed: Vec<template.Ref>) -> Vec<template.Ref> {
     let address = if config.address is .Some(a) { s.text("$a${p.url}") } else { s.null() }
     let markdown = if copy_url(p, config) is .Some(u) { s.text(u) } else { s.null() }
     let path = s.text(p.path.clone())
     let draft = s.bool(p.draft)
-    let made = p.content ?? Content { html: "", headings: [] }
     let headings = heading_values(mut s, made.headings)
-    let content = s.html(made.html.clone())
+    let content = s.html(made.html)
     let extra = extra_value(mut s, p.extra)
     let pages = s.list(listed.clone())
     // Each page has its own, so that `trace` finds the line in this page.
@@ -169,10 +171,10 @@ priv fn toml_value(mut s: template.Store, v: toml.Value) -> template.Ref {
 }
 
 /// `page.headings`, for a table of contents. Without a name there is nothing to link to, so `url` is nothing.
-priv fn heading_values(mut s: template.Store, headings: Vec<Heading>) -> template.Ref {
+priv fn heading_values(mut s: template.Store, move headings: Vec<Heading>) -> template.Ref {
     let refs: Vec<template.Ref> = []
-    for h in headings {
-        let title = s.text(h.title.clone())
+    for h in move headings {
+        let title = s.text(h.title)
         let url = if h.name is .Some(n) && !n.is_empty() { s.text("#$n") } else { s.null() }
         let level = s.int(h.level)
         refs.push(s.dict(["title", "url", "level"], [title, url, level]))

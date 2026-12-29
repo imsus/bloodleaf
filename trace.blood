@@ -36,7 +36,7 @@ pub struct SourceLine {
 /// Follows `text` on the page `what`, or tells which files belong to `what`.
 pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems: Vec<Problem>) -> Trace needs { std.sys.Fs } {
     let out = Trace { found: [], files: [], used_by: [] }
-    let (site, outputs) = printed(dir, drafts)
+    let (site, outputs) = printed_again(dir, drafts, mut Memory.new())
     for p in site.problems { problems.push(p.clone()) }
     let .Some(config) = site.config else { return out }
     if !problems.is_empty() { return out }
@@ -49,7 +49,7 @@ pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems:
         out.template = .Some(file)
         return out
     }
-    let shared = share(config, site.pages, site.tags)
+    let shared = share(config, site.pages, site.tags, contents(site.pages))
     let .Some(page) = page_named(site, config, shared, what) else { problems.push(no_page(site, dir, what)); return out }
     for o in outputs { if o.is_page() && o.path == page_file(page.url) { out.files = o.inputs.clone() } }
     out.page = .Some(page.url.clone())
