@@ -14,11 +14,12 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 Not released yet
 
 - **`<x-head>` writes the `<head>` of your pages:** the title, the description, and what search engines and previews of a link
-  need. [How to use it](layouts.md#the-built-in-head). A site with its own
+  need. [How to use it](components.md#head). A site with its own
   `templates/components/head.html` keeps using that.
 - **`<x-pagination>` and `<x-contents>`** make the [links between the parts of a long list](lists.md#linking-the-parts)
-  and the [table of contents of a page](templates.md#table-of-contents). They bring the right
+  and the [table of contents of a page](components.md#contents). They bring the right
   HTML and no style, so they look like the rest of your site.
+- **New sites use them,** and have CSS for them, and for notes, captions, toggles and diagrams.
 - **Notes in Markdown:** a quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` becomes a note, as
   on GitHub. Before, your readers saw `[!NOTE]` as text. [How to give them a style, and other words](markdown.md#notes).
 - **Toggles in Markdown:** text between `<details>` and `</details>` opens with a click, as on GitHub. You no longer have to allow

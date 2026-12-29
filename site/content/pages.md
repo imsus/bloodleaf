@@ -72,7 +72,8 @@ title = "Hello"
 date = 2027-01-31
 ```
 
-> **Note:** A page with a date in the future is published too. To hold it back, make it a [draft](#drafts).
+> [!NOTE]
+> A page with a date in the future is published too. To hold it back, make it a [draft](#drafts).
 
 [Since v0.5.0] When you write more than one post on a day, add a time to put them in the right order. A post without a time
 comes after those with one:

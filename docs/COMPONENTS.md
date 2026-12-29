@@ -1,6 +1,6 @@
 # Built-in components (0.12)
 
-The design. Built so far: the three tags, notes, captions, toggles and diagrams.
+The design. **Built**, for 0.12.
 
 ## The idea
 

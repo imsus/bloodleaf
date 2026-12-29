@@ -4,9 +4,12 @@ address = "https://imsus.github.io/bloodleaf"
 [markdown]
 copies = true
 highlight = true
+diagrams = true
 
 [extra]
 description = "A static site generator that shows what a change does to the finished site."
+# The picture in the preview of a link.
+image = "/film.jpg"
 source = "https://github.com/imsus/bloodleaf"
 install = "curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh"
 
@@ -69,6 +72,11 @@ group = "Templates"
 [[extra.menu]]
 name = "Layouts and components"
 url = "/layouts/"
+group = "Templates"
+
+[[extra.menu]]
+name = "Built-in components"
+url = "/components/"
 group = "Templates"
 
 [[extra.menu]]

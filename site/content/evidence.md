@@ -63,7 +63,8 @@ Evidence only looks for the text in `has`. It doesn't notice other changes in th
 whether your claim is true. Capital letters count, while line breaks and extra spaces don't. Numbers have to match as a
 whole, so `4000` isn't found in `40000`.
 
-> **Note:** Evidence shows that the source still says the same. It can't tell whether your sentence is true.
+> [!NOTE]
+> Evidence shows that the source still says the same. It can't tell whether your sentence is true.
 
 The file has to be there when the site is built. If it is in another repository, your build server has to fetch both. A
 web page can't be evidence, because the same site could then build today and fail tomorrow.

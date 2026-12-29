@@ -3,7 +3,7 @@ namespace bloodleaf
 
 priv struct Manual { name: str, about: str, text: str }
 
-priv const MANUAL: [Manual; 27] = [
+priv const MANUAL: [Manual; 28] = [
     Manual { name: "start", about: "Install Bloodleaf, make your first site and find your way around it.", text: MANUAL_START },
     Manual { name: "settings", about: "The settings of your whole site, in site.toml.", text: MANUAL_SETTINGS },
     Manual { name: "agents", about: "Let an AI agent work on your site, and check what it did.", text: MANUAL_AGENTS },
@@ -16,6 +16,7 @@ priv const MANUAL: [Manual; 27] = [
     Manual { name: "feeds", about: "Let people follow your posts in a feed reader.", text: MANUAL_FEEDS },
     Manual { name: "templates", about: "The template language: showing values, conditions, loops and including other templates.", text: MANUAL_TEMPLATES },
     Manual { name: "layouts", about: "Share a design between pages, and make your own HTML tags.", text: MANUAL_LAYOUTS },
+    Manual { name: "components", about: "Components for the head of a page, page links and a table of contents, and the CSS that goes with them.", text: MANUAL_COMPONENTS },
     Manual { name: "data", about: "Everything a template can show about the page and the site.", text: MANUAL_DATA },
     Manual { name: "methods", about: "Every method for text, dates and lists in templates, each with an example.", text: MANUAL_METHODS },
     Manual { name: "review", about: "See what a change does to the finished site, and find where a text comes from.", text: MANUAL_REVIEW },
@@ -151,7 +152,8 @@ address = "https://me.github.io/blog"
 You don't have to change your links. Keep writing them from the top of your site, such as `/about/`, and `build` turns that
 into `/blog/about/`. The `preview` command shows the site in its folder too, while `dev` leaves the folder out.
 
-> **Note:** Bloodleaf doesn't change addresses inside stylesheets and scripts. See
+> [!NOTE]
+> Bloodleaf doesn't change addresses inside stylesheets and scripts. See
 > [Files in stylesheets](files.md#in-stylesheets-and-scripts).
 
 ### Telling search engines about the sitemap
@@ -483,7 +485,8 @@ title = "Hello"
 date = 2027-01-31
 ```
 
-> **Note:** A page with a date in the future is published too. To hold it back, make it a [draft](#drafts).
+> [!NOTE]
+> A page with a date in the future is published too. To hold it back, make it a [draft](#drafts).
 
 When you write more than one post on a day, add a time to put them in the right order. A post without a time
 comes after those with one:
@@ -647,7 +650,8 @@ content/index.md:7:22: `abuot.md` leads nowhere: there is no page `content/abuot
 
 While you write, `dev` shows the page anyway, with a warning. So you can link to a page before you create it.
 
-> **Note:** Links that start with `https://` aren't checked, even when they lead to your own site.
+> [!NOTE]
+> Links that start with `https://` aren't checked, even when they lead to your own site.
 
 To link to an image or a download, see [Images and files](files.md).
 
@@ -726,6 +730,15 @@ Every morning at eight, from *the same bench*.
 </details>
 ```
 
+This is how it looks here:
+
+<details>
+<summary>How do you count the birds?</summary>
+
+Every morning at eight, from *the same bench*.
+
+</details>
+
 Your readers see the question, and a click opens the rest. This needs no script. GitHub shows it in the same way.
 
 Leave an empty line after the `<summary>`, and one after `</details>`. In between, you can use all of Markdown. The `<summary>`
@@ -775,7 +788,7 @@ TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
 
 ## Diagrams
 
-To show how things hang together, describe a diagram in a few lines, and Bloodleaf draws it. First turn this on in
+To show how one step leads to the next, describe it in a few lines, and Bloodleaf draws it. First turn this on in
 `site.toml`:
 
 ```toml
@@ -790,9 +803,18 @@ Then write a code block with the language `mermaid`, as on GitHub:
 flowchart LR
   A[Write] --> B{Mistakes?}
   B -->|no| C[Publish]
-  B -->|yes| A
+  B -->|yes| D[Correct]
 ```
 ````
+
+This becomes a drawing:
+
+```mermaid
+flowchart LR
+  A[Write] --> B{Mistakes?}
+  B -->|no| C[Publish]
+  B -->|yes| D[Correct]
+```
 
 The drawing is part of the page, so your visitors need no script. It has the colour of the text around it, so it also works on a dark
 page.
@@ -883,7 +905,8 @@ agent in it. To protect you, the build stops at three things:
 If you need an invisible character, write it so that everyone can see it in the source: `&#x200B;` in a page or a template, or
 `"\\u200B"` in a setting.
 
-> **Note:** Bloodleaf doesn't find text that a style or a script hides, and doesn't look inside `static/`. It also can't tell
+> [!NOTE]
+> Bloodleaf doesn't find text that a style or a script hides, and doesn't look inside `static/`. It also can't tell
 > whether a visible text means harm.
 
 ## Showing curly braces {#leftover-code}
@@ -916,7 +939,8 @@ Put the file in `static/`, in any folder you like. Its address is the path witho
 An image can't be next to the page that shows it, because `content/` is only for pages. To keep the images of a post together,
 give them a folder with the same name, such as `static/blog/hello/`.
 
-> **Note:** Bloodleaf doesn't make images smaller. A photo from a phone can be several megabytes, so make it smaller before you
+> [!NOTE]
+> Bloodleaf doesn't make images smaller. A photo from a phone can be several megabytes, so make it smaller before you
 > add it.
 
 ## Showing an image {#in-markdown}
@@ -1129,7 +1153,8 @@ For anything else, use `page.pager` in your template. It only exists when a list
 The text of the `index.md` is on every part. Links in it that don't start with `/` mean something else there, so start them
 with `/`, or link to the file of a page.
 
-> **Note:** The parts are made before the template leaves anything out. If your template skips pages without a date, a part can
+> [!NOTE]
+> The parts are made before the template leaves anything out. If your template skips pages without a date, a part can
 > show fewer than ten.
 
 
@@ -1237,7 +1262,8 @@ and the layout of a new site already uses it. To announce your feed on every pag
 A post with a [time](pages.md#dates-with-a-time) counts as published at that moment. Without one, it is midnight GMT, so
 readers in America can see the day before.
 
-> **Note:** When a post gets another address, feed readers show it as a new post.
+> [!NOTE]
+> When a post gets another address, feed readers show it as a new post.
 
 
 """
@@ -1325,7 +1351,8 @@ To show HTML from one of your own settings, use `{!! … !!}`:
 @isset(page.extra.embed){!! page.extra.embed !!}@endisset
 ```
 
-> **Warning:** Only do this with HTML that you trust, because Bloodleaf no longer makes it safe.
+> [!WARNING]
+> Only do this with HTML that you trust, because Bloodleaf no longer makes it safe.
 
 ## Conditions
 
@@ -1480,43 +1507,6 @@ A comment in a template isn't published, so your readers can't find it in the so
 ```html
 {{-- Ask Ann about the colours. --}}
 ```
-
-## Table of contents
-
-On a long page, a list of its headings helps people find their part. `<x-contents>` makes one with links:
-
-```html
-<x-contents :page="page" />
-```
-
-It has the headings with `##` and `###`. A page without any gets nothing. To choose other levels, pass numbers, so with a `:`:
-
-```html
-<x-contents :page="page" :from="2" :to="4" label="In this recipe" class="contents" />
-```
-
-The result is a `<nav>` with one list, without a style. Screen readers read the `label`, which is "On this page" if you don't
-give one. To move the smaller headings to the right, use the level in your CSS:
-
-```css
-[data-level="3"] { margin-left: 1rem; }
-```
-
-### Making the list yourself
-
-`page.headings` has all headings of the page. Each has a `title`, a `level` and a `url`, where the level of
-`## Install` is 2. This puts the larger headings in one line:
-
-```html
-<nav>
-  @foreach(page.headings.where('level', '<=', 3) as heading)
-    <a href="{{ heading.url }}">{{ heading.title }}</a>
-  @endforeach
-</nav>
-```
-
-A heading without any letter from `a` to `z` or digit, such as `## 日本語`, has no `url` until you
-[give it a name](markdown.md#naming-a-heading-yourself).
 
 ## Previous and next
 
@@ -1715,7 +1705,8 @@ To give a text, write it like any other attribute. To give a value, put a `:` be
 <x-card :title="page.title" kind="big">We open at nine.</x-card>
 ```
 
-> **Note:** A component doesn't see `page`. This way, it does the same everywhere. If it needs the page, pass it with
+> [!NOTE]
+> A component doesn't see `page`. This way, it does the same everywhere. If it needs the page, pass it with
 > `:page="page"`, and add `page` to its `@props`.
 
 ### Passing more than one piece of HTML
@@ -1771,7 +1762,31 @@ Use `@class` to add a class only when something is true. Here, the heading gets 
 <h2 @class(['big' => kind == 'hero'])>{{ title }}</h2>
 ```
 
-## The built-in head
+## Built-in components
+
+Bloodleaf brings components for what almost every site needs, such as the lines in the `<head>` that search engines read.
+[Built-in components](components.md) shows them.
+
+
+"""
+
+priv const MANUAL_COMPONENTS: str = """
+# Built-in components
+
+## Introduction
+
+Some parts of a page are the same on almost every site, and are easy to get slightly wrong. Bloodleaf brings a component for
+three of them. You use them like [your own components](layouts.md#components), without making a file first:
+
+| Component | Makes |
+| --- | --- |
+| [`<x-head>`](#head) | The title, the description and the preview of a link |
+| [`<x-pagination>`](#pagination) | Links between the parts of a long list |
+| [`<x-contents>`](#contents) | A list of the headings on a page |
+
+They bring the right HTML and no style, so they look like the rest of your site.
+
+## Filling the head {#head}
 
 Search engines, and apps that show a preview of a link, read the `<head>` of a page. `<x-head>` writes those
 lines for you. You don't have to make a file for it. Put it in the `<head>` of your layout, and pass it the page:
@@ -1811,6 +1826,78 @@ To choose the title yourself, pass it. `description` and `image` work the same w
 
 For anything else, make your own `templates/components/head.html`. Bloodleaf then uses that one instead.
 
+## Linking the parts of a list {#pagination}
+
+When you [split a long list](lists.md#long-lists), your visitors need links from one part to the next. Put this below the list:
+
+```html
+<x-pagination :page="page" />
+```
+
+On a list that isn't split, it makes nothing. [Linking the parts](lists.md#linking-the-parts) shows how to choose other words.
+
+## Table of contents {#contents}
+
+On a long page, a list of its headings helps people find their part. `<x-contents>` makes one with links:
+
+```html
+<x-contents :page="page" />
+```
+
+It has the headings with `##` and `###`. A page without any gets nothing. To choose other levels, pass numbers, so with a `:`:
+
+```html
+<x-contents :page="page" :from="2" :to="4" label="In this recipe" class="contents" />
+```
+
+The result is a `<nav>` with one list, without a style. Screen readers read the `label`, which is "On this page" if you don't
+give one. To move the smaller headings to the right, use the level in your CSS:
+
+```css
+[data-level="3"] { margin-left: 1rem; }
+```
+
+### Making the list yourself
+
+`page.headings` has all headings of the page. Each has a `title`, a `level` and a `url`, where the level of
+`## Install` is 2. This puts the larger headings in one line:
+
+```html
+<nav>
+  @foreach(page.headings.where('level', '<=', 3) as heading)
+    <a href="{{ heading.url }}">{{ heading.title }}</a>
+  @endforeach
+</nav>
+```
+
+A heading without any letter from `a` to `z` or digit, such as `## 日本語`, has no `url` until you
+[give it a name](markdown.md#naming-a-heading-yourself).
+
+## Giving them a style
+
+A new site already has CSS for these components. For a site that you have, this is a start. Pass the classes along, as in
+`<x-pagination :page="page" class="pages" />`:
+
+```css
+.pages ul, .contents ul { padding: 0; list-style: none; }
+.pages ul { display: flex; flex-wrap: wrap; gap: 1rem; }
+.pages [aria-current] { font-weight: 700; text-decoration: none; }
+```
+
+## Using your own instead
+
+To change what a component makes, write your own with the same name. For example, Bloodleaf uses your `templates/components/pagination.html`
+instead of the built-in one. This also means that a new version of Bloodleaf never replaces a component that you made.
+
+## Parts for your text
+
+Components only work in templates. For the text of a page, Markdown has parts of its own:
+
+- [Notes](markdown.md#notes) make a tip or a warning stand out.
+- [Toggles](markdown.md#toggles) hide a long text until someone asks for it.
+- [Diagrams](markdown.md#diagrams) are drawn from a few lines of text.
+- [Captions](files.md#adding-a-caption) show a text below an image.
+
 
 """
 
@@ -1841,7 +1928,7 @@ These are what most templates need. `page.title` is always there, but a page can
 | `page.date` | The day, such as `2027-01-31`, or nothing |
 | `page.draft` | Whether it is a draft |
 | `page.extra` | What is under `[extra]` in the page |
-| `page.headings` | The headings, each with `title`, `level` and `url`. See [Table of contents](templates.md#table-of-contents) |
+| `page.headings` | The headings, each with `title`, `level` and `url`. See [Table of contents](components.md#contents) |
 | `page.tags` | The [tags](tags.md), each with `title` and `url` |
 
 ### Addresses
@@ -1893,7 +1980,8 @@ An `index.md`, the page of a tag and `404.md` have no previous or next page.
 | `site.pages` | All pages, newest first |
 | `site.tags` | All tags in alphabetical order, each with `title`, `url` and `pages` |
 
-> **Note:** On a site with thousands of pages, don't sort `site.pages` in a layout. That sorts all of them again for every
+> [!NOTE]
+> On a site with thousands of pages, don't sort `site.pages` in a layout. That sorts all of them again for every
 > page.
 
 ## The page of a tag
@@ -1949,7 +2037,8 @@ description of a page, and makes one from its first words when there is none:
 
 A page without text has an empty content, and then so is the description.
 
-> **Note:** Chinese, Japanese and Thai have no spaces between words, so `words`, `wordCount` and `readingTime` don't suit them.
+> [!NOTE]
+> Chinese, Japanese and Thai have no spaces between words, so `words`, `wordCount` and `readingTime` don't suit them.
 
 ### Grouping pages by year
 
@@ -2478,7 +2567,8 @@ shows when someone removed a [promise](promises.md) or [evidence](evidence.md).
 After that come the changes, each with the file and the line that caused it. The same change on many pages is shown once, with
 the number of pages.
 
-> **Note:** Files in Git LFS always show as changed.
+> [!NOTE]
+> Files in Git LFS always show as changed.
 
 ## Finding where a text comes from
 
@@ -2597,7 +2687,8 @@ name = "No leftovers"
 must_not_say = ["Lorem ipsum", "TODO"]
 ```
 
-> **Note:** Capital letters count, and line breaks don't. A text is also found inside a longer word. There are no patterns, such
+> [!NOTE]
+> Capital letters count, and line breaks don't. A text is also found inside a longer word. There are no patterns, such
 > as "any number".
 
 ## Choosing pages {#which-pages}
@@ -2695,7 +2786,8 @@ Evidence only looks for the text in `has`. It doesn't notice other changes in th
 whether your claim is true. Capital letters count, while line breaks and extra spaces don't. Numbers have to match as a
 whole, so `4000` isn't found in `40000`.
 
-> **Note:** Evidence shows that the source still says the same. It can't tell whether your sentence is true.
+> [!NOTE]
+> Evidence shows that the source still says the same. It can't tell whether your sentence is true.
 
 The file has to be there when the site is built. If it is in another repository, your build server has to fetch both. A
 web page can't be evidence, because the same site could then build today and fail tomorrow.
@@ -2807,7 +2899,8 @@ address = "https://me.github.io"
 On GitHub, open **Settings** in your repository, then **Pages**. Under **Build and deployment**, set **Source** to
 **GitHub Actions**. Do this before your first push, because GitHub refuses to publish until then.
 
-> **Warning:** The site is public, even when its repository is private.
+> [!WARNING]
+> The site is public, even when its repository is private.
 
 Whether you can use a private repository depends on your GitHub plan.
 
@@ -2870,7 +2963,8 @@ By default, your site is at `github.io`. To use a domain of your own, follow the
 3. In `site.toml`, change `address` to the domain, such as `https://www.example.com`, and push.
 4. Back in the settings on GitHub, turn on **Enforce HTTPS**. It can take a day before GitHub lets you.
 
-> **Warning:** Always start with the settings on GitHub. If you add the record first, someone else can claim your domain for
+> [!WARNING]
+> Always start with the settings on GitHub. If you add the record first, someone else can claim your domain for
 > their own site.
 
 A `CNAME` record works for a name such as `www.example.com` or `blog.example.com`. For `example.com` itself, you need
@@ -3227,7 +3321,8 @@ rsync -az --delete public/ me@pond.example:/srv/pond/
 
 Keep the `/` after `public`. Without it, you get a folder `public` inside `/srv/pond`.
 
-> **Warning:** `--delete` removes every file on the server that isn't in your site. Give the site a folder of its own, and add
+> [!WARNING]
+> `--delete` removes every file on the server that isn't in your site. Give the site a folder of its own, and add
 > `--dry-run` the first time to see what would happen.
 
 ## Serving with Caddy
@@ -3613,6 +3708,7 @@ in the program and matches the installed version:
 | Work on a feed | `bloodleaf docs feeds` |
 | Change anything in `templates/` | `bloodleaf docs templates` |
 | Change a layout or a component | `bloodleaf docs layouts` |
+| Fill the `<head>`, or add page links or a table of contents | `bloodleaf docs components` |
 | Use a value in a template, such as `page.url` | `bloodleaf docs data` |
 | Filter, sort or format a value | `bloodleaf docs methods` |
 | Use `diff` or `trace` | `bloodleaf docs review` |

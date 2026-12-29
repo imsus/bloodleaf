@@ -39,6 +39,6 @@ th, td { padding: 0.4rem 1rem 0.4rem 0; border-bottom: 1px solid var(--line); te
 time, footer { color: var(--quiet); font-size: 0.9rem; }
 .card { padding: 1rem 0; border-top: 1px solid var(--line); }
 .card h3, .card p { margin: 0 0 0.25rem; }
-.note { margin: 2rem 0; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; }
-.note p { margin: 0.25rem 0 0; }
+[data-note] { margin: 2rem 0; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; }
+[data-note] p { margin: 0.25rem 0 0; }
 footer { margin-top: 4rem; border-top: 1px solid var(--line); }

@@ -29,7 +29,7 @@ These are what most templates need. `page.title` is always there, but a page can
 | `page.date` | The day, such as `2027-01-31`, or nothing |
 | `page.draft` | Whether it is a draft |
 | `page.extra` | What is under `[extra]` in the page |
-| `page.headings` | [Since v0.8.0] The headings, each with `title`, `level` and `url`. See [Table of contents](templates.md#table-of-contents) |
+| `page.headings` | [Since v0.8.0] The headings, each with `title`, `level` and `url`. See [Table of contents](components.md#contents) |
 | `page.tags` | [Since v0.3.0] The [tags](tags.md), each with `title` and `url` |
 
 ### Addresses
@@ -81,7 +81,8 @@ An `index.md`, the page of a tag and `404.md` have no previous or next page.
 | `site.pages` | All pages, newest first |
 | `site.tags` | [Since v0.3.0] All tags in alphabetical order, each with `title`, `url` and `pages` |
 
-> **Note:** On a site with thousands of pages, don't sort `site.pages` in a layout. That sorts all of them again for every
+> [!NOTE]
+> On a site with thousands of pages, don't sort `site.pages` in a layout. That sorts all of them again for every
 > page.
 
 ## The page of a tag

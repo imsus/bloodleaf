@@ -66,7 +66,7 @@ Then the next step, with its own sentence and its own code. Never two blocks of 
 - **A long reference** starts with an index. Then each entry has its own heading and its own example.
 - **Bullets** are for things that really are a list, not for loose remarks.
 - **A note** is for something that can surprise you, and **a warning** for something that can do harm. At most a few on a page:
-  `> **Note:** …` and `> **Warning:** …`.
+  `> [!NOTE]` and `> [!WARNING]`, with the text on the next line.
 
 ## Before you commit
 

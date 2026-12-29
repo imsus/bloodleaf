@@ -50,7 +50,8 @@ content/index.md:7:22: `abuot.md` leads nowhere: there is no page `content/abuot
 
 While you write, `dev` shows the page anyway, with a warning. So you can link to a page before you create it.
 
-> **Note:** Links that start with `https://` aren't checked, even when they lead to your own site.
+> [!NOTE]
+> Links that start with `https://` aren't checked, even when they lead to your own site.
 
 To link to an image or a download, see [Images and files](files.md).
 
@@ -129,6 +130,15 @@ Every morning at eight, from *the same bench*.
 </details>
 ```
 
+This is how it looks here:
+
+<details>
+<summary>How do you count the birds?</summary>
+
+Every morning at eight, from *the same bench*.
+
+</details>
+
 Your readers see the question, and a click opens the rest. This needs no script. GitHub shows it in the same way.
 
 Leave an empty line after the `<summary>`, and one after `</details>`. In between, you can use all of Markdown. The `<summary>`
@@ -178,7 +188,7 @@ TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
 
 ## Diagrams
 
-[Since v0.12.0] To show how things hang together, describe a diagram in a few lines, and Bloodleaf draws it. First turn this on in
+[Since v0.12.0] To show how one step leads to the next, describe it in a few lines, and Bloodleaf draws it. First turn this on in
 `site.toml`:
 
 ```toml
@@ -193,9 +203,18 @@ Then write a code block with the language `mermaid`, as on GitHub:
 flowchart LR
   A[Write] --> B{Mistakes?}
   B -->|no| C[Publish]
-  B -->|yes| A
+  B -->|yes| D[Correct]
 ```
 ````
+
+This becomes a drawing:
+
+```mermaid
+flowchart LR
+  A[Write] --> B{Mistakes?}
+  B -->|no| C[Publish]
+  B -->|yes| D[Correct]
+```
 
 The drawing is part of the page, so your visitors need no script. It has the colour of the text around it, so it also works on a dark
 page.
@@ -286,7 +305,8 @@ agent in it. To protect you, the build stops at three things:
 If you need an invisible character, write it so that everyone can see it in the source: `&#x200B;` in a page or a template, or
 `"\u200B"` in a setting.
 
-> **Note:** Bloodleaf doesn't find text that a style or a script hides, and doesn't look inside `static/`. It also can't tell
+> [!NOTE]
+> Bloodleaf doesn't find text that a style or a script hides, and doesn't look inside `static/`. It also can't tell
 > whether a visible text means harm.
 
 ## Showing curly braces {#leftover-code}

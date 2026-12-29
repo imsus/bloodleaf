@@ -22,6 +22,7 @@ in the program and matches the installed version:
 | Work on a feed | `bloodleaf docs feeds` |
 | Change anything in `templates/` | `bloodleaf docs templates` |
 | Change a layout or a component | `bloodleaf docs layouts` |
+| Fill the `<head>`, or add page links or a table of contents | `bloodleaf docs components` |
 | Use a value in a template, such as `page.url` | `bloodleaf docs data` |
 | Filter, sort or format a value | `bloodleaf docs methods` |
 | Use `diff` or `trace` | `bloodleaf docs review` |

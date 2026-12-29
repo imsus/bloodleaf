@@ -28,7 +28,8 @@ rsync -az --delete public/ me@pond.example:/srv/pond/
 
 Keep the `/` after `public`. Without it, you get a folder `public` inside `/srv/pond`.
 
-> **Warning:** `--delete` removes every file on the server that isn't in your site. Give the site a folder of its own, and add
+> [!WARNING]
+> `--delete` removes every file on the server that isn't in your site. Give the site a folder of its own, and add
 > `--dry-run` the first time to see what would happen.
 
 ## Serving with Caddy

@@ -85,7 +85,8 @@ To show HTML from one of your own settings, use `{!! … !!}`:
 @isset(page.extra.embed){!! page.extra.embed !!}@endisset
 ```
 
-> **Warning:** Only do this with HTML that you trust, because Bloodleaf no longer makes it safe.
+> [!WARNING]
+> Only do this with HTML that you trust, because Bloodleaf no longer makes it safe.
 
 ## Conditions
 
@@ -241,43 +242,6 @@ A comment in a template isn't published, so your readers can't find it in the so
 {{-- Ask Ann about the colours. --}}
 ```
 
-## Table of contents
-
-[Since v0.12.0] On a long page, a list of its headings helps people find their part. `<x-contents>` makes one with links:
-
-```html
-<x-contents :page="page" />
-```
-
-It has the headings with `##` and `###`. A page without any gets nothing. To choose other levels, pass numbers, so with a `:`:
-
-```html
-<x-contents :page="page" :from="2" :to="4" label="In this recipe" class="contents" />
-```
-
-The result is a `<nav>` with one list, without a style. Screen readers read the `label`, which is "On this page" if you don't
-give one. To move the smaller headings to the right, use the level in your CSS:
-
-```css
-[data-level="3"] { margin-left: 1rem; }
-```
-
-### Making the list yourself
-
-[Since v0.8.0] `page.headings` has all headings of the page. Each has a `title`, a `level` and a `url`, where the level of
-`## Install` is 2. This puts the larger headings in one line:
-
-```html
-<nav>
-  @foreach(page.headings.where('level', '<=', 3) as heading)
-    <a href="{{ heading.url }}">{{ heading.title }}</a>
-  @endforeach
-</nav>
-```
-
-A heading without any letter from `a` to `z` or digit, such as `## 日本語`, has no `url` until you
-[give it a name](markdown.md#naming-a-heading-yourself).
-
 ## Previous and next
 
 [Since v0.6.0] To help people read on, link to the posts around this one. In a blog the newest post comes first, so
@@ -367,4 +331,3 @@ Most of what you know works the same. These are the differences:
 
 [Since v0.6.0]: changelog.md#v0.6.0
 [Since v0.8.0]: changelog.md#v0.8.0
-[Since v0.12.0]: changelog.md#v0.12.0

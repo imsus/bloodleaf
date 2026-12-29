@@ -83,7 +83,8 @@ For anything else, use `page.pager` in your template. It only exists when a list
 The text of the `index.md` is on every part. Links in it that don't start with `/` mean something else there, so start them
 with `/`, or link to the file of a page.
 
-> **Note:** The parts are made before the template leaves anything out. If your template skips pages without a date, a part can
+> [!NOTE]
+> The parts are made before the template leaves anything out. If your template skips pages without a date, a part can
 > show fewer than ten.
 
 [Since v0.3.0]: changelog.md#v0.3.0

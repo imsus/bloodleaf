@@ -23,7 +23,8 @@ Put the file in `static/`, in any folder you like. Its address is the path witho
 An image can't be next to the page that shows it, because `content/` is only for pages. To keep the images of a post together,
 give them a folder with the same name, such as `static/blog/hello/`.
 
-> **Note:** Bloodleaf doesn't make images smaller. A photo from a phone can be several megabytes, so make it smaller before you
+> [!NOTE]
+> Bloodleaf doesn't make images smaller. A photo from a phone can be several megabytes, so make it smaller before you
 > add it.
 
 ## Showing an image {#in-markdown}

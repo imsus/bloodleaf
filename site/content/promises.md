@@ -80,7 +80,8 @@ name = "No leftovers"
 must_not_say = ["Lorem ipsum", "TODO"]
 ```
 
-> **Note:** Capital letters count, and line breaks don't. A text is also found inside a longer word. There are no patterns, such
+> [!NOTE]
+> Capital letters count, and line breaks don't. A text is also found inside a longer word. There are no patterns, such
 > as "any number".
 
 ## Choosing pages {#which-pages}

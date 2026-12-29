@@ -39,7 +39,8 @@ address = "https://me.github.io"
 On GitHub, open **Settings** in your repository, then **Pages**. Under **Build and deployment**, set **Source** to
 **GitHub Actions**. Do this before your first push, because GitHub refuses to publish until then.
 
-> **Warning:** The site is public, even when its repository is private.
+> [!WARNING]
+> The site is public, even when its repository is private.
 
 Whether you can use a private repository depends on your GitHub plan.
 
@@ -102,7 +103,8 @@ By default, your site is at `github.io`. To use a domain of your own, follow the
 3. In `site.toml`, change `address` to the domain, such as `https://www.example.com`, and push.
 4. Back in the settings on GitHub, turn on **Enforce HTTPS**. It can take a day before GitHub lets you.
 
-> **Warning:** Always start with the settings on GitHub. If you add the record first, someone else can claim your domain for
+> [!WARNING]
+> Always start with the settings on GitHub. If you add the record first, someone else can claim your domain for
 > their own site.
 
 A `CNAME` record works for a name such as `www.example.com` or `blog.example.com`. For `example.com` itself, you need

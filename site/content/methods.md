@@ -47,7 +47,8 @@ description of a page, and makes one from its first words when there is none:
 
 A page without text has an empty content, and then so is the description.
 
-> **Note:** Chinese, Japanese and Thai have no spaces between words, so `words`, `wordCount` and `readingTime` don't suit them.
+> [!NOTE]
+> Chinese, Japanese and Thai have no spaces between words, so `words`, `wordCount` and `readingTime` don't suit them.
 
 ### Grouping pages by year
 

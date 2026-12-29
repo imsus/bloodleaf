@@ -6,11 +6,12 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 ## Unreleased
 
 - **`<x-head>` writes the `<head>` of your pages:** the title, the description, and what search engines and previews of a link
-  need. [How to use it](https://imsus.github.io/bloodleaf/layouts/#the-built-in-head). A site with its own
+  need. [How to use it](https://imsus.github.io/bloodleaf/components/#head). A site with its own
   `templates/components/head.html` keeps using that.
 - **`<x-pagination>` and `<x-contents>`** make the [links between the parts of a long list](https://imsus.github.io/bloodleaf/lists/#linking-the-parts)
-  and the [table of contents of a page](https://imsus.github.io/bloodleaf/templates/#table-of-contents). They bring the right
+  and the [table of contents of a page](https://imsus.github.io/bloodleaf/components/#contents). They bring the right
   HTML and no style, so they look like the rest of your site.
+- **New sites use them,** and have CSS for them, and for notes, captions, toggles and diagrams.
 - **Notes in Markdown:** a quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` becomes a note, as
   on GitHub. Before, your readers saw `[!NOTE]` as text. [How to give them a style, and other words](https://imsus.github.io/bloodleaf/markdown/#notes).
 - **Toggles in Markdown:** text between `<details>` and `</details>` opens with a click, as on GitHub. You no longer have to allow

@@ -50,7 +50,8 @@ address = "https://me.github.io/blog"
 You don't have to change your links. Keep writing them from the top of your site, such as `/about/`, and `build` turns that
 into `/blog/about/`. The `preview` command shows the site in its folder too, while `dev` leaves the folder out.
 
-> **Note:** Bloodleaf doesn't change addresses inside stylesheets and scripts. See
+> [!NOTE]
+> Bloodleaf doesn't change addresses inside stylesheets and scripts. See
 > [Files in stylesheets](files.md#in-stylesheets-and-scripts).
 
 ### Telling search engines about the sitemap

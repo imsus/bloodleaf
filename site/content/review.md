@@ -51,7 +51,8 @@ shows when someone removed a [promise](promises.md) or [evidence](evidence.md).
 After that come the changes, each with the file and the line that caused it. The same change on many pages is shown once, with
 the number of pages.
 
-> **Note:** Files in Git LFS always show as changed.
+> [!NOTE]
+> Files in Git LFS always show as changed.
 
 ## Finding where a text comes from
 

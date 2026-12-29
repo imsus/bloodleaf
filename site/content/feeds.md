@@ -42,6 +42,7 @@ and the layout of a new site already uses it. To announce your feed on every pag
 A post with a [time](pages.md#dates-with-a-time) counts as published at that moment. Without one, it is midnight GMT, so
 readers in America can see the day before.
 
-> **Note:** When a post gets another address, feed readers show it as a new post.
+> [!NOTE]
+> When a post gets another address, feed readers show it as a new post.
 
 [Since v0.3.0]: changelog.md#v0.3.0
