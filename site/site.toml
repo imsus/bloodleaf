@@ -38,12 +38,17 @@ group = "Build"
 [[extra.menu]]
 name = "Promises"
 url = "/promises/"
-group = "Check"
+group = "Check and publish"
 
 [[extra.menu]]
 name = "Evidence"
 url = "/evidence/"
-group = "Check"
+group = "Check and publish"
+
+[[extra.menu]]
+name = "Deploy"
+url = "/deploy/"
+group = "Check and publish"
 
 [[extra.menu]]
 name = "Commands"

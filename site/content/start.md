@@ -94,11 +94,9 @@ bloodleaf build
 bloodleaf preview
 ```
 
-`build` writes the finished site to `public/`, and `preview` shows it on your own computer. Upload what is in
-`public/` to any host for static files, such as Netlify, Cloudflare Pages or GitHub Pages.
-
-If the site won't be at the top of its address, as in `me.github.io/blog`, first
-[set its address](settings.md#the-address).
+`build` writes the finished site to `public/`, and `preview` shows it on your own computer. To put it on the web,
+follow [the guide for GitHub Pages](deploy.md#github-pages), or upload `public/` to
+[another host](deploy.md#another-host).
 
 `public/.bloodleaf` lists the files Bloodleaf wrote. It keeps files that aren't in this list, and stops
 instead of deleting them.

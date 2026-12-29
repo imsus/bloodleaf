@@ -11,6 +11,7 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   word of the language.
 - **The documentation is easier to read.** It has a search, each page shows its parts, and "Pages and settings" is now three pages.
   `bloodleaf docs` has the new ones too: `lists` and `settings`.
+- **A guide to put your site online** with GitHub Pages, which publishes each push. Also as `bloodleaf docs deploy`.
 
 ## 0.9.0 (2026-12-28)
 

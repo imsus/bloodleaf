@@ -52,4 +52,4 @@ change in `site/content/` or `skills/`, run `sh manual.sh > manual.blood`, which
 - **To release:** set the version in `package.blood` and `main.blood`, give it a part in CHANGELOG.md, and
   push a signed tag such as `v0.1.1`. That makes a draft release, which a person looks at and publishes.
   Then change the version in the install command in
-  `site/content/start.md`.
+  `site/content/start.md` and in the workflow in `site/content/deploy.md`.

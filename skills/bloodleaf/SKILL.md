@@ -19,7 +19,8 @@ in the program and matches the installed version:
 | Touch `promises.toml` | `bloodleaf docs promises` |
 | Touch `[[evidence]]` in a page | `bloodleaf docs evidence` |
 | Use `diff`, `trace` or JSON output | `bloodleaf docs commands` |
-| Publish, or set up a site | `bloodleaf docs start` |
+| Set up a site | `bloodleaf docs start` |
+| Put a site online | `bloodleaf docs deploy` |
 
 A link in it such as `lists.md#tags` means the part "Tags" of `bloodleaf docs lists`.
 
