@@ -9,7 +9,7 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   memory.
 - **Colours in shell commands are right.** `local` in `/usr/local/bin` or `if` in a web address no longer looks like a
   word of the language.
-- **The documentation is easier to read.** Each page shows its parts, and "Pages and settings" is now three pages.
+- **The documentation is easier to read.** It has a search, each page shows its parts, and "Pages and settings" is now three pages.
   `bloodleaf docs` has the new ones too: `lists` and `settings`.
 
 ## 0.9.0 (2026-12-28)

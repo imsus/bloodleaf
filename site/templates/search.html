@@ -1,0 +1,20 @@
+{{-- All the docs under each other. `search.js` reads its results from here, and without a script it is the search. --}}
+@extends('layouts.base')
+
+@section('body')
+<div class="docs all">
+  <main id="main">
+    <h1>{{ page.title }}</h1>
+    <p class="intro">This is all the documentation. Search it with your browser: Ctrl+F, or ⌘F on a Mac.</p>
+    @foreach(site.extra.menu as item)
+    @foreach(site.pages.where('url', item.url) as doc)
+    <section>
+      <h2 class="title"><a href="{{ doc.url }}">{{ doc.title }}</a></h2>
+      <p class="intro">{{ doc.extra.description }}</p>
+      {{ doc.content }}
+    </section>
+    @endforeach
+    @endforeach
+  </main>
+</div>
+@endsection

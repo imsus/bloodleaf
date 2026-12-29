@@ -5,17 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page.url == '/' ? 'Bloodleaf: see what a change does to your site' : page.title + ' - ' + site.title }}</title>
   <meta name="description" content="{{ page.extra.description ?? site.extra.description }}">
+  @isset(page.extra.unlisted)<meta name="robots" content="noindex">@endisset
   <link rel="canonical" href="{{ page.address }}">
   @isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
   <link rel="icon" href="/leaf.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script src="/copy.js" defer></script>
+  <script type="module" src="/search.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the text</a>
   <header>
     <a class="name" href="/"><img src="/leaf.svg" alt="" width="26" height="26">{{ site.title }}</a>
-    <nav aria-label="Site"><a href="/start/">Docs</a> <a href="{{ site.extra.source }}">GitHub</a></nav>
+    <nav aria-label="Site"><a href="/search/" rel="search">Search</a> <a href="/start/">Docs</a> <a href="{{ site.extra.source }}">GitHub</a></nav>
   </header>
   @yield('body')
   <footer><p>Bloodleaf is free software under the MIT license. This site is made with it.</p></footer>

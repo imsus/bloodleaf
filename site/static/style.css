@@ -146,6 +146,29 @@ figcaption { margin-top: 0.75rem; color: var(--quiet); font-size: 0.95rem; }
 /* Easier to hit with a finger than it looks. */
 .copy-code::after { content: ""; position: absolute; inset: -0.45rem; }
 
+/* Always at the same height, so it doesn't jump while you type. */
+.search { width: min(38rem, 100vw - 2rem); max-height: min(40rem, 100dvh - 2rem); margin: min(6rem, 1rem + 5vh) auto auto; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--back); color: inherit; overflow: hidden; }
+.search[open] { display: flex; flex-direction: column; }
+.search::backdrop { background: rgb(23 15 19 / 0.5); }
+.search-top { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.search input { flex: 1; min-width: 0; padding: 0.9rem 1.15rem; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.search button { padding: 0.9rem 1.15rem; border: 0; background: none; color: var(--quiet); font: inherit; font-size: 0.9rem; cursor: pointer; }
+#results { overflow-y: auto; overscroll-behavior: contain; }
+#results a { display: block; padding: 0.6rem 1.15rem; color: inherit; line-height: 1.45; text-decoration: none; }
+#results a[aria-selected="true"] { background: var(--code); }
+#results code { padding: 0; background: none; }
+#results small { margin-left: 0.4rem; color: var(--quiet); font-size: 0.85rem; }
+#results span { display: -webkit-box; overflow: hidden; color: var(--quiet); font-size: 0.95rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#results mark { background: none; color: var(--accent); }
+.search p { margin: 0; padding: 0.7rem 1.15rem; color: var(--quiet); font-size: 0.9rem; }
+#results:not(:empty) + p { border-top: 1px solid var(--line); }
+/* The words a result leads to. */
+::target-text { background: #ff8fa6; color: #2a0f1a; }
+
+.docs.all { display: block; max-width: 46rem; }
+.all .title { margin-top: 4rem; font-size: 2rem; }
+.all .title a { color: inherit; text-decoration: none; }
+
 footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet); font-size: 0.95rem; }
 
 /* A finger has no hover, and a tap would leave it on. */
@@ -159,6 +182,10 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
 
 @media (prefers-reduced-motion: reduce) {
   .button:active, .copy-code:active { transform: none; }
+}
+
+@media (hover: none) {
+  html:has(.search[open]) { overflow: hidden; }
 }
 
 /* No room for a third column. */
@@ -182,6 +209,8 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
 
 /* A row becomes a small block, because two columns don't fit. */
 @media (max-width: 36rem) {
+  /* The search fills the screen, above the keyboard. */
+  .search { width: 100%; max-width: none; height: var(--visible, 100dvh); max-height: none; margin: 0; padding: env(safe-area-inset-top) 0 0; border: 0; border-radius: 0; }
   table, tbody, tr, td { display: block; }
   thead { display: none; }
   tr { padding: 0.75rem 0; border-bottom: 1px solid var(--line); }

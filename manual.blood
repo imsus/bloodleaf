@@ -801,7 +801,7 @@ Without `--text`, it lists the files a page is made from. With a template, such 
 
 ## For scripts and agents
 
-| Exit status | Means |
+| Exit code | Means |
 | --- | --- |
 | 0 | All is well. `diff` also gives 0 when it finds changes |
 | 1 | The site has problems |
