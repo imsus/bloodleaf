@@ -88,7 +88,7 @@ priv fn srcset_spans(html: str) -> Vec<(u64, u64)> {
 
 /// Reports every link that leads to nothing in `outputs`. Links to other sites aren't looked at.
 /// A mistake in Markdown is reported at its line, and one in a template once for all pages.
-pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
+priv fn check_links(site: Site, outputs: Vec<Output>, mut memory: Memory) -> Vec<Problem> {
     let problems: Vec<Problem> = []
     let files: Map<str, u64> = Map.new()
     for i in 0..outputs.len() { files.insert(outputs[i].path.clone(), i) }
@@ -133,10 +133,10 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
         let reported = known.clone()
         let .Some(i) = files.get_view(page_file(url)) else { continue }
         let .Text { text } = outputs[i].content else { continue }
-        for p in address_spans(text, ["href", "src", "poster"]) {
-            let value = unescaped(text[p.0..p.1].clone())
+        for l in memory.links_in(outputs[i].path, text) {
+            let value = l.value
             let to = target(value.trim(), url)
-            let astray: Option<Astray> = if value.contains("#") && is_link(tag_around(text, p.0)) { lost_place(mut places, value.trim(), to, url, outputs) } else { .None }
+            let astray: Option<Astray> = if l.to_place { lost_place(mut places, value.trim(), to, url, outputs) } else { .None }
             let known_as: Option<str> = if astray is .Some(a) { .Some(a.key.clone()) } else { to.clone() }
             let .Some(t) = known_as else { continue }
             if reported.contains(t) || (astray is .None && is_published(files, t)) { continue }
@@ -160,6 +160,23 @@ pub fn check_links(site: Site, outputs: Vec<Output>) -> Vec<Problem> {
         problems.push(p)
     }
     problems
+}
+
+/// An address in finished HTML.
+priv struct WrittenLink {
+    value: str,
+    /// It is a link with a `#`.
+    to_place: bool,
+}
+
+priv fn written_links(html: str) -> Vec<WrittenLink> {
+    let out: Vec<WrittenLink> = []
+    for p in address_spans(html, ["href", "src", "poster"]) {
+        let value = unescaped(html[p.0..p.1].clone())
+        let to_place = value.contains("#") && is_link(tag_around(html, p.0))
+        out.push(WrittenLink { value, to_place })
+    }
+    out
 }
 
 /// The address of a page, and those of the other parts of its list.

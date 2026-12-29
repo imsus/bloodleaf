@@ -3,7 +3,7 @@ namespace bloodleaf
 priv fn site_with(files: [(str, str)]) -> Site needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all("site/content/blog")?
     for (path, text) in files { std.sys.write_text("site/$path", text)? }
-    load("site")
+    load("site", mut Memory.new())
 }
 
 priv fn listed(problems: Vec<Problem>) -> str {
@@ -51,7 +51,7 @@ test "bytes that aren't UTF-8 are located" {
         let _ = site_with([("site.toml", "title = \"S\"\n")])?
         let bytes: Vec<u8> = ['+', '+', '+', '\n', 'a', 0xFF, '\n']
         std.sys.Fs.write("site/content/x.md", bytes)?
-        assert listed(load("site").problems) == "site/content/x.md:2:2 not-utf8"
+        assert listed(load("site", mut Memory.new()).problems) == "site/content/x.md:2:2 not-utf8"
     }
 }
 
@@ -66,16 +66,16 @@ test "links are refused" {
     provide { std.sys.MemFs } {
         let _ = site_with([("site.toml", "title = \"S\"\n"), ("secret.md", "s")])?
         std.sys.Fs.symlink("../secret.md", "site/content/x.md")?
-        assert listed(load("site").problems) == "site/content/x.md content-link"
+        assert listed(load("site", mut Memory.new()).problems) == "site/content/x.md content-link"
     }
 }
 
 test "a folder that isn't a site gives one problem" {
     provide { std.sys.MemFs } {
-        assert listed(load("site").problems) == "site/site.toml config-missing"
+        assert listed(load("site", mut Memory.new()).problems) == "site/site.toml config-missing"
         std.sys.Fs.make_dir_all("site")?
         std.sys.write_text("site/site.toml", "title = \"S\"\n")?
-        assert listed(load("site").problems) == "site/content content-missing"
+        assert listed(load("site", mut Memory.new()).problems) == "site/content content-missing"
     }
 }
 

@@ -1,0 +1,94 @@
+namespace bloodleaf
+
+/// Everything that a build says and makes.
+priv fn all_said(b: Built) -> str {
+    let out = "${b.pages ?? 0} pages\n"
+    for o in b.outputs {
+        out.push("== ${o.path} ${std.text.join(o.inputs, " ")} ${o.sends_to ?? ""}\n")
+        if o.content is .Text { text } { out.push(text) }
+    }
+    for p in b.problems { out.push("!! ${p.to_text()}\n") }
+    out
+}
+
+/// Answers false when a fresh build gives something else.
+priv fn same_as_fresh(mut memory: Memory, drafts: bool) -> bool needs { std.sys.Fs } {
+    all_said(build_again("s", drafts, mut memory)) == all_said(build_again("s", drafts, mut Memory.new()))
+}
+
+priv const PAGES: [str; 7] = ["index.md", "blog/index.md", "blog/a.md", "blog/b.md", "blog/c.md", "docs/index.md", "docs/d.md"]
+priv const TITLES: [str; 4] = ["title = \"One\"", "title = \"Two\"", "title = \"One\"\ndraft = true", "title = \"One\"\ntags = [\"x\", \"y\"]"]
+priv const MORE: [str; 6] = ["", "", "", "date = 2027-01-02\n", "slug = \"other\"\n", "aliases = [\"/old/\"]\n"]
+priv const BODIES: [str; 10] = [
+    "Words\n", "Other words\n", "## A part\n\nSee [b](b.md)\n", "See [a](/blog/a/#a-part) and [d](../docs/d.md)\n", "## Named {#name}\n\n```toml\na = 1\n```\n",
+    "<b>x</b> and {{ x }}\n", "[c](blog/c.md) ![p](/p.png)\n", "[unused]: b.md\n", "Zero\u{200B}width\n", "[c](c.md#a-part)\n",
+]
+priv const SETTINGS: [str; 6] = ["", "", "[markdown]\nhighlight = true\n", "[markdown]\ncopies = true\n", "[markdown]\nunsafe_html = true\n", "[extra]\nmenu = \"x\"\n"]
+priv const LOOKS: [str; 3] = [
+    "<title>{{ page.title }}</title>{{ page.content }}", "<title>{{ page.title }}</title>@foreach(page.headings as h)<i>{{ h.title }}</i>@endforeach{{ page.content }}",
+    "<title>{{ page.title }}</title>@foreach(site.pages as p)<a href=\"{{ p.url }}\">{{ p.title }}</a>@endforeach{{ page.previous ? page.previous.title : '' }}",
+]
+
+/// One random edit, such as someone makes while `dev` runs.
+priv fn edit_site(mut t: std.Tape) needs { std.sys.Fs } fails { std.sys.IoError } {
+    match t.pick(13) {
+        0 => put("s/site.toml", "title = \"S${t.pick(2)}\"\naddress = \"https://e.id\"\n${SETTINGS[t.pick(6)]}")?
+        1 => put("s/templates/page.html", if t.pick(6) == 0 { "{{ page.nothing }}" } else { LOOKS[t.pick(3)] })?
+        2 => put("s/templates/tag.html", LOOKS[t.pick(3)])?
+        3 => put("s/static/p.png", "x")?
+        12 => put("s/promises.toml", "[[promise]]\nname = \"a\"\nmust_${if t.pick(2) == 0 { "not_say" } else { "say" }} = [\"Words\"]\n")?
+        4 | 5 => {
+            let path = "s/content/${PAGES[t.pick(7)]}"
+            if std.sys.Fs.exists(path)? { std.sys.Fs.remove(path)? }
+        }
+        _ => put("s/content/${PAGES[t.pick(7)]}", "+++\n${MORE[t.pick(6)]}${if t.pick(12) == 0 { "title = <b>" } else { TITLES[t.pick(4)] }}\n+++\n${BODIES[t.pick(10)]}")?
+    }
+}
+
+test "after any edits, a build with memory is the same as a fresh one" {
+    let built = 0u64
+    let kept = 0u64
+    verify.property(seed: 10, trials: 150) { mut t =>
+        provide { std.sys.MemFs } {
+            try {
+                put("s/site.toml", "title = \"S\"\n")?
+                put("s/templates/page.html", LOOKS[0])?
+                for path in PAGES { put("s/content/$path", "+++\ntitle = \"One\"\n+++\nWords\n")? }
+                let memory = Memory.new()
+                let good = true
+                for _ in 0..8 {
+                    // An editor can save more than one file at once.
+                    for _ in 0..1 + t.pick(3) { edit_site(mut t)? }
+                    kept += memory.pages.len()
+                    if !same_as_fresh(mut memory, t.pick(4) == 0) { good = false }
+                    if printed("s", false).0.problems.is_empty() { built += 1 }
+                }
+                good
+            } catch { std.sys.IoError { .. } => false }
+        }
+    }
+    // Otherwise this has shown nothing.
+    assert built > 300 && kept > 1000
+}
+
+test "only pages without a problem are remembered, and only for the same text and settings" {
+    provide { std.sys.MemFs } {
+        put("s/site.toml", "title = \"S\"\n")?
+        put("s/templates/page.html", LOOKS[0])?
+        put("s/content/index.md", "+++\ntitle = \"One\"\n+++\nWords\n")?
+        put("s/content/bad.md", "+++\ntitle = \"Two\"\n+++\nZero\u{200B}width\n")?
+        let memory = Memory.new()
+        assert same_as_fresh(mut memory, false)
+        assert memory.pages.len() == 1
+        assert memory.take("index.md", "+++\ntitle = \"One\"\n+++\nWords\n") is .Some(p) && p.content is .Some(_)
+        assert same_as_fresh(mut memory, false)
+        assert memory.take("index.md", "+++\ntitle = \"Two\"\n+++\nWords\n") is .None
+        assert same_as_fresh(mut memory, false)
+        // The same length says nothing.
+        put("s/content/index.md", "+++\ntitle = \"One\"\n+++\nSword\n")?
+        assert same_as_fresh(mut memory, false)
+        let c = Config.parse("site.toml", "title = \"S\"\n[markdown]\nunsafe_html = true\n", mut [])
+        if c is .Some(c) { memory.use_settings(c) }
+        assert memory.pages.is_empty()
+    }
+}

@@ -49,7 +49,7 @@ test "copies are only made when asked for, and of pages with text" {
 test "dev serves a copy as Markdown, without the reload script" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("site/static") } {
         example([("site.toml", COPIES)])?
-        rebuild("site", false)
+        rebuild("site", false, mut Memory.new())
         let r = http.call(.Get, "/index.md")
         assert r.status == 200 && (r.header("content-type") ?? "") == "text/markdown; charset=utf-8" && body(r).ends_with("Hi *you*\n")
     }

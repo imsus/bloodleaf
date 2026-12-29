@@ -65,6 +65,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `leftover.blood` | Find code from other generators and blocked HTML that readers would see. `markdown.blood` calls it for each block | none |
 | `hidden.blood` | Finds text that only programs would read, and starts the other checks of the finished site | `Fs` |
 | `history.blood` | Read an earlier version from Git | `Fs` |
+| `memory.blood` | What `dev` keeps of pages that didn't change. A build that runs once starts with an empty one | none |
 | `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
 | `problem.blood` | One error type and how it prints | none |
 
@@ -121,16 +122,24 @@ flowchart LR
 We looked at three existing engines before deciding to write one. See
 [RESEARCH.md](docs/RESEARCH.md#template-engines).
 
-## Build graph
+## What `dev` remembers
 
-There isn't one in the MVP. Every change triggers a full build. When a real site takes over about
-200 ms per rebuild, add steps in this order:
+`build` always starts fresh, and only skips writing files that stay the same. `dev` keeps a `Memory` between builds, so
+that an edit only costs work for what changed:
 
-1. Skip writing files whose bytes are unchanged.
-2. Cache parsed pages by content hash.
-3. Track which templates each page used and re-render only those.
+| Remembered | Used again when |
+| --- | --- |
+| The settings, links, HTML and headings of each page | Its file has the same text, and `[markdown]` in `site.toml` the same settings. The HTML also needs every page to have the same address as before |
+| The links in each finished page | Its HTML is the same |
 
-Any config change, or an added or deleted file, always means a full build.
+- **Templates always run again,** for every page. So nothing has to know which list, tag, feed or layout uses a page, and
+  nothing old can stay behind. With 5,000 posts they took 12 of 330 ms, so there was little to gain.
+- **Files are read and compared,** because a date can be the same after a change.
+- **A page with a problem isn't kept,** so the problem is found again each time.
+- **There is no cache on disk.** It could be out of date, and `build` is what gets published.
+
+`memory_tests.blood` makes random edits, and compares each build with a fresh one. We looked at how
+[others do it](docs/RESEARCH.md#incremental-builds) first.
 
 ## Origins and diff
 
@@ -193,7 +202,7 @@ sequenceDiagram
     B->>S: GET /blog/hi/
     S-->>B: HTML and reload script
     W->>S: files changed, seen on the 50 ms tick
-    S->>S: full build
+    S->>S: build, without pages that are the same
     B->>S: GET /__bloodleaf
     S-->>B: version number
     B->>B: reload

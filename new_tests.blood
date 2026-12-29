@@ -57,7 +57,7 @@ test "the title comes from the folder" {
     assert title_for("/a/x\ny") == "X y"
     provide { std.sys.MemFs } {
         assert made_in("a \"b\" TITLE") == "made"
-        assert load("a \"b\" TITLE").config is .Some(c) && c.title == "A \"b\" TITLE"
+        assert load("a \"b\" TITLE", mut Memory.new()).config is .Some(c) && c.title == "A \"b\" TITLE"
     }
 }
 

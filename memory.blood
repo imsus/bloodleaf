@@ -1,0 +1,77 @@
+/// What `dev` keeps between two builds, so that it only works on pages that changed.
+///
+/// Only what comes from one file and a few settings is kept. Lists, tags, templates and links depend on more,
+/// so those are always done again. That way nothing old can stay behind.
+namespace bloodleaf
+
+pub struct Memory {
+    /// The settings that the pages were read with.
+    priv settings: str,
+    /// Where every page was published. `Page.content` has links to these.
+    priv addresses: str,
+    /// By their path in `content/`. A page with a problem isn't kept, so the problem is found again.
+    priv pages: Map<str, Page>,
+    /// The finished pages of the last build, by path.
+    priv finished: Map<str, str>,
+    /// The links in each, as they are written.
+    priv links: Map<str, Vec<WrittenLink>>,
+}
+
+pub fn Memory.new() -> Memory { Memory { settings: "", addresses: "", pages: Map.new(), finished: Map.new(), links: Map.new() } }
+
+/// What the Markdown of a page becomes.
+priv struct Content { html: str, headings: Vec<Heading> }
+
+/// Forgets every page that was read with other settings.
+pub fn Memory.use_settings(mut m: Memory, c: Config) {
+    let now = "${c.unsafe_html} ${c.copies} ${c.highlight}"
+    if m.settings == now { return }
+    m.pages.clear()
+    m.settings = now
+}
+
+/// The page that was made from exactly this text.
+pub fn Memory.take(mut m: Memory, path: str, text: str) -> Option<Page> {
+    let page = m.pages.remove(path)?
+    let head = page.head.len
+    if text.len != head + page.body.len || text[0..head] != page.head || text[head..text.len] != page.body { return .None }
+    .Some(page)
+}
+
+/// Turns the Markdown of the published pages into HTML, unless that is known.
+pub fn Memory.fill(mut m: Memory, mut pages: Vec<Page>, config: Config) {
+    let urls: Map<str, str> = Map.new()
+    let now = ""
+    for p in pages {
+        urls.insert(p.path.clone(), p.url.clone())
+        now.push("${p.path}\n${p.url}\n")
+    }
+    let same = m.addresses == now
+    for i in 0..pages.len() {
+        if same && pages[i].content is .Some(_) { continue }
+        let html = resolve_links(markdown_html(pages[i].body, config.unsafe_html), pages[i].path, urls)
+        // Feeds get no colours, because the CSS of the site isn't there.
+        let headings = headings_in(html)
+        pages[i].content = .Some(Content { html: if config.highlight { with_colours(html) } else { html }, headings })
+    }
+    m.addresses = now
+}
+
+/// The links in the finished page at `path`, which has `html` now.
+pub fn Memory.links_in(mut m: Memory, path: str, html: str) -> Vec<WrittenLink> {
+    let same = m.links.contains(path) && m.finished.get_view(path) is .Some(old) && old == html
+    if !same { m.links.insert(path.clone(), written_links(html)) }
+    m.links.get_cloned(path) ?? []
+}
+
+/// Keeps the finished pages, right after their links were looked at. Otherwise `links` would be about others.
+pub fn Memory.keep_finished(mut m: Memory, outputs: Vec<Output>) {
+    m.finished.clear()
+    for o in outputs { if o.is_page() && o.content is .Text { text } { m.finished.insert(o.path.clone(), text.clone()) } }
+}
+
+/// Keeps the pages for the next build.
+pub fn Memory.keep(mut m: Memory, move pages: Vec<Page>) {
+    m.pages.clear()
+    for p in move pages { if p.clean { m.pages.insert(p.path.clone(), p) } }
+}

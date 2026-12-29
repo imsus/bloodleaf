@@ -87,7 +87,7 @@ test "there is no sitemap without an address, and your own one stays" {
 test "dev serves the sitemap as it is" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("site/static") } {
         example([("site.toml", SITE_AT_X)])?
-        rebuild("site", false)
+        rebuild("site", false, mut Memory.new())
         let r = http.call(.Get, "/sitemap.xml")
         assert r.status == 200 && (r.header("content-type") ?? "") == "application/xml" && body(r).ends_with("</urlset>\n")
     }

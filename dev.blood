@@ -108,18 +108,32 @@ priv fn page(status: u16, html: str) -> http.Response needs { Live } {
 
 priv fn escaped(text: str) -> str { text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") }
 
+/// A build in memory. `pages` is how many there are, or nothing when the site can't be shown.
+priv struct Built { problems: Vec<Problem>, outputs: Vec<Output>, pages: Option<u64> }
+
+priv fn build_again(dir: str, drafts: bool, mut memory: Memory) -> Built needs { std.sys.Fs } {
+    let (site, outputs) = printed_again(dir, drafts, mut memory)
+    let pages: Option<u64> = .None
+    if site.problems.is_empty() {
+        pages = .Some(site.pages.len())
+        site.problems = check_finished_again(site, outputs, mut memory)
+        memory.keep_finished(outputs)
+    }
+    memory.keep(std.mem.take(mut site.pages))
+    Built { problems: std.mem.take(mut site.problems), outputs, pages }
+}
+
 /// Builds again. When that fails, the last good site stays. A link that leads nowhere is only
 /// reported, because the page it leads to may be the next one you write.
-priv fn rebuild(dir: str, drafts: bool) needs { std.sys.Fs, std.sys.Stdio, Live } {
-    let (site, outputs) = printed(dir, drafts)
-    if site.problems.is_empty() {
-        site.problems = check_finished(site, outputs)
-        Live.show(outputs)
-        std.sys.Stdio.eprintln("Built ${counted(site.pages.len(), "page")}.")
-        if site.problems.is_empty() { return }
+priv fn rebuild(dir: str, drafts: bool, mut memory: Memory) needs { std.sys.Fs, std.sys.Stdio, Live } {
+    let built = build_again(dir, drafts, mut memory)
+    if built.pages is .Some(count) {
+        Live.show(built.outputs)
+        std.sys.Stdio.eprintln("Built ${counted(count, "page")}.")
+        if built.problems.is_empty() { return }
     }
     let texts: Vec<str> = []
-    for p in site.problems { texts.push(p.to_text()) }
+    for p in built.problems { texts.push(p.to_text()) }
     let text = std.text.join(texts, "\n")
     std.sys.Stdio.eprintln(text)
     Live.fail_with(text)
@@ -154,9 +168,10 @@ pub fn dev(dir: str, port: u16, drafts: bool) -> u8 needs { std.os.Libc, std.sys
             if w.count() == 0 || w.watch_errors() > 0 {
                 std.sys.Stdio.eprintln("Some folders can't be watched. After a change there, start again.")
             }
-            rebuild(dir, drafts)
+            let memory = Memory.new()
+            rebuild(dir, drafts, mut memory)
             serve(port, "/", { _ =>
-                if changed(mut w) ?? false { rebuild(dir, drafts) }
+                if changed(mut w) ?? false { rebuild(dir, drafts, mut memory) }
                 .Continue
             })
         } catch {

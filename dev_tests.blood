@@ -12,9 +12,10 @@ priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError }
 
 test "dev serves the pages from memory, with the reload script" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+        let memory = Memory.new()
         assert made_in("s") == "made"
         put("s/content/blog/caf\u{E9}.md", "+++\ntitle = \"C\"\n+++\n")?
-        rebuild("s", false)
+        rebuild("s", false, mut memory)
         assert body(http.call(.Get, "/__bloodleaf")) == "a-1"
         let home = http.call(.Get, "/")
         assert home.status == 200 && home.header("Cache-Control") == .Some("no-store")
@@ -36,15 +37,16 @@ test "dev serves the pages from memory, with the reload script" {
 
 test "a broken page keeps the last good site and says what is wrong, until it is fixed" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+        let memory = Memory.new()
         assert made_in("s") == "made"
-        rebuild("s", false)
+        rebuild("s", false, mut memory)
         put("s/content/index.md", "+++\ntitle = <b>\n+++\n")?
-        rebuild("s", false)
+        rebuild("s", false, mut memory)
         assert Live.version() == "a-2"
         let r = body(http.call(.Get, "/"))
         assert r.contains("Welcome") && r.contains("role=\"alert\"") && r.contains("content/index.md:2:")
         put("s/content/index.md", "+++\ntitle = \"Fixed\"\n+++\n")?
-        rebuild("s", false)
+        rebuild("s", false, mut memory)
         let r = body(http.call(.Get, "/"))
         assert r.contains("Fixed") && !r.contains("role=\"alert\"") && r.contains("a-3")
     }
@@ -52,8 +54,9 @@ test "a broken page keeps the last good site and says what is wrong, until it is
 
 test "a site that is broken from the start still shows why" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+        let memory = Memory.new()
         put("s/site.toml", "title = ")?
-        rebuild("s", false)
+        rebuild("s", false, mut memory)
         assert body(http.call(.Get, "/")).contains("site.toml:1:")
     }
 }
@@ -116,13 +119,14 @@ priv fn noticed(mut w: watch.Watch, ms: u64) -> bool needs { std.os.Libc, std.sy
 
 test "a page is shown when a link on it leads nowhere yet" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+        let memory = Memory.new()
         assert made_in("s") == "made"
         put("s/content/index.md", "+++\ntitle = \"Home\"\n+++\nNew [a](a.md)\n")?
-        rebuild("s", false)
+        rebuild("s", false, mut memory)
         let r = body(http.call(.Get, "/"))
         assert r.contains("New <a") && r.contains("role=\"alert\"") && r.contains("content/index.md:4:9: `a.md` leads nowhere")
         put("s/content/a.md", "+++\ntitle = \"A\"\n+++\n")?
-        rebuild("s", false)
+        rebuild("s", false, mut memory)
         let r = body(http.call(.Get, "/"))
         assert r.contains("<a href=\"/a/\">") && !r.contains("role=\"alert\"")
     }

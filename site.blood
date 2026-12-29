@@ -24,8 +24,6 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
     let refs: Vec<template.Ref> = []
     let parts: Vec<Vec<template.Ref>> = []
     let tag_parts: Vec<Vec<template.Ref>> = []
-    let urls: Map<str, str> = Map.new()
-    for p in pages { urls.insert(p.path.clone(), p.url.clone()) }
     let nothing = g.store.null()
     let shorts: Vec<Short> = []
     for p in pages { refs.push(nothing); parts.push([]); shorts.push(short(mut g.store, p)) }
@@ -38,7 +36,7 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>) -> Shared {
             if is_index {
                 for j in order { if pages[j].is_in_list_of(pages[i]) { listed.push(refs[j]) } }
             }
-            let values = page_values(mut g.store, pages[i], shorts[i], config, urls, listed)
+            let values = page_values(mut g.store, pages[i], shorts[i], config, listed)
             if around[i].0 is .Some(j) { values.push(shorts[j].all) } else { values.push(nothing) }
             if around[i].1 is .Some(j) { values.push(shorts[j].all) } else { values.push(nothing) }
             // Other pages see the whole list.
@@ -108,15 +106,14 @@ priv fn is_index_path(path: str) -> bool {
 }
 
 /// In the order of `PAGE_KEYS`, without the last two.
-priv fn page_values(mut s: template.Store, p: Page, own: Short, config: Config, urls: Map<str, str>, listed: Vec<template.Ref>) -> Vec<template.Ref> {
+priv fn page_values(mut s: template.Store, p: Page, own: Short, config: Config, listed: Vec<template.Ref>) -> Vec<template.Ref> {
     let address = if config.address is .Some(a) { s.text("$a${p.url}") } else { s.null() }
     let markdown = if copy_url(p, config) is .Some(u) { s.text(u) } else { s.null() }
     let path = s.text(p.path.clone())
     let draft = s.bool(p.draft)
-    let html = resolve_links(markdown_html(p.body, config.unsafe_html), p.path, urls)
-    // Feeds get none, because the CSS of the site isn't there.
-    let headings = heading_values(mut s, html)
-    let content = s.html(if config.highlight { with_colours(html) } else { html })
+    let made = p.content ?? Content { html: "", headings: [] }
+    let headings = heading_values(mut s, made.headings)
+    let content = s.html(made.html.clone())
     let extra = extra_value(mut s, p.extra)
     let pages = s.list(listed.clone())
     // Each page has its own, so that `trace` finds the line in this page.
@@ -172,9 +169,9 @@ priv fn toml_value(mut s: template.Store, v: toml.Value) -> template.Ref {
 }
 
 /// `page.headings`, for a table of contents. Without a name there is nothing to link to, so `url` is nothing.
-priv fn heading_values(mut s: template.Store, html: str) -> template.Ref {
+priv fn heading_values(mut s: template.Store, headings: Vec<Heading>) -> template.Ref {
     let refs: Vec<template.Ref> = []
-    for h in headings_in(html) {
+    for h in headings {
         let title = s.text(h.title.clone())
         let url = if h.name is .Some(n) && !n.is_empty() { s.text("#$n") } else { s.null() }
         let level = s.int(h.level)

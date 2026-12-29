@@ -22,8 +22,8 @@ pub struct Site {
     pub problems: Vec<Problem>,
 }
 
-/// Reads everything it can, so one run reports every broken file.
-pub fn load(dir: str) -> Site needs { std.sys.Fs } {
+/// Reads everything it can, so one run reports every broken file. Leaves out what `memory` still knows.
+pub fn load(dir: str, mut memory: Memory) -> Site needs { std.sys.Fs } {
     let site = Site { dir: dir.clone(), config: .None, pages: [], tags: [], templates: template.Set.new(), files: [], left_out: [], promises: [], hidden: [], problems: [] }
     let config_file = under(dir, "site.toml")
     if !exists(config_file) {
@@ -58,12 +58,15 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
         })
         return site
     }
+    if site.config is .Some(c) { memory.use_settings(c) }
     let paths: Vec<str> = []
     walk(root, "", CONTENT, mut paths, mut site.problems)
     paths.sort()
     for path in paths {
         let file = std.path.join(root, path)
         if read(file, mut site.problems) is .Some(text) {
+            if site.config is .Some(_) && memory.take(path, text) is .Some(known) { site.pages.push(known); continue }
+            let before = site.problems.len() + site.hidden.len()
             if Page.parse(file, path, text, mut site.problems) is .Some(page) {
                 hidden_characters(file, text, text.len - page.body.len, mut site.hidden)
                 // Without a readable config, what's allowed in Markdown isn't known.
@@ -76,6 +79,7 @@ pub fn load(dir: str) -> Site needs { std.sys.Fs } {
                     for p in found.cells { site.hidden.push(p.clone()) }
                     // Without copies, nobody gets these.
                     if c.copies { for p in found.notes { site.hidden.push(p.clone()) } }
+                    page.clean = site.problems.len() + site.hidden.len() == before
                 }
                 site.pages.push(page)
             }

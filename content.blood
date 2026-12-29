@@ -34,6 +34,12 @@ pub struct Page {
     priv definitions: Vec<PageLink>,
     /// Comments that readers can't see, in `body`.
     priv comments: Vec<(u64, u64)>,
+    /// The file up to `body`.
+    priv head: str,
+    /// Nothing is wrong in the file.
+    priv clean: bool,
+    /// Known once the site is planned.
+    priv content: Option<Content>,
 }
 
 @derive(Copy)
@@ -85,6 +91,9 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
         links: [],
         definitions: [],
         comments: [],
+        head: text[0..split.body].clone(),
+        clean: false,
+        content: .None,
     })
 }
 

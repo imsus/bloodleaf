@@ -154,5 +154,18 @@ Checked on 2026-12-27. The first two pass their own tests on 0.0.24 after raisin
 | [Eleventy](https://www.11ty.dev/docs/usage/incremental/) | Falls back to a full build when config changes | A [many-level data cascade](https://www.11ty.dev/docs/data-cascade/) |
 | [VitePress](https://vitepress.dev/reference/site-config) | Dead links fail the build by default | A client-side app on every page |
 
-Full rebuilds took 0.3 s for 5,000 small pages. Incremental builds would add cache-invalidation
-bugs to save time nobody notices yet, so they should wait for a real site that is slow.
+## Incremental builds
+
+Read on 2026-12-29, from the documentation and source code of each. What we couldn't confirm is left out.
+
+| Tool | Where | What it follows | Weak spot |
+| --- | --- | --- | --- |
+| [Hugo](https://raw.githubusercontent.com/gohugoio/hugo/master/hugolib/hugo_sites_build.go) | Only its server | Pages, templates and more, in detail | [The release that rewrote it](https://github.com/gohugoio/hugo/releases/tag/v0.123.0) lists many fixes to rebuilds |
+| [Zola](https://raw.githubusercontent.com/getzola/zola/master/src/cmd/serve.rs) | Only its server | The kind of file that changed | A template rebuilds everything |
+| [Eleventy](https://www.11ty.dev/docs/usage/incremental/) | An option | Layouts and includes, and lists that you declare | Newer parts are only in a test version |
+| [Jekyll](https://jekyllrb.com/docs/configuration/incremental-regeneration/) | An option, with a file on disk | Layouts and includes | Doesn't notice pages used in lists. Experimental |
+| [Astro](https://docs.astro.build/en/reference/experimental-flags/incremental-build/) | Experimental, also for builds, on disk | Code, and a key that you write for each page | Pages without a key are always made again |
+| [Gatsby](https://www.gatsbyjs.com/docs/reference/release-notes/v3.0/) | Also for builds, on disk | Templates and results of queries | Two folders have to stay between builds |
+
+**What we took:** only `dev` remembers, as in Hugo and Zola. We don't follow which template uses what, because rendering
+is the cheapest step here. See [ARCHITECTURE.md](../ARCHITECTURE.md#what-dev-remembers).
