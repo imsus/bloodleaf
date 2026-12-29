@@ -3,24 +3,37 @@ title = "Bloodleaf"
 template = "home"
 +++
 
-## Why use it
+## A site in three commands
 
-**See the result, not the source.** `diff` builds your site before and after a change and compares what
-readers get. Lost pages, titles and headings come first. An edit on 400 pages is one entry.
+[Install Bloodleaf](start.md#install), then make a site with a few pages and a blog. While `dev` runs, the page in your
+browser reloads when you save a file.
 
-**Mistakes stop the build.** A misspelled name in a template or a link to a missing page is an error with a
-line number and a fix. It never becomes an empty space on your site.
+```sh
+bloodleaf new my-site
+cd my-site
+bloodleaf dev
+```
 
-**A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
+## Mistakes stop the build
 
-**Made for people and AI agents.** Every problem has a [code that never changes](errors.md), and `check`,
-`diff` and `build` can print JSON.
+A misspelled name in a template or a link to a missing page never becomes an empty space on your site. You get the
+file, the line and often the fix. [All errors](errors.md)
 
-## What it is
+```text
+$ bloodleaf build
+templates/page.html:5:13: there is no `titel` in this (on the page content/about.md and 3 more) [template-name]
+  fix: did you mean `title`?
+```
 
-Bloodleaf turns Markdown files into plain HTML files. Pages are Markdown, templates work like
-[Laravel's Blade](templates.md), and the result goes on any host for static files. It is one program with
-nothing else to install, for macOS and Linux, under the MIT license.
+## More reasons
 
-It is young. It has no footnotes yet. The
+- **Large edits stay readable.** The same edit on 400 pages is one entry in `diff`. Lost pages, titles and headings
+  come first.
+- **A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
+- **Made for people and AI agents.** Every problem has a [code that never changes](errors.md), and `check`, `diff` and
+  `build` can print JSON.
+- **Nothing strange to learn.** Pages are Markdown, [templates](templates.md) work like Laravel's Blade, and the result
+  goes on any host for static files.
+
+Bloodleaf is young, so things can still change. The
 [roadmap](https://github.com/imsus/bloodleaf/blob/main/ROADMAP.md) says what comes when.

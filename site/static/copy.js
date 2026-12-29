@@ -1,6 +1,6 @@
 // A button on each code block that copies it. Without this script, the page only lacks the buttons.
 if (navigator.clipboard) {
-  for (const pre of document.querySelectorAll('.docs main pre')) {
+  for (const pre of document.querySelectorAll('.docs main pre, .home pre:has(.language-sh)')) {
     const box = document.createElement('div')
     box.className = 'code'
     pre.replaceWith(box)

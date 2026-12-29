@@ -5,8 +5,9 @@
   <section class="lead">
     <div>
       <h1>See what a change does to your site</h1>
-      <p>Bloodleaf is a static site generator. Before you publish, it compares the finished pages, so you can trust an edit you didn't make yourself.</p>
-      <p class="actions"><a class="button" href="/start/">Get started</a> <a href="/commands/">See all commands</a></p>
+      <p>Bloodleaf is a static site generator: Markdown in, plain HTML out. Before you publish, it compares the finished pages, so you can trust an edit you didn't make yourself.</p>
+      <p class="actions"><a class="button" href="/start/">Get started</a> <a href="/start/#review-a-change">See how <code>diff</code> works</a></p>
+      <p class="fits">One program for macOS and Linux. Free, under the MIT license.</p>
     </div>
     <figure>
       <pre tabindex="0" aria-label="Output of bloodleaf diff main"><code><span class="typed">bloodleaf diff main</span>
@@ -21,13 +22,13 @@ Compared with main (0c917ff):
   /pricing/
 <del>    - The limit is 230 files.</del>
 <ins>    + The limit is 320 files.</ins></code></pre>
-      <figcaption>One wrong number and one lost page, out of 51 changed pages.</figcaption>
+      <figcaption>51 pages changed. These are the two things to look at.</figcaption>
     </figure>
   </section>
   <div class="text">
     {{ page.content }}
-    <h2>Read on</h2>
-    <x-menu :here="page.url" />
   </div>
+  <h2>Read on</h2>
+  <x-menu :here="page.url" />
 </main>
 @endsection

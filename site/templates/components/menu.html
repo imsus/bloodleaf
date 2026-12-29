@@ -1,6 +1,8 @@
 @props(['here'])
 <nav class="menu" aria-label="Documentation">
   @foreach(site.extra.menu.groupBy('group') as group => items)
+  {{-- The homepage already has two links to the only page that is alone in its group. --}}
+  @if(here != '/' || items.count() > 1)
   <div>
     {{-- One link needs no name above it. --}}
     @if(items.count() > 1)<p>{{ group }}</p>@endif
@@ -10,5 +12,6 @@
       @endforeach
     </ul>
   </div>
+  @endif
   @endforeach
 </nav>
