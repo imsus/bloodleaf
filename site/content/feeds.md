@@ -3,7 +3,7 @@ title = "Feeds"
 
 [[evidence]]
 claim = "the newest 20 pages"
-file = "../feed.blood"
+file = "../src/render/feed.blood"
 has = "FEED_LENGTH: u64 = 20"
 
 [extra]

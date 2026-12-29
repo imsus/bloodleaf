@@ -3,7 +3,7 @@ title = "Commands"
 
 [[evidence]]
 claim = "The default is 4000"
-file = "../main.blood"
+file = "../src/commands/main.blood"
 has = 'default: "4000"'
 
 [extra]

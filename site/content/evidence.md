@@ -3,7 +3,7 @@ title = "Evidence"
 
 [[evidence]]
 claim = "the newest 20 pages"
-file = "../feed.blood"
+file = "../src/render/feed.blood"
 has = "FEED_LENGTH: u64 = 20"
 
 [extra]
@@ -26,7 +26,7 @@ Bloodleaf, so the settings of that page have this:
 ```toml
 [[evidence]]
 claim = "the newest 20 pages"
-file = "../feed.blood"
+file = "../src/render/feed.blood"
 has = "FEED_LENGTH: u64 = 20"
 ```
 
@@ -39,7 +39,7 @@ Add another `[[evidence]]` for each fact. If your page has its settings in YAML,
 ```yaml
 evidence:
   - claim: the newest 20 pages
-    file: ../feed.blood
+    file: ../src/render/feed.blood
     has: "FEED_LENGTH: u64 = 20"
 ```
 
@@ -48,7 +48,7 @@ evidence:
 When the file no longer has the text, the build stops:
 
 ```text
-content/feeds.md:7:7: `FEED_LENGTH: u64 = 20` isn't in ../feed.blood any more, so "the newest 20 pages" may be wrong [evidence-stale]
+content/feeds.md:7:7: `FEED_LENGTH: u64 = 20` isn't in ../src/render/feed.blood any more, so "the newest 20 pages" may be wrong [evidence-stale]
   fix: look at the file, then correct the page and its evidence
 ```
 

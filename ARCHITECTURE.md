@@ -1,6 +1,6 @@
 # Architecture
 
-Status: built up to 0.1. The evidence is in [RESEARCH.md](docs/RESEARCH.md), and what makes Bloodleaf different is
+Status: built up to 0.10. The evidence is in [RESEARCH.md](docs/RESEARCH.md), and what makes Bloodleaf different is
 in [AGENTIC.md](docs/AGENTIC.md).
 
 ## Core idea
@@ -28,50 +28,107 @@ Nothing runs in parallel yet. A new site of 5,000 pages takes 1.3 s on a Mac, an
 
 ## Modules
 
-One package and namespace, plus `template/`, with tests beside the code as `*_tests.blood`.
+The code is in `src/`, in folders that follow a build. The template language is a package of its own, in `template/`. Tests are
+beside the code, as `*_tests.blood`.
+
+| Folder in `src/` | Job |
+| --- | --- |
+| [`core/`](#core) | What everything else uses: problems and settings |
+| [`content/`](#content) | Reads the files of a site, and turns Markdown into HTML |
+| [`site/`](#site) | What belongs to the site as a whole: lists, tags, addresses and links |
+| [`render/`](#render) | Makes the finished files, in memory |
+| [`output/`](#output) | Writes them to the disk |
+| [`checks/`](#checks) | Looks at the finished site for what a build alone would miss |
+| [`review/`](#review) | Explains what changed, and where a text comes from |
+| [`commands/`](#commands) | The program itself, and what each command does |
+
+**A folder should only use the ones above it.** That isn't true everywhere yet: about 30 links between files go the other way.
+[The plan for 0.11](ROADMAP.md#easier-to-read-and-check-011) removes them, and then `check.sh` refuses new ones.
+
+All of `src/` is one package and one namespace, so a file can move without a change in the code. More packages would only
+add paperwork: `template/` is one because it knows nothing about sites.
+
+### core
+
+| File | Job | Needs |
+| --- | --- | --- |
+| `problem.blood` | One error type and how it prints | none |
+| `config.blood` | `site.toml` into a typed `Config` | none |
+| `fields.blood` | TOML with positions: typed lookups and unknown keys | none |
+| `yaml.blood` | The YAML of a page as the same `Fields`. The only file that calls `yaml`, which existing sites need and Blood ships | none |
+
+### content
+
+| File | Job | Needs |
+| --- | --- | --- |
+| `source.blood` | Walk and read input files | `Fs` |
+| `content.blood` | Frontmatter, `Page`, URLs, drafts | none |
+| `markdown.blood` | The only file that calls `md` | none |
+| `headings.blood` | Gives a heading the name in `{#name}`. `markdown.blood` calls it before and after `md`. Lists them for `page.headings` | none |
+| `highlight.blood` | Colours in code blocks. The only file that calls `syntax`, which Blood ships and which saves us a lexer for each language. HTML is our own | none |
+| `leftover.blood` | Find code from other generators and blocked HTML that readers would see. `markdown.blood` calls it for each block | none |
+| `html.blood` | Split finished pages into tags and texts, find links | none |
+
+### site
+
+| File | Job | Needs |
+| --- | --- | --- |
+| `site.blood` | What templates see: `site`, `page` and listings | none |
+| `tags.blood` | Groups pages by their tags | none |
+| `pager.blood` | Splits long lists over several pages | none |
+| `neighbours.blood` | Finds the pages before and after a page in its list. `site.blood` calls it | none |
+| `links.blood` | Turn `other.md` into an address, report links that lead nowhere, put the folder of `address` before links. That is the last step, so `dev` and `diff` work without the folder | none |
+| `anchors.blood` | Finds links whose part after `#` names nothing on the page they lead to. `links.blood` calls it | none |
+| `aliases.blood` | Reads the old addresses of a page, and makes the tiny pages there that send people on | none |
+
+### render
+
+| File | Job | Needs |
+| --- | --- | --- |
+| `build.blood` | Print all pages and the sitemap, list their inputs, find clashes | none |
+| `feed.blood` | Writes the RSS feed of a list | none |
+| `copies.blood` | Each page as Markdown, with full addresses | none |
+| `memory.blood` | What `dev` keeps of pages that didn't change. A build that runs once starts with an empty one | none |
+
+### output
+
+| File | Job | Needs |
+| --- | --- | --- |
+| `output.blood` | Write the site and swap it in. Only this, `update.blood` and `new.blood` write or delete | `Fs` |
+| `update.blood` | Changes only some files of a finished site. `output.blood` calls it | `Fs` |
+
+### checks
+
+| File | Job | Needs |
+| --- | --- | --- |
+| `hidden.blood` | Finds text that only programs would read, and starts the other checks of the finished site | `Fs` |
+| `evidence.blood` | Checks that the files a page names still have the text it leans on | `Fs` |
+| `promises.blood` | Checks the rules in `promises.toml` on the finished site | `Fs` |
+
+### review
+
+| File | Job | Needs |
+| --- | --- | --- |
+| `diff.blood` | Compare two builds and group the changes | none |
+| `causes.blood` | Try the new site without a changed file, to be sure what caused an edit. `diff.blood` calls it | none |
+| `history.blood` | Read an earlier version from Git | `Fs` |
+| `trace.blood` | Finds the file and line behind a text on a page | `Fs` |
+
+### commands
 
 | File | Job | Needs |
 | --- | --- | --- |
 | `main.blood` | Commands and exit status | everything, at the root only |
-| `aliases.blood` | Reads the old addresses of a page, and makes the tiny pages there that send people on | none |
-| `feed.blood` | Writes the RSS feed of a list | none |
-| `fields.blood` | TOML with positions: typed lookups and unknown keys | none |
-| `yaml.blood` | The YAML of a page as the same `Fields`. The only file that calls `yaml`, which existing sites need and Blood ships | none |
-| `config.blood` | `site.toml` into a typed `Config` | none |
-| `source.blood` | Walk and read input files | `Fs` |
-| `content.blood` | Frontmatter, `Page`, URLs, drafts | none |
-| `markdown.blood` | The only file that calls `md` | none |
-| `highlight.blood` | Colours in code blocks. The only file that calls `syntax`, which Blood ships and which saves us a lexer for each language. HTML is our own | none |
-| `template/` | The template language, a package of its own | none |
-| `site.blood` | What templates see: `site`, `page` and listings | none |
-| `build.blood` | Print all pages and the sitemap, list their inputs, find clashes | none |
-| `output.blood` | Write the site and swap it in. Only this, `update.blood` and `new.blood` write or delete | `Fs` |
-| `update.blood` | Changes only some files of a finished site. `output.blood` calls it | `Fs` |
+| `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `manual.blood` | The documentation and the agent skill as text, for `docs` and `new`. Made by `manual.sh`, never by hand | none |
-| `site/static/install.sh` | Installs the program from a release. `install_test.sh` tests it without a network | the folder that the user chose |
-| `diff.blood` | Compare two builds and group the changes | none |
-| `causes.blood` | Try the new site without a changed file, to be sure what caused an edit. `diff.blood` calls it | none |
-| `html.blood` | Split finished pages into tags and texts, find links | none |
-| `links.blood` | Turn `other.md` into an address, report links that lead nowhere, put the folder of `address` before links. That is the last step, so `dev` and `diff` work without the folder | none |
-| `copies.blood` | Each page as Markdown, with full addresses | none |
-| `pager.blood` | Splits long lists over several pages | none |
-| `tags.blood` | Groups pages by their tags | none |
-| `trace.blood` | Finds the file and line behind a text on a page | `Fs` |
-| `evidence.blood` | Checks that the files a page names still have the text it leans on | `Fs` |
-| `promises.blood` | Checks the rules in `promises.toml` on the finished site | `Fs` |
-| `anchors.blood` | Finds links whose part after `#` names nothing on the page they lead to. `links.blood` calls it | none |
-| `neighbours.blood` | Finds the pages before and after a page in its list. `site.blood` calls it | none |
-| `headings.blood` | Gives a heading the name in `{#name}`. `markdown.blood` calls it before and after `md`. Lists them for `page.headings` | none |
-| `leftover.blood` | Find code from other generators and blocked HTML that readers would see. `markdown.blood` calls it for each block | none |
-| `hidden.blood` | Finds text that only programs would read, and starts the other checks of the finished site | `Fs` |
-| `history.blood` | Read an earlier version from Git | `Fs` |
-| `memory.blood` | What `dev` keeps of pages that didn't change. A build that runs once starts with an empty one | none |
-| `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
-| `problem.blood` | One error type and how it prints | none |
 
-This drops `src/`, `utils/` and `plugins/` from the original sketch. `blood new` puts sources at
-the package root, `utils` has no single job, and plugins aren't in the MVP.
+### Outside `src/`
+
+| File | Job | Needs |
+| --- | --- | --- |
+| `template/` | The template language, a package of its own | none |
+| `site/static/install.sh` | Installs the program from a release. `install_test.sh` tests it without a network | the folder that the user chose |
 
 Wrapping `md` and `http` in one file each limits what a Blood upgrade can break.
 

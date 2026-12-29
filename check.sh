@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
-sh manual.sh | cmp -s - manual.blood || { echo "manual.blood is out of date: sh manual.sh > manual.blood"; exit 1; }
+sh manual.sh | cmp -s - src/commands/manual.blood || { echo "src/commands/manual.blood is out of date: sh manual.sh > src/commands/manual.blood"; exit 1; }
 
 sh changelog.sh | cmp -s - site/content/changelog.md || { echo "site/content/changelog.md is out of date: sh changelog.sh > site/content/changelog.md"; exit 1; }
 
@@ -30,7 +30,7 @@ done
 # The documentation builds, and has exactly the error codes that the program can give.
 ./bloodleaf check site
 kinds='alias|bad|build|comment|config|content|diff|empty|evidence|feed|file|footnote|frontmatter|heading|hidden|html|leftover|link|missing|new|not|output|per|preview|promise|slug|static|tag|template|templates|toml|trace|unknown|wrong|yaml'
-ls *.blood template/*.blood | grep -v _tests | xargs grep -ohE "\"($kinds)(-[a-z0-9]+)+\"" | tr -d '"' | sort -u >"$logs/codes"
+ls src/*/*.blood template/*.blood | grep -v _tests | xargs grep -ohE "\"($kinds)(-[a-z0-9]+)+\"" | tr -d '"' | sort -u >"$logs/codes"
 grep -oE '^\| `[a-z0-9-]+`' site/content/errors.md | tr -d '|` ' | sort >"$logs/documented"
 diff "$logs/codes" "$logs/documented" || { echo "site/content/errors.md: < is missing, > doesn't exist"; exit 1; }
 
@@ -38,6 +38,6 @@ diff "$logs/codes" "$logs/documented" || { echo "site/content/errors.md: < is mi
 for name in $(sed -n '/^priv const METHODS/,/^]/p' template/methods.blood | grep -oE '"[A-Za-z]+"' | tr -d '"'); do
   grep -q "\`$name\`\|\`$name()\`" site/content/methods.md || { echo "site/content/methods.md: the method $name is missing"; exit 1; }
 done
-for name in $(sed -n '/^priv const PAGE_KEYS/s/.*= //p' site.blood | grep -oE '[a-z]+'); do
+for name in $(sed -n '/^priv const PAGE_KEYS/s/.*= //p' src/site/site.blood | grep -oE '[a-z]+'); do
   grep -q "\`page.$name\`" site/content/data.md || { echo "site/content/data.md: page.$name is missing"; exit 1; }
 done

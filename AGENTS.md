@@ -15,8 +15,8 @@ Run `check.sh` before you say that something works. If you change the release bu
 
 ## Where things are
 
-[ARCHITECTURE.md](ARCHITECTURE.md) has a table of all files and what each may touch. In short: Load, Parse,
-Index, Render, Write. Tests for `x.blood` are in `x_tests.blood`. [ROADMAP.md](ROADMAP.md) says what is
+[ARCHITECTURE.md](ARCHITECTURE.md) says what each folder in `src/` is for, and what each file may touch. In short: Load,
+Parse, Index, Render, Write. The template language is in `template/`. Tests for `x.blood` are in `x_tests.blood`. [ROADMAP.md](ROADMAP.md) says what is
 planned, and `docs/` why. `site/` is the homepage and the documentation. Change it together with the code.
 **Every new feature gets a badge** with the version it first comes in, also before that version is out: write
 `[Since v0.2.0]` before its text, and `[Since v0.2.0]: changelog.md#v0.2.0` at the end of the page, as `pages.md`
@@ -27,7 +27,7 @@ page, a section and a sentence are built. A new page also goes in the menu in `s
 `skills/bloodleaf/SKILL.md`.
 
 `skills/bloodleaf/SKILL.md` is what AI agents of our users read first. Keep it short, and put details in `site/`. After a
-change in `site/content/` or `skills/`, run `sh manual.sh > manual.blood`, which puts both in the program.
+change in `site/content/` or `skills/`, run `sh manual.sh > src/commands/manual.blood`, which puts both in the program.
 
 The examples and the times on the homepage come from `homepage.sh`, which runs the real program and reads
 [docs/BENCHMARK.md](docs/BENCHMARK.md). When `check.sh` says that they are out of date, look at what changed, and then run

@@ -181,9 +181,27 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.8 | More for templates, with the names of Laravel: names of your own, lists, text and a table of contents. Released |
 | 0.9 | A skill for AI agents, the manual in the program, and the right cause for each change in `diff`. Released |
 | 0.10 | `dev` only works on [pages that changed](ARCHITECTURE.md#what-dev-remembers), new documentation, and an install command. Released |
-| 0.11 | What [someone new](docs/FIRST_TRY.md) stumbles over |
+| 0.11 | [Code that is easier to read and check](#easier-to-read-and-check-011). Nothing changes for people who use Bloodleaf |
+| 0.12 | What [someone new](docs/FIRST_TRY.md) stumbles over |
 | Later | Collection schemas, MCP server, [versions in the links to CSS and pictures](#changed-css-and-pictures-later) |
 | Only if needed | Remembering pages between runs of `build`, extensions |
+
+### Easier to read and check (0.11)
+
+So that a person can check the code without reading all of it, and change one part without knowing the others.
+
+1. **Folders** that follow a build. [ARCHITECTURE.md](ARCHITECTURE.md#modules) lists them. No code changes.
+2. **One direction.** A folder only uses the ones above it. What several folders need moves to the lowest of them, such as
+   the search for HTML comments, which is in `hidden.blood` but which `markdown.blood` and `site.blood` use too. `check.sh`
+   refuses circles between folders.
+3. **Shorter functions.** 12 of 464 are longer than 60 lines. Split those whose parts have a clear name.
+4. **`CONTRIBUTING.md`:** how to set up, what to read first, the rules, and how to report a problem.
+
+**Done when:** the finished site is the same, byte for byte, and Bloodleaf isn't slower and doesn't need more memory than
+before: 0.11 s after an edit with 1,000 posts, and 141 MB for 5,000. Measure both before and after each step.
+
+**Not planned:** plugins, more layers, or a package for each folder. See
+[Extensibility](ARCHITECTURE.md#extensibility).
 
 ### Homepage and docs site (0.2)
 
