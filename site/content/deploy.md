@@ -3,9 +3,9 @@ title = "Deployment"
 
 # So that a release can't change the version there and forget it here.
 [[evidence]]
-claim = "BLOODLEAF: 0.9.0"
+claim = "BLOODLEAF: 0.10.0"
 file = "content/start.md"
-has = "BLOODLEAF_VERSION=0.9.0"
+has = "BLOODLEAF_VERSION=0.10.0"
 
 [extra]
 description = "Put your site online, and publish each change with a push."
@@ -76,7 +76,7 @@ on:
 concurrency: deploy
 
 env:
-  BLOODLEAF: 0.9.0
+  BLOODLEAF: 0.10.0
 
 jobs:
   deploy:

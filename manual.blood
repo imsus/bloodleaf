@@ -468,7 +468,7 @@ on:
 concurrency: deploy
 
 env:
-  BLOODLEAF: 0.9.0
+  BLOODLEAF: 0.10.0
 
 jobs:
   deploy:
