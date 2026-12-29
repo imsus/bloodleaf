@@ -45,6 +45,7 @@ priv struct Slot { name: str, body: Vec<Node> }
 priv struct Prop { name: str, otherwise: Option<Term> }
 
 priv struct Template {
+    /// Empty for a component that is part of the program.
     file: str,
     source: str,
     nodes: Vec<Node>,
@@ -53,6 +54,8 @@ priv struct Template {
     extends_at: u64,
     props: Vec<Prop>,
 }
+
+priv fn is_built_in(t: Template) -> bool { t.file.is_empty() }
 
 priv struct Parser {
     c: Cursor,

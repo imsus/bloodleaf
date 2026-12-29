@@ -33,8 +33,7 @@ priv struct Mark {
 /// What is known about the value being worked out. Empty and unused when a page is only printed.
 priv struct Trail {
     files: Vec<(str, str)>,
-    /// The template being printed, in `files`.
-    current: u64,
+    here: Here,
     marks: Vec<Mark>,
     used: Vec<Ref>,
     lines: Vec<Line>,
@@ -42,15 +41,28 @@ priv struct Trail {
     given: Vec<Given>,
 }
 
+/// The template being printed.
+@derive(Copy)
+priv struct Here {
+    /// In `files`.
+    current: u64,
+    /// Inside a built-in component: where the template around it uses it.
+    used_at: Option<u64>,
+}
+
 priv struct Given { value: Ref, used: Vec<Ref>, lines: Vec<Line> }
 
-pub fn Trail.new() -> Trail { Trail { files: [], current: 0, marks: [], used: [], lines: [], given: [] } }
+pub fn Trail.new() -> Trail { Trail { files: [], here: Here { current: 0, used_at: .None }, marks: [], used: [], lines: [], given: [] } }
 
 /// Answers with the template around this one.
-priv fn enter(mut t: Trail, inner: Template) -> u64 {
-    let around = t.current
-    for i in 0..t.files.len() { if t.files[i].0 == inner.file { t.current = i; return around } }
-    t.current = t.files.len()
+priv fn enter(mut t: Trail, inner: Template, at: u64) -> Here {
+    let around = t.here
+    if is_built_in(inner) {
+        if around.used_at is .None { t.here.used_at = .Some(at) }
+        return around
+    }
+    for i in 0..t.files.len() { if t.files[i].0 == inner.file { t.here = Here { current: i, used_at: .None }; return around } }
+    t.here = Here { current: t.files.len(), used_at: .None }
     t.files.push((inner.file.clone(), inner.source.clone()))
     around
 }
@@ -58,8 +70,8 @@ priv fn enter(mut t: Trail, inner: Template) -> u64 {
 priv fn forget(mut t: Trail) { t.used = []; t.lines = [] }
 
 priv fn line_at(t: Trail, at: u64) -> Line {
-    let source = t.files[t.current].1
-    Line { file: t.files[t.current].0.clone(), line: 1 + newlines(source, std.num.min(at, source.len)) }
+    let (file, source) = t.files[t.here.current]
+    Line { file: file.clone(), line: 1 + newlines(source, std.num.min(t.here.used_at ?? at, source.len)) }
 }
 
 /// What was found out, with the place that hands it on.
@@ -131,7 +143,7 @@ priv fn open_mark(mut s: State) -> u64 {
 priv fn close_mark(mut s: State, i: u64, node: Node) {
     s.out.push("\u{0004}")
     let known = given_at(s.trail, node.at)
-    s.trail.marks[i] = Mark { lines: known.lines.clone(), used: known.used.clone(), text: if node.kind is .Text { text } { text.clone() } else { "" } }
+    s.trail.marks[i] = Mark { lines: known.lines.clone(), used: known.used.clone(), text: if node.kind is .Text { text } && s.trail.here.used_at is .None { text.clone() } else { "" } }
 }
 
 /// The end of a mark that starts at `at`, or `at` when none does.

@@ -1,0 +1,31 @@
+/// The components that every site has. They bring the right HTML and no looks: docs/COMPONENTS.md says why.
+/// A site that has a component with the same name uses its own.
+namespace bloodleaf
+
+priv struct Component { name: str, source: str }
+
+priv const COMPONENTS: [Component; 1] = [
+    Component { name: "head", source: HEAD_TAGS },
+]
+
+/// `og:` is for apps that show a preview of a link. An image there needs a full address.
+priv const HEAD_TAGS: str = """
+@props(['page', 'title' => '', 'description' => '', 'image' => ''])
+@set(home = page.url == '/')
+@set(about = description ? description : (page.extra.description ?? site.extra.description ?? ''))
+@set(picture = image ? image : (page.extra.image ?? site.extra.image ?? ''))
+<title>{{ title ? title : (home ? site.title : page.title + ' - ' + site.title) }}</title>
+@if(about)<meta name="description" content="{{ about }}">@endif
+@isset(page.address)<link rel="canonical" href="{{ page.address }}">@endisset
+@isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
+@isset(page.feed)<link rel="alternate" type="application/rss+xml" title="{{ page.title }}" href="{{ page.feed }}">@endisset
+<meta property="og:title" content="{{ title ? title : (home ? site.title : page.title) }}">
+<meta property="og:site_name" content="{{ site.title }}">
+<meta property="og:type" content="{{ page.date ? 'article' : 'website' }}">
+@if(about)<meta property="og:description" content="{{ about }}">@endif
+@isset(page.address)<meta property="og:url" content="{{ page.address }}">@endisset
+@if(picture && (site.address || picture.contains('://')))
+<meta property="og:image" content="{{ picture.contains('://') ? picture : site.address + (picture.startsWith('/') ? '' : '/') + picture }}">
+<meta name="twitter:card" content="summary_large_image">
+@endif
+"""

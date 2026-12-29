@@ -285,3 +285,47 @@ test "no template traps, and every error is inside the file" {
         } catch { e => e.line >= 1 && e.line <= lines && e.column <= source.len + 1 && !e.message.is_empty() }
     }
 }
+
+priv fn with_built_in(page: str) -> Set fails { Error } {
+    let set = Set.new()
+    set.add("page", "page.html", page)?
+    set.add_built_in("box", "@props(['name', 'size' => 1])\n\n<b>{{ name.upper() }}</b> ok")?
+    set
+}
+
+test "a built-in component points to the line that uses it" {
+    let set = with_built_in("<p>\n<x-box name=\"a\" />\n</p>")?
+    assert set.check().is_empty()
+    assert set.files("page") == ["page.html"]
+    let g = Globals.new({ s => "$s" })
+    let t = set.trace("page", g, g.page_store(), [], [])?
+    assert t.html == "<p>\n\n<b>A</b> ok\n</p>"
+    for i in 0..t.parts.len() {
+        let lines = t.lines(i, t.parts[i].start)
+        assert lines[0].file == "page.html"
+        if t.html[t.parts[i].start..t.parts[i].end].contains("ok") { assert lines[0].line == 2 }
+        if t.html[t.parts[i].start..t.parts[i].end] == "A" { assert lines[0].line == 2 }
+    }
+}
+
+test "mistakes with a built-in component are where it is used" {
+    let unknown = with_built_in("<p>\n<x-box name=\"a\" siz=\"2\" />")?.check()
+    assert unknown.len() == 1 && unknown[0].file == "page.html" && unknown[0].line == 2
+    assert unknown[0].message == "this component has no `siz`" && unknown[0].fix == "did you mean `size`?"
+    let missing = with_built_in("<x-box />")?.check()
+    assert missing.len() == 1 && missing[0].fix == "add it here, such as `:name=\"name\"`"
+    let set = with_built_in("\n<x-box :name=\"[1]\" />")?
+    let g = Globals.new({ s => "$s" })
+    let failed = try { let _ = set.render("page", g, g.page_store(), [], [])?; "" } catch { e => "${e.file}:${e.line} ${e.message}" }
+    assert failed.starts_with("page.html:2 this component can't work with what it gets: ")
+}
+
+test "a component of the site is used instead of a built-in one" {
+    let set = Set.new()
+    set.add("page", "page.html", "<x-box name=\"a\" />")?
+    set.add("components.box", "box.html", "own")?
+    set.add_built_in("box", "ours")?
+    let g = Globals.new({ s => "$s" })
+    assert set.render("page", g, g.page_store(), [], [])? == "own"
+    assert set.files("page") == ["page.html", "box.html"]
+}

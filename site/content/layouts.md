@@ -164,3 +164,45 @@ Use `@class` to add a class only when something is true. Here, the heading gets 
 @props(['title', 'kind' => 'info'])
 <h2 @class(['big' => kind == 'hero'])>{{ title }}</h2>
 ```
+
+## The built-in head
+
+[Since v0.12.0] Search engines, and apps that show a preview of a link, read the `<head>` of a page. `<x-head>` writes those
+lines for you. You don't have to make a file for it. Put it in the `<head>` of your layout, and pass it the page:
+
+```html
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <x-head :page="page" />
+  <link rel="stylesheet" href="/style.css">
+</head>
+```
+
+It writes the title, the description, the links to the Markdown copy and the feed, and the lines for previews. If your site has
+[an address](settings.md), it also writes the full address of the page.
+
+### Adding a description and an image
+
+Set them for the whole site in `site.toml`. A page can have its own under `[extra]`, which then wins:
+
+```toml
+[extra]
+description = "Fresh bread, every morning."
+image = "/shop.jpg"
+```
+
+The image is only for previews of a link. It needs the address of your site, because apps want to know the full address of an
+image.
+
+### Changing what it writes
+
+To choose the title yourself, pass it. `description` and `image` work the same way:
+
+```html
+<x-head :page="page" title="Fresh bread in Bandung" />
+```
+
+For anything else, make your own `templates/components/head.html`. Bloodleaf then uses that one instead.
+
+[Since v0.12.0]: changelog.md#v0.12.0

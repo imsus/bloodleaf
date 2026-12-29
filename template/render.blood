@@ -13,6 +13,12 @@ pub fn Set.add(mut set: Set, name: str, file: str, source: str) fails { Error } 
     set.templates.insert(name.clone(), t)
 }
 
+/// Adds a component that is part of the program, unless the site has one with that name. It has no file, so
+/// everything about it points to the line that uses it.
+pub fn Set.add_built_in(mut set: Set, name: str, source: str) fails { Error } {
+    if !set.contains("components.$name") { set.add("components.$name", "", source)? }
+}
+
 pub fn Set.is_empty(set: Set) -> bool { set.names.is_empty() }
 
 pub fn Set.contains(set: Set, name: str) -> bool { set.templates.contains_str(name) }
@@ -24,7 +30,7 @@ pub fn Set.files(set: Set, name: str) -> Vec<str> {
     let i = 0u64
     while i < names.len() {
         if set.templates.get_view_str(names[i]) is .Some(t) {
-            out.push(t.file.clone())
+            if !is_built_in(t) { out.push(t.file.clone()) }
             for use in uses_of(t) { if !names.contains(use.name) { names.push(use.name.clone()) } }
         }
         i += 1
@@ -95,10 +101,20 @@ priv fn missing(set: Set, t: Template, use: Use) -> Option<Fault> {
     if !use.is_component { return .None }
     for prop in other.props {
         if prop.otherwise is .None && !use.given.contains(prop.name) && !use.slots.contains(prop.name) {
-            return .Some(bad_name(use.at, "the component needs `${prop.name}`", "add it here, or give it a default in `@props`"))
+            return .Some(needs(other, use.at, prop.name))
         }
     }
+    // Nobody can look in a built-in one to see why a value does nothing.
+    if is_built_in(other) && !other.source.contains("attributes") {
+        let props: Vec<str> = []
+        for prop in other.props { props.push(prop.name.clone()) }
+        for name in use.given { if !props.contains(name) { return .Some(bad_name(use.at, "this component has no `$name`", did_you_mean(name, props, "it has: ${std.text.join(props, ", ")}"))) } }
+    }
     .None
+}
+
+priv fn needs(t: Template, at: u64, prop: str) -> Fault {
+    bad_name(at, "the component needs `$prop`", if is_built_in(t) { "add it here, such as `:$prop=\"$prop\"`" } else { "add it here, or give it a default in `@props`" })
 }
 
 /// Follows `name` to everything it uses, and reports a path that comes back to itself.
@@ -139,13 +155,13 @@ priv fn print_page(set: Set, name: str, g: Globals, mut s: State) fails { Error 
     let .Some(t) = set.templates.get_view_str(name) else {
         fail Error { code: "template-name", file: name.clone(), line: 1, column: 1, message: "there is no template `$name`", fix: did_you_mean(name, set.names, "add it") }
     }
-    run(set, t, g, mut s)?
+    run(set, t, g, mut s, 0)?
 }
 
-/// Prints one template, and then its layout.
-priv fn run(set: Set, t: Template, g: Globals, mut s: State) fails { Error } {
+/// Prints one template, and then its layout. `used_at` is where the template around it uses it.
+priv fn run(set: Set, t: Template, g: Globals, mut s: State, used_at: u64) fails { Error } {
     s.depth += 1
-    let around = if s.page.traced { enter(mut s.trail, t) } else { 0 }
+    let around = if s.page.traced { enter(mut s.trail, t, used_at) } else { s.trail.here }
     try {
         if s.depth > MAX_DEPTH { fail bad_value(0, "templates use each other too deeply") }
         print_nodes(set, t, g, mut s, t.nodes)?
@@ -154,14 +170,14 @@ priv fn run(set: Set, t: Template, g: Globals, mut s: State) fails { Error } {
             s.out = ""
             let .Some(layout) = set.templates.get_view_str(t.extends) else { fail no_template(t.extends_at, t.extends) }
             let own = std.mem.replace(mut s.own, s.names.len())
-            run(set, layout, g, mut s)?
+            run(set, layout, g, mut s, t.extends_at)?
             s.own = own
         }
     } catch {
         Fault { at, code, message, fix } => fail locate(t.file, t.source, Fault { at, code, message, fix })
         _ => ?
     }
-    if s.page.traced { s.trail.current = around }
+    if s.page.traced { s.trail.here = around }
     s.depth -= 1
 }
 
@@ -234,7 +250,7 @@ priv fn print_plain(set: Set, t: Template, g: Globals, mut s: State, node: Node)
                 for i in 0..keys.len() { bind(mut s, keys[i], values[i]) }
             }
             let .Some(other) = set.templates.get_view_str(name) else { fail no_template(node.at, name) }
-            run(set, other, g, mut s)?
+            run(set, other, g, mut s, node.at)?
             s.own = own
             unbind(mut s, count)
         }
@@ -440,10 +456,10 @@ priv fn print_component(set: Set, t: Template, g: Globals, mut s: State, name: s
     for prop in other.props {
         if find_key(names, prop.name) is .Some(_) { continue }
         let r = try {
-            let .Some(term) = prop.otherwise else { fail bad_name(at, "the component needs `${prop.name}`", "add it here, or give it a default in `@props`") }
-            let around = if s.page.traced { enter(mut s.trail, other) } else { 0 }
+            let .Some(term) = prop.otherwise else { fail needs(other, at, prop.name) }
+            let around = if s.page.traced { enter(mut s.trail, other, at) } else { s.trail.here }
             let value = evaluate_given(g, mut s, term, term.at)?
-            if s.page.traced { s.trail.current = around }
+            if s.page.traced { s.trail.here = around }
             value
         } catch {
             Fault { at: where, code, message, fix } => {
@@ -454,7 +470,10 @@ priv fn print_component(set: Set, t: Template, g: Globals, mut s: State, name: s
         }
         bind(mut s, prop.name, r)
     }
-    run(set, other, g, mut s)?
+    try { run(set, other, g, mut s, at)? } catch {
+        Error { code, message, fix, .. } if is_built_in(other) => fail Fault { at, code, message: "this component can't work with what it gets: $message", fix }
+        _ => ?
+    }
     s.sections = sections
     s.base = base
     s.own = own

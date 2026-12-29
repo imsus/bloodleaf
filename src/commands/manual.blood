@@ -1610,6 +1610,47 @@ Use `@class` to add a class only when something is true. Here, the heading gets 
 <h2 @class(['big' => kind == 'hero'])>{{ title }}</h2>
 ```
 
+## The built-in head
+
+Search engines, and apps that show a preview of a link, read the `<head>` of a page. `<x-head>` writes those
+lines for you. You don't have to make a file for it. Put it in the `<head>` of your layout, and pass it the page:
+
+```html
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <x-head :page="page" />
+  <link rel="stylesheet" href="/style.css">
+</head>
+```
+
+It writes the title, the description, the links to the Markdown copy and the feed, and the lines for previews. If your site has
+[an address](settings.md), it also writes the full address of the page.
+
+### Adding a description and an image
+
+Set them for the whole site in `site.toml`. A page can have its own under `[extra]`, which then wins:
+
+```toml
+[extra]
+description = "Fresh bread, every morning."
+image = "/shop.jpg"
+```
+
+The image is only for previews of a link. It needs the address of your site, because apps want to know the full address of an
+image.
+
+### Changing what it writes
+
+To choose the title yourself, pass it. `description` and `image` work the same way:
+
+```html
+<x-head :page="page" title="Fresh bread in Bandung" />
+```
+
+For anything else, make your own `templates/components/head.html`. Bloodleaf then uses that one instead.
+
+
 """
 
 priv const MANUAL_DATA: str = """
@@ -3443,6 +3484,7 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 
 - **Templates** have Blade's directives and components, with names as `page.title`: without `$$`, `->` or PHP. A name that
   doesn't exist is an error, so give what can be missing a default: `{{ page.extra.author ?? 'Me' }}`.
+- **`<x-head :page="page" />`** writes the title, description and preview tags. Don't write those yourself.
 - **Your own settings** go under `[extra]`, in a page or in `site.toml`. Templates read them as `page.extra` and `site.extra`.
 - **HTML and scripts** go in templates. In Markdown they show up as text.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.

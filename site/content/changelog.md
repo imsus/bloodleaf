@@ -9,6 +9,14 @@ description = "What is new in each version of Bloodleaf."
 To get the newest version, [run the install command again](start.md#updating-bloodleaf). Where a version needs something from
 you, it says **When you update**. For news in a feed reader, follow [the releases on GitHub](https://github.com/imsus/bloodleaf/releases.atom).
 
+## 0.12.0 {#v0.12.0}
+
+Not released yet
+
+- **`<x-head>` writes the `<head>` of your pages:** the title, the description, and what search engines and previews of a link
+  need. [How to use it](layouts.md#the-built-in-head). A site with its own
+  `templates/components/head.html` keeps using that.
+
 ## 0.11.0 {#v0.11.0}
 
 29 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.11.0)

@@ -117,6 +117,8 @@ priv fn load_templates(root: str, mut site: Site) needs { std.sys.Fs } {
             e => { site.problems.push(template_problem(e)); complete = false }
         }
     }
+    if site.templates.is_empty() { return }
+    for c in COMPONENTS { site.templates.add_built_in(c.name, c.source) catch { e => { site.problems.push(template_problem(e)) } } }
     // With a file missing, templates that use it would be blamed for it.
     if complete { for e in site.templates.check() { site.problems.push(template_problem(e)) } }
 }

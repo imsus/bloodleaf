@@ -1,0 +1,95 @@
+namespace bloodleaf
+
+/// The page at `url`, on a site whose template is only `<x-head>`, or its problems.
+priv fn head_of(settings: str, tag: str, page: str, files: Vec<(str, str)>) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    for folder in ["site/content", "site/templates/components"] { std.sys.Fs.make_dir_all(folder)? }
+    std.sys.write_text("site/site.toml", "title = \"Bread & more\"\n$settings")?
+    std.sys.write_text("site/templates/page.html", tag)?
+    std.sys.write_text("site/content/index.md", page)?
+    std.sys.write_text("site/content/hi.md", "+++\ntitle = \"Hi\"\ndate = 2027-01-01\n+++\nText\n")?
+    for f in files { std.sys.write_text("site/${f.0}", f.1)? }
+    let (site, outputs) = planned("site", false)
+    let out: Vec<str> = []
+    for p in site.problems { out.push(p.to_text()) }
+    if !out.is_empty() { return std.text.join(out, "\n") }
+    for o in outputs { if o.path == "index.html" { out = o.inputs.clone() } }
+    publish("site", "site/public", outputs, mut site.problems)
+    for file in ["index.html", "hi/index.html"] {
+        for line in std.sys.Fs.read_text("site/public/$file")?.split("\n") { if !line.trim().is_empty() { out.push(line.clone()) } }
+    }
+    std.text.join(out, "\n")
+}
+
+test "the built-in head has what search engines and previews need" {
+    provide { std.sys.MemFs } {
+        std.test.assert_eq("head", head_of("address = \"https://e.id/x\"\n[markdown]\ncopies = true\n[extra]\ndescription = \"All of it\"\nimage = \"/shop.jpg\"\n", "<x-head :page=\"page\" />", "+++\ntitle = \"Home\"\n+++\nText\n", [])?, """
+site/content/index.md
+site/site.toml
+site/templates/page.html
+<title>Bread &amp; more</title>
+<meta name="description" content="All of it">
+<link rel="canonical" href="https://e.id/x/">
+<link rel="alternate" type="text/markdown" href="/x/index.md">
+<meta property="og:title" content="Bread &amp; more">
+<meta property="og:site_name" content="Bread &amp; more">
+<meta property="og:type" content="website">
+<meta property="og:description" content="All of it">
+<meta property="og:url" content="https://e.id/x/">
+<meta property="og:image" content="https://e.id/x/shop.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<title>Hi - Bread &amp; more</title>
+<meta name="description" content="All of it">
+<link rel="canonical" href="https://e.id/x/hi/">
+<link rel="alternate" type="text/markdown" href="/x/hi/index.md">
+<meta property="og:title" content="Hi">
+<meta property="og:site_name" content="Bread &amp; more">
+<meta property="og:type" content="article">
+<meta property="og:description" content="All of it">
+<meta property="og:url" content="https://e.id/x/hi/">
+<meta property="og:image" content="https://e.id/x/shop.jpg">
+<meta name="twitter:card" content="summary_large_image">
+""")
+    }
+}
+
+test "without an address or a description, the built-in head leaves them out" {
+    provide { std.sys.MemFs } {
+        let out = head_of("", "<x-head :page=\"page\" />", "+++\ntitle = \"Home\"\n[extra]\nimage = \"/a.jpg\"\n+++\n", [])?
+        for part in ["canonical", "og:url", "og:image", "twitter", "description"] { assert !out.contains(part) }
+    }
+    provide { std.sys.MemFs } {
+        let out = head_of("", "<x-head :page=\"page\" />", "+++\ntitle = \"Home\"\n[extra]\nimage = \"https://cdn.id/a.jpg\"\n+++\n", [])?
+        assert out.contains("og:image\" content=\"https://cdn.id/a.jpg\"")
+    }
+}
+
+test "the page and the tag win over the settings of the site" {
+    provide { std.sys.MemFs } {
+        let out = head_of("[extra]\ndescription = \"site\"\n", "<x-head :page=\"page\" title=\"Mine\" />", "+++\ntitle = \"Home\"\n[extra]\ndescription = \"page\"\n+++\n", [])?
+        assert out.contains("<title>Mine</title>") && out.contains("og:title\" content=\"Mine\"")
+        assert out.contains("name=\"description\" content=\"page\"") && out.contains("name=\"description\" content=\"site\"")
+    }
+}
+
+test "a head of the site itself is used instead" {
+    provide { std.sys.MemFs } {
+        let out = head_of("", "<x-head />", "+++\ntitle = \"Home\"\n+++\n", [("templates/components/head.html", "own")])?
+        assert out == "site/content/index.md\nsite/site.toml\nsite/templates/components/head.html\nsite/templates/page.html\nown\nown"
+    }
+}
+
+test "a mistake with the built-in head is reported where it is used" {
+    provide { std.sys.MemFs } {
+        assert head_of("", "\n<x-head />", "+++\ntitle = \"Home\"\n+++\n", [])? == "site/templates/page.html:2:1: the component needs `page` [template-name]\n  fix: add it here, such as `:page=\"page\"`"
+    }
+    provide { std.sys.MemFs } {
+        assert head_of("", "<x-head :page=\"page\" titel=\"a\" />", "+++\ntitle = \"Home\"\n+++\n", [])?.contains("fix: did you mean `title`?")
+    }
+}
+
+test "text from the built-in head leads to the tag and the setting" {
+    provide { std.sys.MemFs } {
+        let _ = head_of("[extra]\ndescription = \"Fresh daily\"\n", "<p>\n<x-head :page=\"page\" />", "+++\ntitle = \"Home\"\n+++\n", [])?
+        assert places_of("/", "Fresh daily") == "templates/page.html:2 site.toml:3 | templates/page.html:2 site.toml:3"
+    }
+}

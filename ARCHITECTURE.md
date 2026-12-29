@@ -63,6 +63,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | File | Job | Needs |
 | --- | --- | --- |
 | `source.blood` | Walk and read input files | `Fs` |
+| `components.blood` | The built-in components, as text. A site that has one with the same name uses its own | none |
 | `content.blood` | One Markdown file into a `Page`, with its address | none |
 | `settings.blood` | The settings at the top of a page: finds them, and reads tags, old addresses and evidence | none |
 | `markdown.blood` | The only file that calls `md` | none |
