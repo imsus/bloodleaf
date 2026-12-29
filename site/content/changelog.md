@@ -19,6 +19,10 @@ Not released yet
 - **`<x-pagination>` and `<x-contents>`** make the [links between the parts of a long list](lists.md#linking-the-parts)
   and the [table of contents of a page](templates.md#table-of-contents). They bring the right
   HTML and no style, so they look like the rest of your site.
+- **Notes in Markdown:** a quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` becomes a note, as
+  on GitHub. Before, your readers saw `[!NOTE]` as text. [How to give them a style, and other words](markdown.md#notes).
+- **`check` finds two more mistakes:** a kind of note that doesn't exist, and the tag of a component in Markdown, such as `<x-card>`.
+  Your readers would see both as text.
 
 ## 0.11.0 {#v0.11.0}
 

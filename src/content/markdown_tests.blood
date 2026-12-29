@@ -3,21 +3,21 @@ namespace bloodleaf
 test "golden files" {
     provide { std.sys.SystemFs } {
         for name in ["tables", "code", "links", "escaping", "lists"] {
-            let got = render_markdown(std.sys.Fs.read_text("src/content/golden/$name.md")?, false).text
+            let got = render_markdown(std.sys.Fs.read_text("src/content/golden/$name.md")?, false, note_words()).text
             std.test.assert_eq(name, got, std.sys.Fs.read_text("src/content/golden/$name.html")?)
         }
     }
 }
 
 test "raw HTML passes only when allowed" {
-    assert render_markdown("<b>x</b>", true).text == "<p><b>x</b></p>\n"
-    assert render_markdown("<b>x</b>", false).text == "<p>&lt;b&gt;x&lt;/b&gt;</p>\n"
+    assert render_markdown("<b>x</b>", true, note_words()).text == "<p><b>x</b></p>\n"
+    assert render_markdown("<b>x</b>", false, note_words()).text == "<p>&lt;b&gt;x&lt;/b&gt;</p>\n"
 }
 
 /// Known limit of `md`. If this fails after an upgrade, update the docs: it got better.
 test "headings in other scripts get no ID" {
-    assert render_markdown("## 世界", false).text == "<h2>世界</h2>\n"
-    assert render_markdown("## Héllo", false).text == "<h2 id=\"hllo\">Héllo</h2>\n"
+    assert render_markdown("## 世界", false, note_words()).text == "<h2>世界</h2>\n"
+    assert render_markdown("## Héllo", false, note_words()).text == "<h2 id=\"hllo\">Héllo</h2>\n"
 }
 
 priv fn found(body: str, unsafe_html: bool) -> str {
@@ -52,8 +52,8 @@ test "footnotes are reported once, in every form" {
 /// Answers the first thing in `html` that Markdown on its own should never produce.
 priv fn foreign(html: str) -> Option<str> {
     let tags: Vec<str> = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "a", "img", "em", "strong", "del", "code", "pre", "br", "hr",
-        "ul", "ol", "li", "blockquote", "input", "table", "thead", "tbody", "tr", "th", "td"]
-    let attrs: Vec<str> = ["id", "href", "src", "alt", "title", "class", "align", "start", "type", "checked", "disabled"]
+        "ul", "ol", "li", "blockquote", "input", "table", "thead", "tbody", "tr", "th", "td", "div"]
+    let attrs: Vec<str> = ["id", "href", "src", "alt", "title", "class", "align", "start", "type", "checked", "disabled", "role", "data-note"]
     let pieces: Vec<str> = []
     for piece in html.split("<") { pieces.push(piece.clone()) }
     for n in 1..pieces.len() {
@@ -87,19 +87,19 @@ test "the scanner for foreign HTML works" {
     assert foreign("<a href=\"JavaScript:x\">") is .Some(_)
 }
 
-priv const MD_PIECES: [str; 32] = [
+priv const MD_PIECES: [str; 35] = [
     "<script>", "</script>", "<img src=x onerror=y>", "<!--", "-->", "\"", "'", "<", ">", "&", "&lt;", "&#106;",
     "[a](", "![a](", "javascript:x", "java\tscript:x", "data:text/html,x", ")", " \"t\" onclick=\"x\"", "[r]: ", "[r]", "`", "```\n",
-    "| a | b |\n|---|---|\n", "|", "\n", "\n\n", "# ", "- ", "> ", "é😀", "[^",
+    "| a | b |\n|---|---|\n", "|", "\n", "\n\n", "# ", "- ", "> ", "é😀", "[^", "> [!NOTE]\n> ", "[!tip]", "\n> ",
 ]
 
 test "page text never becomes foreign HTML, and checking it never traps" {
     verify.property(seed: 2027, trials: 5_000) { mut t =>
         let body = ""
-        for _ in 0..t.pick(16) { body.push(MD_PIECES[t.pick(32)]) }
+        for _ in 0..t.pick(16) { body.push(MD_PIECES[t.pick(35)]) }
         let problems: Vec<Problem> = []
         check_markdown("a.md", body, 1, false, mut problems)
         let last = position(body, body.len).line
-        problems.all({ p => p.at is .Some(at) && at.line <= last }) && foreign(render_markdown(body, false).text) is .None
+        problems.all({ p => p.at is .Some(at) && at.line <= last }) && foreign(render_markdown(body, false, note_words()).text) is .None
     }
 }

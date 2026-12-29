@@ -29,6 +29,7 @@ These are about the files in `content/`.
 | `bad-alias` | [Since v0.5.0] An address in `aliases` doesn't start with `/`, doesn't end with `/` or `.html`, or has a character that can't be in an address |
 | `alias-taken` | [Since v0.5.0] A page or file still uses an address in `aliases`. See [Moving pages](pages.md#old-addresses) |
 | `tag-spelling` | [Since v0.3.0] Two pages write the same tag in different ways, such as `Garden` and `garden` |
+| `bad-note` | [Since v0.12.0] A quote starts with a kind of note that doesn't exist, or with text on the same line. See [Notes](markdown.md#notes) |
 | `comment-visible` | Readers would see this HTML comment as text |
 | `content-link` | A link in the file system, which isn't followed because it can lead out of the site |
 | `content-missing` | There is no `content/` folder |
@@ -146,3 +147,4 @@ These are about [the commands](commands.md) `new`, `diff` and `trace`.
 [Since v0.4.0]: changelog.md#v0.4.0
 [Since v0.5.0]: changelog.md#v0.5.0
 [Since v0.6.0]: changelog.md#v0.6.0
+[Since v0.12.0]: changelog.md#v0.12.0

@@ -50,7 +50,7 @@ test "colours for other languages" {
 
 test "only code blocks that name a language change" {
     let body = "`draft = true`\n\n```toml\ndraft = true\n```\n\n```\ndraft = true\n```\n\n```nope\na\n```\n\n> ```html title\n> <p>&amp;\n> ```\n"
-    std.test.assert_eq("blocks", with_colours(render_markdown(body, false).text), """
+    std.test.assert_eq("blocks", with_colours(render_markdown(body, false, note_words()).text), """
 <p><code>draft = true</code></p>
 <pre><code class="language-toml"><span class="code-name">draft</span> = <span class="code-constant">true</span>
 </code></pre>
@@ -87,7 +87,7 @@ test "every block in real Markdown gets its colours" {
     verify.property(seed: 2039, trials: 2_000) { mut t =>
         let code = "<p>"
         for _ in 0..t.pick(15) { code.push(pieces[t.pick(20)]) }
-        let html = render_markdown("One\n\n````html\n$code\n````\n", t.pick(2) == 0).text
+        let html = render_markdown("One\n\n````html\n$code\n````\n", t.pick(2) == 0, note_words()).text
         let out = with_colours(html)
         out.contains("<span class=\"code-keyword\">p</span>") && without_colours(out) == html
     }

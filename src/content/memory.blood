@@ -44,7 +44,7 @@ priv fn take_contents(mut pages: Vec<Page>) -> Vec<Content> {
 
 /// Forgets every page that was read with other settings.
 pub fn Memory.use_settings(mut m: Memory, c: Config) {
-    let now = "${c.unsafe_html} ${c.copies} ${c.highlight}"
+    let now = "${c.unsafe_html} ${c.copies} ${c.highlight} ${std.text.join(c.notes, "\n")}"
     if m.settings == now { return }
     m.pages.clear()
     m.settings = now
@@ -69,7 +69,7 @@ pub fn Memory.fill(mut m: Memory, mut pages: Vec<Page>, config: Config) {
     let same = m.addresses == now
     for i in 0..pages.len() {
         if same && pages[i].content is .Some(_) { continue }
-        let html = resolve_links(markdown_html(pages[i].body, config.unsafe_html), pages[i].path, urls)
+        let html = resolve_links(markdown_html(pages[i].body, config.unsafe_html, config.notes), pages[i].path, urls)
         // Feeds get no colours, because the CSS of the site isn't there.
         let headings = headings_in(html)
         pages[i].content = .Some(Content { html: if config.highlight { with_colours(html) } else { html }, headings })

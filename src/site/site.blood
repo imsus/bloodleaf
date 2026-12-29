@@ -176,13 +176,13 @@ priv fn heading_values(mut s: template.Store, move headings: Vec<Heading>) -> te
 }
 
 /// `markdown()` in a template follows the same settings as pages. A function that is kept can't hold values in
-/// Blood, so there is one for each setting.
+/// Blood, so there is one for each setting, and it gets the words of notes each time.
 priv fn globals_for(config: Config) -> template.Globals {
     match (config.unsafe_html, config.highlight) {
-        (false, false) => template.Globals.new({ text => markdown_html(text, false) })
-        (true, false) => template.Globals.new({ text => markdown_html(text, true) })
-        (false, true) => template.Globals.new({ text => with_colours(markdown_html(text, false)) })
-        (true, true) => template.Globals.new({ text => with_colours(markdown_html(text, true)) })
+        (false, false) => template.Globals.new({ text, words => markdown_html(text, false, words) }, config.notes)
+        (true, false) => template.Globals.new({ text, words => markdown_html(text, true, words) }, config.notes)
+        (false, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, false, words)) }, config.notes)
+        (true, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, true, words)) }, config.notes)
     }
 }
 

@@ -1,6 +1,6 @@
 # Built-in components (0.12)
 
-The design. Built so far: the three tags.
+The design. Built so far: the three tags, and notes.
 
 ## The idea
 
@@ -144,7 +144,8 @@ The syntax of GitHub, with its five types: `NOTE`, `TIP`, `IMPORTANT`, `WARNING`
 - It isn't a component, so there is no own version of it. That would need templates while Markdown is read, and those two know nothing of
   each other.
 
-To look at when building: `\[!NOTE]` must stay text, and `md` doesn't tell that apart in its HTML.
+`\[!NOTE]` stays text, because Bloodleaf looks at what is written and not at the HTML. Text on the same line, `> [!NOTE] Hello`, is reported:
+GitHub doesn't make a note of that either.
 
 ## Captions in Markdown
 

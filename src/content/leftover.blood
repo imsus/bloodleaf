@@ -122,11 +122,14 @@ priv fn closing_ticks(b: [u8], from: u64, wanted: u64) -> Option<u64> {
     .None
 }
 
+/// The tags of components, which are for templates.
+priv fn is_component(name: str) -> bool { name.starts_with("x-") && name.len > 2 }
+
 /// Would readers see this tag as text? The end of an element isn't reported apart from its start.
 priv fn is_blocked(tag: str, unsafe_html: bool) -> bool {
     let name = tag_name(tag)
     if name.is_empty() || name.starts_with("/") { return false }
-    is_shown_tag(tag) || (!unsafe_html && HTML_TAGS.contains(" $name "))
+    is_shown_tag(tag) || (!unsafe_html && (HTML_TAGS.contains(" $name ") || is_component(name)))
 }
 
 /// The tags in a block of HTML that readers would see as text.
@@ -137,14 +140,25 @@ priv fn find_blocked(block: str, start: u64, unsafe_html: bool, mut all: Vec<Lef
     while at < b.len {
         if !starts_tag(b, at) { at += 1; continue }
         let end = tag_end(text, at)
-        if is_blocked(text[at..end], unsafe_html) { add_leftover(mut all, "<", start + at, "<${tag_name(text[at..end])}>") }
+        if is_blocked(text[at..end], unsafe_html) { add_blocked(mut all, start + at, tag_name(text[at..end])) }
         at = end
     }
 }
 
+priv fn add_blocked(mut all: Vec<Leftover>, at: u64, name: str) { add_leftover(mut all, if is_component(name) { "<x-" } else { "<" }, at, "<$name>") }
+
 /// The message and the fix for what was found.
 priv fn leftover_words(l: Leftover, unsafe_html: bool) -> (str, str, str) {
     let more = if l.count > 1 { ", and ${l.count - 1} more like it" } else { "" }
+    if l.kind == "<x-" {
+        return ("html-blocked", "readers would see `${l.text}` as text$more", "components only work in templates, so put it in the template of this page. If readers should see it, put it between backticks")
+    }
+    if l.kind == "[!" {
+        return ("bad-note", "there is no kind of note called `${l.text}`, so readers would see that$more", "use `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`. If readers should see it, write `\\[!`")
+    }
+    if l.kind == "[!]" {
+        return ("bad-note", "`${l.text}` only makes a note when it is alone on its line$more", "start the text on the next line, with a `>` before it")
+    }
     if l.kind != "<" {
         let first = short_code(l.text)
         let fix = if l.kind == "{#" { "write a name as in `## Install {#install}`: last in the heading, after a space, with letters, digits, `-`, `_` and `.`" }

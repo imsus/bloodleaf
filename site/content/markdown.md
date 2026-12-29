@@ -28,8 +28,7 @@ themselves:
 More on www.example.com.
 ```
 
-Two things that you may know from GitHub itself aren't part of that standard, and don't work here. Footnotes such as `[^1]` stop the
-build. A line such as `[!NOTE]` in a quote shows up as text.
+[Notes](#notes) work as on GitHub too. Footnotes such as `[^1]` don't work yet, so they stop the build.
 
 ## Links
 
@@ -81,6 +80,42 @@ Readers don't see this part. A name can have letters, digits, `-`, `_` and `.`, 
 You also need this for headings without any letter from `a` to `z`, such as `## 日本語`, because Bloodleaf can't make a name
 from those. To show the characters `{#name}` to your readers, put them between backticks.
 
+## Notes
+
+[Since v0.12.0] To make something stand out from the text, such as a warning, start a quote with its kind. Write this on a line
+of its own:
+
+```markdown
+> [!WARNING]
+> The pond is deep.
+```
+
+There are five kinds: `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` and `[!CAUTION]`. GitHub knows the same five, so your text
+also looks right there. When you write another one, such as `[!DANGER]`, the build stops and names the line.
+
+### Giving notes a style
+
+A note is a `<div>` that starts with its kind in bold. Bloodleaf adds no style, so give it one in your stylesheet:
+
+```css
+[data-note] { padding: 0 1rem; border-left: 4px solid gray; }
+[data-note="warning"] { border-color: orange; }
+```
+
+The kinds are in small letters: `note`, `tip`, `important`, `warning` and `caution`.
+
+### Changing the words
+
+Your readers see "Warning" above the text. For a site in another language, choose your own words in `site.toml`:
+
+```toml
+[markdown.notes]
+note = "Catatan"
+warning = "Awas"
+```
+
+A kind that you leave out keeps its English word.
+
 ## Code blocks
 
 To show code, put it between two lines with three backticks. Write the name of the language after the first three:
@@ -127,6 +162,8 @@ TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
 
 By default, readers see HTML in your Markdown as text. That is almost never what you want, so the build stops when it finds a
 tag such as `<div>`. [Since v0.5.0] You see where it is, and `dev` shows the page with a warning.
+
+The tags of [components](layouts.md#components), such as `<x-card>`, only work in templates. In Markdown, the build stops there too.
 
 If you trust everyone who writes for your site, allow HTML in `site.toml`:
 
@@ -192,3 +229,4 @@ code on purpose, put it between backticks or in a code block. In normal text, wr
 [Since v0.4.0]: changelog.md#v0.4.0
 [Since v0.5.0]: changelog.md#v0.5.0
 [Since v0.6.0]: changelog.md#v0.6.0
+[Since v0.12.0]: changelog.md#v0.12.0

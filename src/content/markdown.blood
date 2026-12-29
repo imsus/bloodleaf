@@ -8,25 +8,36 @@ namespace bloodleaf
 pub struct Html { pub text: str }
 
 /// Unless `unsafe_html` is set, tags in `body` show up as text, and only relative, `http`, `https`
-/// and `mailto` links work.
-priv fn render_markdown(body: str, unsafe_html: bool) -> Html {
+/// and `mailto` links work. `words` are those of `note_words`, or what the site says instead.
+priv fn render_markdown(body: str, unsafe_html: bool, words: Vec<str>) -> Html {
     let options = md.Options.gfm()
     options.heading_ids = true
     options.unsafe_html = unsafe_html
-    let names = heading_names(body)
-    if names.is_empty() { return Html { text: md.to_html_with(body, options) } }
-    Html { text: with_ids(md.to_html_with(with_marks(body, names), options), names) }
+    let own = our_syntax(body)
+    if own.names.is_empty() && own.notes.is_empty() { return Html { text: md.to_html_with(body, options) } }
+    let html = md.to_html_with(with_marks(body, own), options)
+    Html { text: with_notes(with_ids(html, own.names), own.notes, words) }
 }
 
-/// The own names of headings in `body`, from top to bottom.
-priv fn heading_names(body: str) -> Vec<HeadingName> {
-    let out: Vec<HeadingName> = []
-    if !body.contains("{#") { return out }
+/// What Bloodleaf reads itself, because `md` doesn't know it. From top to bottom.
+priv struct OurSyntax { names: Vec<HeadingName>, notes: Vec<NoteMark> }
+
+priv fn our_syntax(body: str) -> OurSyntax {
+    let out = OurSyntax { names: [], notes: [] }
+    if !body.contains("{#") && !body.contains("[!") { return out }
+    let quoted = false
     md.parse_events(body, .Gfm, { batch, mut _ =>
         for i in 0..batch.events.len {
-            if !(batch.events[i] is .Heading { .. }) { continue }
             let at = batch.sources[i]
-            if name_in(body[at.start..at.end]) is .Some(n) { out.push(HeadingName { name: n.name.clone(), start: at.start + n.start, end: at.start + n.end }) }
+            match batch.events[i] {
+                .Heading { .. } => if name_in(body[at.start..at.end]) is .Some(n) { out.names.push(HeadingName { name: n.name.clone(), start: at.start + n.start, end: at.start + n.end }) }
+                .Para { text, .. } if quoted => {
+                    let (line, place) = first_line(batch, text)
+                    if note_line(line) is .Some(.Note { kind }) { out.notes.push(NoteMark { kind, start: place.start, end: place.end }) }
+                }
+                _ => {}
+            }
+            quoted = batch.events[i] is .Quote { .. }
         }
     })
     out
@@ -78,8 +89,9 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
     let comments: Vec<(u64, u64)> = []
     let cells_lost: Vec<Problem> = []
     let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [], links: [], open: [], link_from: 0, uses: [], comments: [], comment_from: 0, leftovers: [], tag_from: 0, in_code: false }
-    let names = heading_names(body)
+    let names = our_syntax(body).names
     let unnamed = without_names(body, names)
+    let quoted = false
     md.parse_events(body, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             let at = batch.sources[i]
@@ -89,6 +101,8 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
                 find_leftover_code(unnamed[at.start..at.end], at.start, batch.events[i] is .Heading { .. }, batch.events[i] is .Raw { .. }, mut c.leftovers)
             }
             c.in_code = false
+            if quoted && batch.events[i] is .Para { text, .. } { c.note(batch, text) }
+            quoted = batch.events[i] is .Quote { .. }
             match batch.events[i] {
                 .Para { text, .. } => inlines.parse(text.slice(batch.text), { ev => c.inline(ev, body, at, mut from) })
                 .Heading { text, .. } => inlines.parse(text.slice(batch.text), { ev => c.inline(ev, body, at, mut from) })
@@ -106,7 +120,7 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
     })
     for p in c.problems { problems.push(p.clone()) }
     if !names.is_empty() {
-        for n in check_names(names, render_markdown(body, unsafe_html).text) {
+        for n in check_names(names, render_markdown(body, unsafe_html, note_words()).text) {
             problems.push(c.problem("heading-name-taken", body, n.end - n.name.len - 3, "something else on this page has the name `${n.name}` too", "choose another name"))
         }
     }
@@ -115,6 +129,16 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
     for n in names { comments.push((n.start, n.end)) }
     comments.sort_by({ (a: (u64, u64), b: (u64, u64)) -> Ordering => a.0.cmp(b.0) })
     Found { leftovers: c.leftover_problems(body), links: c.links.clone(), definitions: find_definitions(body, code), comments, cells: cells_lost, notes: c.unused_lines(body, shown) }
+}
+
+/// A quote that was meant to be a note, and isn't one.
+priv fn Checker.note(mut c: Checker, batch: md.Batch, text: md.Span) {
+    let (line, place) = first_line(batch, text)
+    match note_line(line) {
+        .Some(.Unknown { name }) => add_leftover(mut c.leftovers, "[!", place.start, "[!$name]")
+        .Some(.NotAlone { name }) => add_leftover(mut c.leftovers, "[!]", place.start, "[!$name]")
+        _ => {}
+    }
 }
 
 /// Looks at the cells of a table. Those outside its columns go to `lost`, because HTML leaves them out.
@@ -257,7 +281,7 @@ priv fn Checker.tag(mut c: Checker, text: str, body: str, at: md.Span) {
     let name = tag_name(text)
     c.tag_from = std.num.max(c.tag_from, at.start)
     let place = find_in(body, text[0..name.len + 1], at, mut c.tag_from) ?? at.start
-    if !c.in_code && is_blocked(text, c.unsafe_html) { add_leftover(mut c.leftovers, "<", place, "<$name>") }
+    if !c.in_code && is_blocked(text, c.unsafe_html) { add_blocked(mut c.leftovers, place, name) }
     if name == "code" { c.in_code = true }
     if name == "/code" { c.in_code = false }
 }
@@ -367,10 +391,10 @@ priv fn solid(text: str) -> u64 {
 
 /// Which line of `body`, from 0, has the visible text that comes after `wanted` bytes without blanks. The
 /// events of `md` have the same text in the same order as its HTML, which has no places.
-priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool) -> u64 {
+priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool, words: Vec<str>) -> u64 {
     let w = Walk { wanted, tags: unsafe_html, seen: 0, line: 0, raw_at: 0, raw_line: 0, found: .None }
-    // Readers don't see the own names of headings.
-    let unnamed = without_names(body, heading_names(body))
+    // Readers don't see the own names of headings, and see a word instead of `[!NOTE]`.
+    let unnamed = as_read(body, our_syntax(body), words)
     md.parse_events(unnamed, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             if w.found is .Some(_) { break }
@@ -545,7 +569,7 @@ priv fn code_at(block: [u8], text: [u8], from: u64) -> Option<u64> {
 }
 
 /// Comments don't go along: readers can't see them, and agents can.
-priv fn markdown_html(text: str, unsafe_html: bool) -> str {
-    let html = render_markdown(text, unsafe_html).text
+priv fn markdown_html(text: str, unsafe_html: bool, words: Vec<str>) -> str {
+    let html = render_markdown(text, unsafe_html, words).text
     if unsafe_html { without(html, comment_spans(html)) } else { html }
 }

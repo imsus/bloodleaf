@@ -143,11 +143,11 @@ test "every visible word in Markdown leads to a line that has it" {
         let body = ""
         let words = 0u64
         for _ in 0..t.pick(14) {
-            body.push(MD_PIECES[t.pick(32)])
+            body.push(MD_PIECES[t.pick(35)])
             if t.pick(2) == 0 { body.push("w${words}x "); words += 1 }
         }
         let open = t.pick(2) == 0
-        let html = render_markdown(body, open).text
+        let html = render_markdown(body, open, note_words()).text
         if open { html = without(html, comment_spans(html)) }
         let shown = shown_text(html, .Shown)
         let good = true
@@ -156,7 +156,7 @@ test "every visible word in Markdown leads to a line that has it" {
             // Seen once, so it's clear which one it is.
             let all = spots(shown, word)
             if all.len() != 1 { continue }
-            let line = markdown_line(body, solid_before(html, shown.places[all[0]]), open)
+            let line = markdown_line(body, solid_before(html, shown.places[all[0]]), open, note_words())
             if !line_of(body, line + 1).contains(word) { good = false }
         }
         good
@@ -177,7 +177,7 @@ test "HTML in Markdown leads to its line" {
 test "looking through broken HTML never traps" {
     verify.property(seed: 2033, trials: 3_000) { mut t =>
         let html = ""
-        for _ in 0..t.pick(14) { html.push(MD_PIECES[t.pick(32)]) }
+        for _ in 0..t.pick(14) { html.push(MD_PIECES[t.pick(35)]) }
         for what in [What.Shown, What.Said, What.Attributes] {
             let s = shown_text(html, what)
             if s.places.len() != s.text.len { return false }

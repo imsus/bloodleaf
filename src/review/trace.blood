@@ -46,7 +46,7 @@ pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems:
         let rest = shown_text(traced.html, .Attributes)
         let folder = config.folder()
         if !folder.is_empty() && needle.starts_with("$folder/") { needle = needle[folder.len..needle.len].clone() }
-        for spot in spots(rest, needle) { out.found.push(found_at(site, shared, traced, config.unsafe_html, rest, spot, needle.len)) }
+        for spot in spots(rest, needle) { out.found.push(found_at(site, shared, traced, config, rest, spot, needle.len)) }
     }
     if out.found.is_empty() {
         problems.push(Problem {

@@ -25,13 +25,13 @@ priv fn readable(site: Site, config: Config, shared: Shared, traced: template.Tr
     let out: Vec<Finding> = []
     for what in [What.Shown, What.Said] {
         let text = shown_text(traced.html, what)
-        for spot in spots(text, needle) { out.push(found_at(site, shared, traced, config.unsafe_html, text, spot, needle.len)) }
+        for spot in spots(text, needle) { out.push(found_at(site, shared, traced, config, text, spot, needle.len)) }
     }
     out
 }
 
 /// What is behind `len` bytes from `spot`.
-priv fn found_at(site: Site, shared: Shared, t: template.Traced, unsafe_html: bool, s: PageText, spot: u64, len: u64) -> Finding needs { std.sys.Fs } {
+priv fn found_at(site: Site, shared: Shared, t: template.Traced, config: Config, s: PageText, spot: u64, len: u64) -> Finding needs { std.sys.Fs } {
     let sources: Vec<SourceLine> = []
     let text: [u8] = s.text
     let last = t.parts.len()
@@ -49,7 +49,7 @@ priv fn found_at(site: Site, shared: Shared, t: template.Traced, unsafe_html: bo
         for o in origins {
             if o.path.len() == 1 && o.path[0] == "content" {
                 let page = site.pages[o.page ?? 0]
-                let line = markdown_line(page.body, solid_before(t.html[t.parts[part].start..t.parts[part].end], at - t.parts[part].start), unsafe_html)
+                let line = markdown_line(page.body, solid_before(t.html[t.parts[part].start..t.parts[part].end], at - t.parts[part].start), config.unsafe_html, config.notes)
                 add_source(mut sources, .Some(page.body_line + line), o.file)
             } else { add_source(mut sources, o.line(), o.file) }
         }

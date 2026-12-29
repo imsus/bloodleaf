@@ -1,0 +1,78 @@
+/// Notes, written as on GitHub: a quote that starts with a line such as `[!WARNING]`.
+/// `md` takes that line for text, so it is swapped for a mark before `md` sees it, and the quote for a note after.
+namespace bloodleaf
+
+/// `start` to `end` is the line `[!WARNING]` in the page, without what the quote puts before it.
+@derive(Copy)
+priv struct NoteMark { kind: u64, start: u64, end: u64 }
+
+/// What a first line of a quote that looks like a note is.
+priv enum NoteLine {
+    Note { kind: u64 }
+    Unknown { name: str }
+    NotAlone { name: str }
+}
+
+priv fn note_line(line: str) -> Option<NoteLine> {
+    if !line.starts_with("[!") { return .None }
+    let end = place_of(line, "]")?
+    let name = line[2..end].clone()
+    if name.is_empty() || !is_url_part(name) { return .None }
+    let rest = line[end + 1..line.len]
+    // Those are links.
+    if rest.starts_with("(") || rest.starts_with("[") || rest.starts_with(":") { return .None }
+    let kind = find_text(NOTE_KINDS.to_vec(), name.lower()) ?? return .Some(.Unknown { name })
+    .Some(if rest.trim().is_empty() { .Note { kind } } else { .NotAlone { name } })
+}
+
+priv fn find_text(all: Vec<str>, wanted: str) -> Option<u64> {
+    for i in 0..all.len() { if all[i] == wanted { return .Some(i) } }
+    .None
+}
+
+/// The first line of the paragraph `text`, and where that line is in the page.
+priv fn first_line(batch: md.Batch, text: md.Span) -> (str, md.Span) {
+    let all = std.text.from_utf8_slice(text.slice(batch.text)) ?? ""
+    let end = line_end(all, 0).0
+    (all[0..end].clone(), batch.source_span(md.Span { start: text.start, end: text.start + end }))
+}
+
+priv fn note_mark(i: u64) -> str { "\u{FDEF}nq$i\u{FDEF}" }
+
+/// Turns each quote with a mark into a note.
+priv fn with_notes(html: str, notes: Vec<NoteMark>, words: Vec<str>) -> str {
+    let out = ""
+    let rest = html.clone()
+    for i in 0..notes.len() {
+        let parts = rest.split_once(note_mark(i)) ?? continue
+        let kind = notes[i].kind
+        let before = parts.before.strip_suffix("<blockquote>\n<p>") ?? { out.push(parts.before); out.push("[!${NOTE_KINDS[kind].upper()}]"); rest = parts.after.clone(); continue }
+        out.push(before)
+        // Readers of a feed see it without the CSS of the site, so the word stands out by itself.
+        out.push("<div role=\"note\" data-note=\"${NOTE_KINDS[kind]}\">\n<p><strong>${escaped_code(words[kind])}</strong></p>\n")
+        let after = with_note_end(parts.after)
+        // The text can start with a list, for example. Then the mark was alone in its paragraph.
+        rest = if after.starts_with("</p>\n") { after["</p>\n".len..after.len].clone() } else { "<p>${after.trim_start()}" }
+    }
+    out.push(rest)
+    out
+}
+
+/// `html` starts inside a quote. Its end becomes the end of a note.
+priv fn with_note_end(html: str) -> str {
+    let b: [u8] = html
+    let at = 0u64
+    let inside = 0u64
+    while at < b.len {
+        if !starts_tag(b, at) { at += 1; continue }
+        let end = tag_end(html, at)
+        let name = tag_name(html[at..end])
+        if name == "blockquote" { inside += 1 }
+        if name == "/blockquote" {
+            if inside == 0 { return "${html[0..at]}</div>${html[end..b.len]}" }
+            inside -= 1
+        }
+        at = end
+    }
+    html.clone()
+}

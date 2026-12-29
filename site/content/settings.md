@@ -138,9 +138,11 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 | `tags.per_page` | [Since v0.3.0] How many pages the page of a tag lists. See [Splitting the pages of tags](tags.md#splitting-the-pages-of-tags) |
 | `markdown.copies` | [Since v0.2.0] `true` also publishes each page as Markdown |
 | `markdown.highlight` | [Since v0.4.0] `true` prepares code blocks for colours |
+| `markdown.notes` | [Since v0.12.0] The words above notes. See [Changing the words](markdown.md#changing-the-words) |
 | `markdown.unsafe_html` | `true` allows HTML and every kind of link in Markdown |
 
 [Since v0.1.1]: changelog.md#v0.1.1
 [Since v0.2.0]: changelog.md#v0.2.0
 [Since v0.3.0]: changelog.md#v0.3.0
 [Since v0.4.0]: changelog.md#v0.4.0
+[Since v0.12.0]: changelog.md#v0.12.0

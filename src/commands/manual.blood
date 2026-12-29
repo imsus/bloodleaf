@@ -239,6 +239,7 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 | `tags.per_page` | How many pages the page of a tag lists. See [Splitting the pages of tags](tags.md#splitting-the-pages-of-tags) |
 | `markdown.copies` | `true` also publishes each page as Markdown |
 | `markdown.highlight` | `true` prepares code blocks for colours |
+| `markdown.notes` | The words above notes. See [Changing the words](markdown.md#changing-the-words) |
 | `markdown.unsafe_html` | `true` allows HTML and every kind of link in Markdown |
 
 
@@ -618,8 +619,7 @@ themselves:
 More on www.example.com.
 ```
 
-Two things that you may know from GitHub itself aren't part of that standard, and don't work here. Footnotes such as `[^1]` stop the
-build. A line such as `[!NOTE]` in a quote shows up as text.
+[Notes](#notes) work as on GitHub too. Footnotes such as `[^1]` don't work yet, so they stop the build.
 
 ## Links
 
@@ -671,6 +671,42 @@ Readers don't see this part. A name can have letters, digits, `-`, `_` and `.`, 
 You also need this for headings without any letter from `a` to `z`, such as `## 日本語`, because Bloodleaf can't make a name
 from those. To show the characters `{#name}` to your readers, put them between backticks.
 
+## Notes
+
+To make something stand out from the text, such as a warning, start a quote with its kind. Write this on a line
+of its own:
+
+```markdown
+> [!WARNING]
+> The pond is deep.
+```
+
+There are five kinds: `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` and `[!CAUTION]`. GitHub knows the same five, so your text
+also looks right there. When you write another one, such as `[!DANGER]`, the build stops and names the line.
+
+### Giving notes a style
+
+A note is a `<div>` that starts with its kind in bold. Bloodleaf adds no style, so give it one in your stylesheet:
+
+```css
+[data-note] { padding: 0 1rem; border-left: 4px solid gray; }
+[data-note="warning"] { border-color: orange; }
+```
+
+The kinds are in small letters: `note`, `tip`, `important`, `warning` and `caution`.
+
+### Changing the words
+
+Your readers see "Warning" above the text. For a site in another language, choose your own words in `site.toml`:
+
+```toml
+[markdown.notes]
+note = "Catatan"
+warning = "Awas"
+```
+
+A kind that you leave out keeps its English word.
+
 ## Code blocks
 
 To show code, put it between two lines with three backticks. Write the name of the language after the first three:
@@ -717,6 +753,8 @@ TypeScript, XML and YAML. Other code, such as CSS, stays without colours.
 
 By default, readers see HTML in your Markdown as text. That is almost never what you want, so the build stops when it finds a
 tag such as `<div>`. You see where it is, and `dev` shows the page with a warning.
+
+The tags of [components](layouts.md#components), such as `<x-card>`, only work in templates. In Markdown, the build stops there too.
 
 If you trust everyone who writes for your site, allow HTML in `site.toml`:
 
@@ -3352,6 +3390,7 @@ These are about the files in `content/`.
 | `bad-alias` | An address in `aliases` doesn't start with `/`, doesn't end with `/` or `.html`, or has a character that can't be in an address |
 | `alias-taken` | A page or file still uses an address in `aliases`. See [Moving pages](pages.md#old-addresses) |
 | `tag-spelling` | Two pages write the same tag in different ways, such as `Garden` and `garden` |
+| `bad-note` | A quote starts with a kind of note that doesn't exist, or with text on the same line. See [Notes](markdown.md#notes) |
 | `comment-visible` | Readers would see this HTML comment as text |
 | `content-link` | A link in the file system, which isn't followed because it can lead out of the site |
 | `content-missing` | There is no `content/` folder |
@@ -3530,7 +3569,8 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 - **`<x-head :page="page" />`** writes the title, description and preview tags. Don't write those yourself. `<x-pagination :page="page" />` and
   `<x-contents :page="page" />` link the parts of a long list and the headings of a page.
 - **Your own settings** go under `[extra]`, in a page or in `site.toml`. Templates read them as `page.extra` and `site.extra`.
-- **HTML and scripts** go in templates. In Markdown they show up as text.
+- **HTML, scripts and `<x-…>` tags** go in templates. In Markdown they show up as text. A note there is a quote that starts
+  with `[!WARNING]` on its own line.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.
 - **An address** comes from the name of the file. When you rename a page, keep the old address in `aliases`.
 - **Promises and evidence** are the owner's checks on what pages say. When one fails, correct the page. If the check

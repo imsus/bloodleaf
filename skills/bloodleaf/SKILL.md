@@ -60,7 +60,8 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 - **`<x-head :page="page" />`** writes the title, description and preview tags. Don't write those yourself. `<x-pagination :page="page" />` and
   `<x-contents :page="page" />` link the parts of a long list and the headings of a page.
 - **Your own settings** go under `[extra]`, in a page or in `site.toml`. Templates read them as `page.extra` and `site.extra`.
-- **HTML and scripts** go in templates. In Markdown they show up as text.
+- **HTML, scripts and `<x-…>` tags** go in templates. In Markdown they show up as text. A note there is a quote that starts
+  with `[!WARNING]` on its own line.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.
 - **An address** comes from the name of the file. When you rename a page, keep the old address in `aliases`.
 - **Promises and evidence** are the owner's checks on what pages say. When one fails, correct the page. If the check

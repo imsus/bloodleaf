@@ -39,21 +39,42 @@ priv fn name_in(heading: str) -> Option<HeadingName> {
 }
 
 /// `body` with spaces for the own names, so that every place in it stays the same.
-priv fn without_names(body: str, names: Vec<HeadingName>) -> str { with_names_as(body, names, { i => " ".repeat(names[i].end - names[i].start) }) }
+priv fn without_names(body: str, names: Vec<HeadingName>) -> str {
+    let swaps: Vec<Swap> = []
+    for n in names { swaps.push(Swap { start: n.start, end: n.end, text: " ".repeat(n.end - n.start) }) }
+    swapped(body, mut swaps)
+}
 
 /// For `md`. The letters keep the name that it makes for this heading apart from all others.
-priv fn with_marks(body: str, names: Vec<HeadingName>) -> str { with_names_as(body, names, { i => " $MARK$i\u{FDEF}" }) }
+priv fn with_marks(body: str, own: OurSyntax) -> str {
+    let swaps: Vec<Swap> = []
+    for i in 0..own.names.len() { swaps.push(Swap { start: own.names[i].start, end: own.names[i].end, text: " $MARK$i\u{FDEF}" }) }
+    for i in 0..own.notes.len() { swaps.push(Swap { start: own.notes[i].start, end: own.notes[i].end, text: note_mark(i) }) }
+    swapped(body, mut swaps)
+}
+
+/// As long as what readers see, to count along with them. Lines stay the same, and places in them don't.
+priv fn as_read(body: str, own: OurSyntax, words: Vec<str>) -> str {
+    let swaps: Vec<Swap> = []
+    for n in own.names { swaps.push(Swap { start: n.start, end: n.end, text: "" }) }
+    for n in own.notes { swaps.push(Swap { start: n.start, end: n.end, text: "x".repeat(solid_before(words[n.kind], words[n.kind].len)) }) }
+    swapped(body, mut swaps)
+}
 
 /// The character is one that no text has, because it stands for nothing.
 priv const MARK: str = "\u{FDEF}zq"
 
-priv fn with_names_as(body: str, names: Vec<HeadingName>, other: (u64) -> str) -> str {
+/// Other text for a part of the page.
+priv struct Swap { start: u64, end: u64, text: str }
+
+priv fn swapped(body: str, mut swaps: Vec<Swap>) -> str {
+    swaps.sort_by({ (a: Swap, b: Swap) -> Ordering => a.start.cmp(b.start) })
     let out = ""
     let done = 0u64
-    for i in 0..names.len() {
-        out.push(body[done..names[i].start])
-        out.push(other(i))
-        done = names[i].end
+    for s in swaps {
+        out.push(body[done..s.start])
+        out.push(s.text)
+        done = s.end
     }
     out.push(body[done..body.len])
     out

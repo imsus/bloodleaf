@@ -1,6 +1,6 @@
 namespace bloodleaf
 
-priv fn heading_html(body: str) -> str { render_markdown("$body\n", false).text.trim_end().clone() }
+priv fn heading_html(body: str) -> str { render_markdown("$body\n", false, note_words()).text.trim_end().clone() }
 
 test "a heading can have its own name" {
     for c in [
@@ -17,7 +17,7 @@ test "a heading can have its own name" {
         ("## A {#x} b", "<h2 id=\"a-x-b\">A {#x} b</h2>"), ("## {#x}", "<h2 id=\"x\">{#x}</h2>"), ("## A{#x}", "<h2 id=\"ax\">A{#x}</h2>"), ("## A {#x}##", "<h2 id=\"a-x\">A {#x}##</h2>"),
         ("```\n## A {#x}\n```", "<pre><code>## A {#x}\n</code></pre>"),
     ] { std.test.assert_eq(c.0, heading_html(c.0), c.1) }
-    assert render_markdown("<h3>raw</h3>\n\n## <b>A</b> {#x}\n", true).text == "<h3>raw</h3>\n<h2 id=\"x\"><b>A</b></h2>\n"
+    assert render_markdown("<h3>raw</h3>\n\n## <b>A</b> {#x}\n", true, note_words()).text == "<h3>raw</h3>\n<h2 id=\"x\"><b>A</b></h2>\n"
 }
 
 priv fn taken_name(n: str) -> str { "something else on this page has the name `$n` too [heading-name-taken]" }
@@ -40,26 +40,26 @@ test "copies leave the name out, and trace finds the text after it" {
         std.test.assert_eq("copy", planned_text(outputs, "index.md"), "---\ntitle: \"Home\"\n---\n\n# Home\n\n## One\n\n[a](/blog/a/) \n\nTwo\n---\n\n## Three ##\n\nlast words\n")
     }
     let body = "## One {#first}\n\nmiddle\n\n## Three {#third} ##\n\nlast words\n"
-    let html = render_markdown(body, false).text
+    let html = render_markdown(body, false, note_words()).text
     let shown = shown_text(html, .Shown)
     let all = spots(shown, "last words")
-    assert markdown_line(body, solid_before(html, shown.places[all[0]]), false) == 6
+    assert markdown_line(body, solid_before(html, shown.places[all[0]]), false, note_words()) == 6
 }
 
 test "names never break a page" {
-    let pieces: Vec<str> = ["## ", "# A", " {#x}", "{#", "}", "\n", "\n\n", "---", "`", "\\", "*", "> ", "- ", " ", "é", "<b>", "{#y} ##", "[a](b)", "===\n", "`c`", "\u{FDEF}zq0\u{FDEF}"]
+    let pieces: Vec<str> = ["## ", "# A", " {#x}", "{#", "}", "\n", "\n\n", "---", "`", "\\", "*", "> ", "- ", " ", "é", "<b>", "{#y} ##", "[a](b)", "===\n", "`c`", "> [!NOTE]\n> ", "[!tip]", "\u{FDEF}zq0\u{FDEF}"]
     verify.property(seed: 2042, trials: 4_000) { mut t =>
         let body = ""
         // The mark itself comes last, and texts here leave it out: nobody can type it by mistake.
-        for _ in 0..t.pick(14) { body.push(pieces[t.pick(20)]) }
-        let names = heading_names(body)
+        for _ in 0..t.pick(14) { body.push(pieces[t.pick(22)]) }
+        let names = our_syntax(body).names
         let open = t.pick(2) == 0
-        let html = render_markdown(body, open).text
+        let html = render_markdown(body, open, note_words()).text
         let good = !html.contains("\u{FDEF}") && without_names(body, names).len == body.len
         // Everything but the names is still there.
         // Readers see the same without the names, unless `{#x} {#y}` is there: then the first one becomes the name.
         let unnamed = without_names(body, names)
-        if heading_names(unnamed).is_empty() && shown_text(html, .Shown).text != shown_text(render_markdown(unnamed, open).text, .Shown).text { good = false }
+        if our_syntax(unnamed).names.is_empty() && shown_text(html, .Shown).text != shown_text(render_markdown(unnamed, open, note_words()).text, .Shown).text { good = false }
         for n in names { if !html.contains(" id=\"${n.name}\"") { good = false } }
         good
     }

@@ -1,0 +1,89 @@
+namespace bloodleaf
+
+priv fn noted(body: str) -> str { render_markdown(body, false, note_words()).text }
+
+test "a quote that starts with a kind of note becomes one" {
+    std.test.assert_eq("plain", noted("> [!WARNING]\n> The pond\n> is *deep*.\n>\n> - a\n\nAfter\n"), """
+<div role="note" data-note="warning">
+<p><strong>Warning</strong></p>
+<p>The pond
+is <em>deep</em>.</p>
+<ul>
+<li>a</li>
+</ul>
+</div>
+<p>After</p>
+
+""")
+    // In any case, with spaces behind it, and with Windows line endings.
+    for body in ["> [!Tip]\n> x", ">[!tip]  \n>x", "> [!TIP]\r\n> x\r\n"] {
+        std.test.assert_eq(body, noted(body).trim(), "<div role=\"note\" data-note=\"tip\">\n<p><strong>Tip</strong></p>\n<p>x</p>\n</div>")
+    }
+    // A list right below it, or nothing.
+    std.test.assert_eq("list", noted("> [!NOTE]\n> - a\n"), "<div role=\"note\" data-note=\"note\">\n<p><strong>Note</strong></p>\n<ul>\n<li>a</li>\n</ul>\n</div>\n")
+    std.test.assert_eq("empty", noted("> [!NOTE]\n"), "<div role=\"note\" data-note=\"note\">\n<p><strong>Note</strong></p>\n</div>\n")
+}
+
+test "notes, quotes and lists can be inside each other" {
+    std.test.assert_eq("quotes", noted("> [!NOTE]\n> a\n>\n> > b\n>\n> > [!TIP]\n> > c\n>\n> d\n\n> e\n"), """
+<div role="note" data-note="note">
+<p><strong>Note</strong></p>
+<p>a</p>
+<blockquote>
+<p>b</p>
+</blockquote>
+<div role="note" data-note="tip">
+<p><strong>Tip</strong></p>
+<p>c</p>
+</div>
+<p>d</p>
+</div>
+<blockquote>
+<p>e</p>
+</blockquote>
+
+""")
+    std.test.assert_eq("inner", noted("> > [!TIP]\n> > c\n>\n> d\n"), "<blockquote>\n<div role=\"note\" data-note=\"tip\">\n<p><strong>Tip</strong></p>\n<p>c</p>\n</div>\n<p>d</p>\n</blockquote>\n")
+    assert noted("- x\n\n  > [!TIP]\n  > ## In {#in}\n").contains("<p><strong>Tip</strong></p>\n<h2 id=\"in\">In</h2>\n</div>\n</li>")
+}
+
+test "what isn't a note stays as it is" {
+    for body in ["> \\[!NOTE]\n> x", "[!NOTE]\nx", "> x\n> [!NOTE]", "> x\n>\n> [!NOTE]\n> y", "> `[!NOTE]`", "```\n> [!NOTE]\n```", "> [!NOTE](/a)", "> [![x](/a)](/b)", "> - [!NOTE]"] {
+        assert !noted(body).contains("role=")
+    }
+}
+
+test "a quote that was meant to be a note is reported" {
+    provide { std.sys.MemFs } {
+        std.test.assert_eq("unknown", page_problems("Hi\n\n> [!DANGER]\n> x\n\n> [!info]\n> x\n", "")?, "6:3: there is no kind of note called `[!DANGER]`, so readers would see that, and 1 more like it [bad-note]\n  fix: use `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`. If readers should see it, write `\\[!`")
+        std.test.assert_eq("text", left_over("> [!NOTE] Hi there\n> x\n", "")?, "4:3: `[!NOTE]` only makes a note when it is alone on its line [bad-note]")
+        assert page_problems("> [!NOTE]\n> x\n\n> \\[!DANGER]\n\n> [!a](/blog/a/)\n", "")? == ""
+    }
+}
+
+test "a site can choose the words, everywhere" {
+    provide { std.sys.MemFs } {
+        let words = "title = \"S\"\naddress = \"https://e.id\"\n[markdown]\ncopies = true\nnotes = { warning = \"Let op & kijk\" }\n[extra]\nbio = \"> [!WARNING]\\n> x\"\n"
+        example([
+            ("site.toml", words), ("templates/page.html", "{{ page.content }}{{ site.extra.bio.markdown() }}"),
+            ("content/blog/index.md", "+++\ntitle = \"B\"\nfeed = \"All\"\n+++\n"), ("content/blog/a.md", "+++\ntitle = \"A\"\ndate = 2027-01-01\n+++\n> [!warning]\n> Deep\n\n> [!TIP]\n> Shallow\n"),
+        ])?
+        assert built(false) == ""
+        let page = page_of("/blog/a/")?
+        assert page.split("<strong>Let op &amp; kijk</strong>").len() == 3 && page.contains("<strong>Tip</strong>")
+        assert std.sys.Fs.read_text("site/public/blog/feed.xml")?.contains("Let op &amp;amp; kijk")
+        assert std.sys.Fs.read_text("site/public/blog/a/index.md")?.contains("> [!warning]\n> Deep")
+        assert places_of("/blog/a/", "Let op & kijk Deep").starts_with("templates/page.html:1 content/blog/a.md:5")
+        example([("site.toml", "title = \"S\"\n[markdown.notes]\ndanger = \"x\"\ntip = \" \"\n")])?
+        let wrong = built(false)
+        assert wrong.contains("site/site.toml:3:1") && wrong.contains("[unknown-key]") && wrong.contains("`markdown.notes.tip` must be a word that readers see above the note")
+    }
+}
+
+test "tags of components are reported in Markdown" {
+    provide { std.sys.MemFs } {
+        std.test.assert_eq("tag", page_problems("Hi <x-card title=\"a\">b</x-card>\n\n<x-card />\n\n`<x-card />`\n", "")?, "4:4: readers would see `<x-card>` as text, and 1 more like it [html-blocked]\n  fix: components only work in templates, so put it in the template of this page. If readers should see it, put it between backticks")
+        // Browsers know tags of someone's own scripts, which can have such a name.
+        assert page_problems("Hi <x-card></x-card>\n", HTML_ON)? == ""
+    }
+}

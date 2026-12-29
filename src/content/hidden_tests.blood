@@ -93,13 +93,13 @@ test "looking for hidden text never traps, and good text has none" {
     let odd: [str; 8] = ["\u{200B}", "\u{E0041}", "🏴", "\u{E007F}", "\u{200D}", "\u{FE0F}", "é", "\u{0001}"]
     verify.property(seed: 2034, trials: 4_000) { mut t =>
         let body = ""
-        for _ in 0..t.pick(14) { body.push(if t.pick(4) == 0 { odd[t.pick(8)] } else { MD_PIECES[t.pick(32)] }) }
+        for _ in 0..t.pick(14) { body.push(if t.pick(4) == 0 { odd[t.pick(8)] } else { MD_PIECES[t.pick(35)] }) }
         let problems: Vec<Problem> = []
         hidden_characters("a", body, 0, mut problems)
         let found = check_markdown("a", body, 1, true, mut problems)
         for p in found.cells { problems.push(p.clone()) }
         for p in found.notes { problems.push(p.clone()) }
-        let html = render_markdown(body, true).text
+        let html = render_markdown(body, true, note_words()).text
         let last = position(body, body.len).line
         let end = 0u64
         for c in found.comments { if c.0 < end || c.1 < c.0 || c.1 > body.len { return false }; end = c.1 }

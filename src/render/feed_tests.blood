@@ -118,8 +118,8 @@ test "text in a feed can't break it" {
     assert xml("a<b>&\"\u{0001}\t\u{FFFF}é") == "a&lt;b&gt;&amp;&quot;\té"
     verify.property(seed: 2036, trials: 2_000) { mut t =>
         let body = ""
-        for _ in 0..t.pick(12) { body.push(MD_PIECES[t.pick(32)]) }
-        let html = with_full_addresses(render_markdown(body, true).text, "/a/", "https://e.id")
+        for _ in 0..t.pick(12) { body.push(MD_PIECES[t.pick(35)]) }
+        let html = with_full_addresses(render_markdown(body, true, note_words()).text, "/a/", "https://e.id")
         // Doing it again changes nothing, so every address is whole.
         !xml(html).contains("<") && with_full_addresses(html, "/other/", "https://e.id") == html
     }

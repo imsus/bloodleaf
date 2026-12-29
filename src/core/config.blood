@@ -14,13 +14,21 @@ pub struct Config {
     pub highlight: bool,
     /// How many pages the page of a tag lists.
     pub tags_per_page: Option<u64>,
+    /// What readers see above each kind of note, in the order of `note_words`.
+    pub notes: Vec<str>,
     pub extra: Option<toml.Value>,
 }
+
+/// The kinds of notes in Markdown, as on GitHub.
+pub const NOTE_KINDS: [str; 5] = ["note", "tip", "important", "warning", "caution"]
+
+/// What readers see above them, unless `site.toml` says something else.
+pub fn note_words() -> Vec<str> { ["Note", "Tip", "Important", "Warning", "Caution"] }
 
 /// `.None` means `text` isn't valid TOML. Other problems still give a usable value.
 pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<Config> {
     let f = Fields.parse(file, text, bom_len(text), text.len, mut problems)?
-    f.reject_unknown(["title", "language", "address", "markdown.unsafe_html", "markdown.copies", "markdown.highlight", "tags.per_page", "extra"], mut problems)
+    f.reject_unknown(["title", "language", "address", "markdown.unsafe_html", "markdown.copies", "markdown.highlight", "markdown.notes.note", "markdown.notes.tip", "markdown.notes.important", "markdown.notes.warning", "markdown.notes.caution", "tags.per_page", "extra"], mut problems)
     .Some(Config {
         title: f.required_text(["title"], mut problems),
         language: f.text(["language"], mut problems) ?? "en",
@@ -29,8 +37,19 @@ pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<
         copies: f.flag(["markdown", "copies"], mut problems),
         highlight: f.flag(["markdown", "highlight"], mut problems),
         tags_per_page: f.count(["tags", "per_page"], mut problems),
+        notes: note_words_in(f, mut problems),
         extra: f.table(["extra"], mut problems),
     })
+}
+
+priv fn note_words_in(f: Fields, mut problems: Vec<Problem>) -> Vec<str> {
+    let words = note_words()
+    for i in 0..words.len() {
+        let path = ["markdown", "notes", NOTE_KINDS[i]]
+        let word = f.text(path, mut problems) ?? continue
+        if word.trim().is_empty() { f.wrong_type(path, "a word that readers see above the note", mut problems) } else { words[i] = word.trim().clone() }
+    }
+    words
 }
 
 priv fn site_address(f: Fields, file: str, mut problems: Vec<Problem>) -> Option<str> {
