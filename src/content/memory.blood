@@ -28,9 +28,6 @@ pub fn Memory.none() -> Memory {
     m
 }
 
-/// What the Markdown of a page becomes.
-priv struct Content { html: str, headings: Vec<Heading> }
-
 /// What the Markdown of all pages became, for `share`.
 priv fn contents(pages: Vec<Page>) -> Vec<Content> {
     let out: Vec<Content> = []
@@ -85,12 +82,6 @@ pub fn Memory.links_in(mut m: Memory, path: str, html: str) -> Vec<WrittenLink> 
     let same = m.links.contains(path) && m.finished.get_view(path) is .Some(old) && old == html
     if !same { m.links.insert(path.clone(), written_links(html)) }
     m.links.get_cloned(path) ?? []
-}
-
-/// Keeps the finished pages, right after their links were looked at. Otherwise `links` would be about others.
-pub fn Memory.keep_finished(mut m: Memory, outputs: Vec<Output>) {
-    m.finished.clear()
-    for o in outputs { if o.is_page() && o.content is .Text { text } { m.finished.insert(o.path.clone(), text.clone()) } }
 }
 
 /// Keeps the pages for the next build.

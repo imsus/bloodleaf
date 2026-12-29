@@ -1,19 +1,6 @@
 /// Finds what a program reads in a page but a person can't see. It could tell an AI agent anything.
 namespace bloodleaf
 
-/// What is wrong with a site that can be shown all the same: hidden text, links that lead nowhere, broken
-/// promises and evidence that is out of date.
-pub fn check_finished(site: Site, outputs: Vec<Output>) -> Vec<Problem> needs { std.sys.Fs } { check_finished_again(site, outputs, mut Memory.none()) }
-
-/// The same, without looking for links in pages that `memory` still knows.
-priv fn check_finished_again(site: Site, outputs: Vec<Output>, mut memory: Memory) -> Vec<Problem> needs { std.sys.Fs } {
-    let out = site.hidden.clone()
-    for p in check_links(site, outputs, mut memory) { out.push(p.clone()) }
-    for p in check_promises(site, outputs) { out.push(p.clone()) }
-    for p in check_evidence(site, outputs) { out.push(p.clone()) }
-    out
-}
-
 /// More places than this in one file need no line each.
 priv const MOST_PLACES: u64 = 10
 
@@ -119,41 +106,3 @@ priv fn hex(c: u32, least: u64) -> str {
 }
 
 priv fn escaped_in_toml(c: u32) -> str { if c > 0xFFFF { "\\U${hex(c, 8)}" } else { "\\u${hex(c, 4)}" } }
-
-/// Tags that `md` always shows as text, so what is inside is no script or style, and a comment is a comment.
-priv const SHOWN_TAGS: [str; 9] = ["title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext"]
-
-priv fn is_shown_tag(tag: str) -> bool {
-    let name = tag_name(tag)
-    SHOWN_TAGS.to_vec().contains(name.strip_prefix("/") ?? name)
-}
-
-/// Where the comments are in Markdown, or in the HTML that `md` makes from it.
-priv fn comment_spans(html: str) -> Vec<(u64, u64)> {
-    let out: Vec<(u64, u64)> = []
-    if !html.contains("<!--") { return out }
-    let b: [u8] = html
-    let at = 0u64
-    while at < b.len {
-        if !starts_tag(b, at) { at += 1; continue }
-        let from = at
-        let rest = html[at..b.len]
-        if rest.starts_with("<!--") {
-            // Browsers take these two for whole comments.
-            at = if rest.starts_with("<!-->") { at + 5 } else if rest.starts_with("<!--->") { at + 6 } else { tag_end(html, at) }
-            out.push((from, at))
-            continue
-        }
-        at = tag_end(html, at)
-        if is_shown_tag(html[from..at]) { at = from + 1 }
-    }
-    out
-}
-
-priv fn without(text: str, spans: Vec<(u64, u64)>) -> str {
-    let out = ""
-    let done = 0u64
-    for s in spans { out.push(text[done..s.0]); done = s.1 }
-    out.push(text[done..text.len])
-    out
-}

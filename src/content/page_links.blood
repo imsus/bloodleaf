@@ -1,0 +1,62 @@
+/// The links that stand in a page: read from Markdown, and turned into addresses.
+namespace bloodleaf
+
+/// A link or image in Markdown that stays inside the site. `offset` is in the page's body.
+priv struct PageLink {
+    dest: str,
+    offset: u64,
+    /// `dest` is written at `offset`. Otherwise that is only near it, such as for `[text][name]`.
+    exact: bool,
+}
+
+/// What follows the file name in a link: `?a` or `#part`.
+priv fn after_path(dest: str) -> str {
+    let b: [u8] = dest
+    let at = 0u64
+    while at < b.len && b[at] != '?' && b[at] != '#' { at += 1 }
+    dest[at..dest.len].clone()
+}
+
+/// The file in `content/` that a link names, such as `blog/b.md` for `b.md` on `blog/a.md`.
+priv fn linked_source(dest: str, path: str) -> Option<str> {
+    if without_ending(dest.split("#")[0].split("?")[0]) is .None { return .None }
+    target(dest, path)
+}
+
+/// Gives links to Markdown files the address of that page. `urls` goes from path to address.
+priv fn resolve_links(html: str, path: str, urls: Map<str, str>) -> str {
+    if !html.contains(".md") && !html.contains(".markdown") { return html.clone() }
+    let out = ""
+    let done = 0u64
+    for p in address_spans(html, ["href"]) {
+        let raw = html[p.0..p.1].clone()
+        let .Some(source) = linked_source(unescaped(raw), path) else { continue }
+        let .Some(url) = urls.get_view(source) else { continue }
+        out.push(html[done..p.0])
+        out.push(url)
+        out.push(after_path(raw))
+        done = p.1
+    }
+    out.push(html[done..html.len])
+    out
+}
+
+/// An address in finished HTML.
+priv struct WrittenLink {
+    value: str,
+    /// It is a link with a `#`.
+    to_place: bool,
+}
+
+priv fn written_links(html: str) -> Vec<WrittenLink> {
+    let out: Vec<WrittenLink> = []
+    for p in address_spans(html, ["href", "src", "poster"]) {
+        let value = unescaped(html[p.0..p.1].clone())
+        let to_place = value.contains("#") && is_link(tag_around(html, p.0))
+        out.push(WrittenLink { value, to_place })
+    }
+    out
+}
+
+/// Pictures can have a `#` too, but it means something else there.
+priv fn is_link(tag: str) -> bool { tag == "a" || tag == "area" }

@@ -1,0 +1,47 @@
+/// Puts the folder of the site before the addresses in a finished page.
+namespace bloodleaf
+
+/// Puts `folder`, such as `/blog`, before every address that starts with `/`, so the pages of a site also
+/// work when it isn't at the top of its host. Addresses in scripts and stylesheets stay as they are.
+priv fn in_folder(html: str, folder: str) -> str {
+    if folder.is_empty() { return html.clone() }
+    let at: Vec<u64> = []
+    let b: [u8] = html
+    for p in address_spans(html, ["href", "src", "poster", "action", "srcset"]) {
+        let i = p.0
+        while i < p.1 && is_space(b[i]) { i += 1 }
+        if is_rooted(b, i, p.1) { at.push(i) }
+    }
+    // The first address of a `srcset` is found above. The others come after a comma.
+    for p in srcset_spans(html) { if is_rooted(b, p.0, p.1) && !at.contains(p.0) { at.push(p.0) } }
+    at.sort()
+    let out = ""
+    let done = 0u64
+    for i in at { out.push(html[done..i]); out.push(folder); done = i }
+    out.push(html[done..html.len])
+    out
+}
+
+/// `/a`, and not `//example.com`.
+priv fn is_rooted(b: [u8], at: u64, end: u64) -> bool { at < end && b[at] == '/' && !(at + 1 < end && b[at + 1] == '/') }
+
+/// Where the addresses in every `srcset` are.
+priv fn srcset_spans(html: str) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    let b: [u8] = html
+    for p in address_spans(html, ["srcset"]) {
+        let i = p.0
+        while i < p.1 {
+            while i < p.1 && is_space(b[i]) { i += 1 }
+            let start = i
+            while i < p.1 && !is_space(b[i]) { i += 1 }
+            // A comma can be part of an address, unless it is the last thing in it.
+            let ended = i > start && b[i - 1] == ','
+            if i > start { out.push((start, if ended { i - 1 } else { i })) }
+            if ended { continue }
+            while i < p.1 && b[i] != ',' { i += 1 }
+            i += 1
+        }
+    }
+    out
+}

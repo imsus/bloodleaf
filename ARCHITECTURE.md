@@ -33,17 +33,17 @@ beside the code, as `*_tests.blood`.
 
 | Folder in `src/` | Job |
 | --- | --- |
-| [`core/`](#core) | What everything else uses: problems and settings |
-| [`content/`](#content) | Reads the files of a site, and turns Markdown into HTML |
-| [`site/`](#site) | What belongs to the site as a whole: lists, tags, addresses and links |
+| [`core/`](#core) | What everything else uses: problems, `site.toml` and small helpers |
+| [`content/`](#content) | Reads the files of a site, and knows everything about one page |
+| [`site/`](#site) | What templates see of the site as a whole: lists, tags, previous and next |
 | [`render/`](#render) | Makes the finished files, in memory |
 | [`output/`](#output) | Writes them to the disk |
-| [`checks/`](#checks) | Looks at the finished site for what a build alone would miss |
+| [`checks/`](#checks) | Looks for mistakes in the finished site: links, promises, evidence |
 | [`review/`](#review) | Explains what changed, and where a text comes from |
 | [`commands/`](#commands) | The program itself, and what each command does |
 
-**A folder should only use the ones above it.** That isn't true everywhere yet: about 30 links between files go the other way.
-[The plan for 0.11](ROADMAP.md#easier-to-read-and-check-011) removes them, and then `check.sh` refuses new ones.
+**A folder only uses the ones above it.** So you can read them from top to bottom, and a change in one can't break those above
+it. `check.sh` refuses anything else, with the uses that Blood itself counts. Tests may use everything.
 
 All of `src/` is one package and one namespace, so a file can move without a change in the code. More packages would only
 add paperwork: `template/` is one because it knows nothing about sites.
@@ -53,6 +53,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | File | Job | Needs |
 | --- | --- | --- |
 | `problem.blood` | One error type and how it prints | none |
+| `text.blood` | Small helpers for text, addresses and messages | none |
 | `config.blood` | `site.toml` into a typed `Config` | none |
 | `fields.blood` | TOML with positions: typed lookups and unknown keys | none |
 | `yaml.blood` | The YAML of a page as the same `Fields`. The only file that calls `yaml`, which existing sites need and Blood ships | none |
@@ -62,12 +63,18 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | File | Job | Needs |
 | --- | --- | --- |
 | `source.blood` | Walk and read input files | `Fs` |
-| `content.blood` | Frontmatter, `Page`, URLs, drafts | none |
+| `content.blood` | One Markdown file into a `Page`, with its address | none |
+| `settings.blood` | The settings at the top of a page: finds them, and reads tags, old addresses and evidence | none |
 | `markdown.blood` | The only file that calls `md` | none |
 | `headings.blood` | Gives a heading the name in `{#name}`. `markdown.blood` calls it before and after `md`. Lists them for `page.headings` | none |
 | `highlight.blood` | Colours in code blocks. The only file that calls `syntax`, which Blood ships and which saves us a lexer for each language. HTML is our own | none |
 | `leftover.blood` | Find code from other generators and blocked HTML that readers would see. `markdown.blood` calls it for each block | none |
-| `html.blood` | Split finished pages into tags and texts, find links | none |
+| `hidden.blood` | Finds characters that only programs would read | none |
+| `html.blood` | Splits HTML into tags and texts, finds links and comments | none |
+| `page_links.blood` | The links in a page. Turns `other.md` into an address | none |
+| `page_text.blood` | What people see or hear of a finished page, as plain text | none |
+| `rules.blood` | Reads `promises.toml` | none |
+| `memory.blood` | What `dev` keeps of pages that didn't change. A build that runs once starts with an empty one | none |
 
 ### site
 
@@ -77,18 +84,18 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | `tags.blood` | Groups pages by their tags | none |
 | `pager.blood` | Splits long lists over several pages | none |
 | `neighbours.blood` | Finds the pages before and after a page in its list. `site.blood` calls it | none |
-| `links.blood` | Turn `other.md` into an address, report links that lead nowhere, put the folder of `address` before links. That is the last step, so `dev` and `diff` work without the folder | none |
-| `anchors.blood` | Finds links whose part after `#` names nothing on the page they lead to. `links.blood` calls it | none |
-| `aliases.blood` | Reads the old addresses of a page, and makes the tiny pages there that send people on | none |
 
 ### render
 
 | File | Job | Needs |
 | --- | --- | --- |
+| `printed.blood` | Reads a site and prints all its pages, in memory: the first four steps of a build | `Fs` |
 | `build.blood` | Print all pages and the sitemap, list their inputs, find clashes | none |
+| `aliases.blood` | Makes the tiny pages at old addresses that send people on | none |
 | `feed.blood` | Writes the RSS feed of a list | none |
 | `copies.blood` | Each page as Markdown, with full addresses | none |
-| `memory.blood` | What `dev` keeps of pages that didn't change. A build that runs once starts with an empty one | none |
+| `folder.blood` | Puts the folder of `address` before links. That is the last step, so `dev` and `diff` work without the folder | none |
+| `origin.blood` | Finds the file and line behind a text on a page. `trace` and the promises use it | `Fs` |
 
 ### output
 
@@ -101,9 +108,11 @@ add paperwork: `template/` is one because it knows nothing about sites.
 
 | File | Job | Needs |
 | --- | --- | --- |
-| `hidden.blood` | Finds text that only programs would read, and starts the other checks of the finished site | `Fs` |
-| `evidence.blood` | Checks that the files a page names still have the text it leans on | `Fs` |
+| `finished.blood` | Starts all checks of the finished site | `Fs` |
+| `links.blood` | Reports links that lead nowhere | none |
+| `anchors.blood` | Finds links whose part after `#` names nothing on the page they lead to. `links.blood` calls it | none |
 | `promises.blood` | Checks the rules in `promises.toml` on the finished site | `Fs` |
+| `evidence.blood` | Checks that the files a page names still have the text it leans on | `Fs` |
 
 ### review
 
@@ -111,8 +120,9 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | --- | --- | --- |
 | `diff.blood` | Compare two builds and group the changes | none |
 | `causes.blood` | Try the new site without a changed file, to be sure what caused an edit. `diff.blood` calls it | none |
+| `claims.blood` | What changed in promises and evidence, for `diff` | none |
 | `history.blood` | Read an earlier version from Git | `Fs` |
-| `trace.blood` | Finds the file and line behind a text on a page | `Fs` |
+| `trace.blood` | Answers `trace`: the lines behind a text, or the files behind a page | `Fs` |
 
 ### commands
 

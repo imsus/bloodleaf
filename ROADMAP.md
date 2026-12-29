@@ -190,10 +190,9 @@ gets no ID. Our own renderer in 0.2 fixes this.
 
 So that a person can check the code without reading all of it, and change one part without knowing the others.
 
-1. **Folders** that follow a build. [ARCHITECTURE.md](ARCHITECTURE.md#modules) lists them. No code changes.
-2. **One direction.** A folder only uses the ones above it. What several folders need moves to the lowest of them, such as
-   the search for HTML comments, which is in `hidden.blood` but which `markdown.blood` and `site.blood` use too. `check.sh`
-   refuses circles between folders.
+1. **Folders** that follow a build. [ARCHITECTURE.md](ARCHITECTURE.md#modules) lists them. No code changes. **Built.**
+2. **One direction.** A folder only uses the ones above it. What several folders need moved to the lowest of them, and
+   `check.sh` refuses new uses that go the other way. No code changed, it only moved. **Built.**
 3. **Shorter functions.** 12 of 464 are longer than 60 lines. Split those whose parts have a clear name.
 4. **`CONTRIBUTING.md`:** how to set up, what to read first, the rules, and how to report a problem.
 

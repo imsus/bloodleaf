@@ -1,40 +1,8 @@
 /// Groups pages by the tags they name. Each group gets a page when there is a template for it.
 namespace bloodleaf
 
-pub struct Tag {
-    /// As pages write it.
-    pub title: str,
-    pub url: str,
-    /// Places in `Site.pages`, by path.
-    pub pages: Vec<u64>,
-}
-
 /// The template that makes the page of a tag.
 priv const TAG_TEMPLATE: str = "tag"
-
-/// `Static sites` is `/tags/static-sites/`. `.None` when it can't be used in a URL.
-priv fn tag_url(title: str) -> Option<str> {
-    let name = title.lower().replace(" ", "-")
-    if is_url_part(name) { .Some("/tags/$name/") } else { .None }
-}
-
-/// The tags of one page, each once. Blanks around a tag and between its words count as one space.
-priv fn page_tags(f: Fields, mut problems: Vec<Problem>) -> Vec<str> {
-    let out: Vec<str> = []
-    for raw in f.texts(["tags"], mut problems) {
-        let words: Vec<str> = []
-        for w in raw.replace("\t", " ").replace("\n", " ").split(" ") { if !w.is_empty() { words.push(w.clone()) } }
-        let title = std.text.join(words, " ")
-        if tag_url(title) is .None {
-            problems.push(Problem {
-                code: "bad-tag", file: f.file.clone(), at: f.value_at(["tags"]),
-                message: if title.is_empty() { "a tag is empty" } else { "the tag `$title` can't be used in a URL" },
-                fix: .Some(if title.is_empty() { "remove it" } else { "use letters, digits, spaces, `-`, `_` and `.`, such as cpp for C++" }),
-            })
-        } else if !out.contains(title) { out.push(title) }
-    }
-    out
-}
 
 /// All tags, by address. One tag written in two ways is a mistake, because its page can only have one title.
 priv fn find_tags(dir: str, pages: Vec<Page>, mut problems: Vec<Problem>) -> Vec<Tag> {

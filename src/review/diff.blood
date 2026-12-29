@@ -598,15 +598,6 @@ priv fn cause_of(e: Edit) -> str {
     "${if e.certain { "" } else { "Probably " }}${some(names)}"
 }
 
-/// The first three, and how many more.
-priv fn some(items: Vec<str>) -> str {
-    let few: Vec<str> = []
-    for i in 0..std.num.min(3, items.len()) { few.push(items[i].clone()) }
-    let out = std.text.join(few, ", ")
-    if items.len() > 3 { out.push(" and ${items.len() - 3} more") }
-    out
-}
-
 priv fn shown_edit(e: Edit) -> str {
     if e.kind == "file" { return "    the file is different\n" }
     if e.kind == "spacing" { return "    only spaces or line breaks\n" }

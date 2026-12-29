@@ -55,11 +55,3 @@ priv fn names_on(html: str) -> Vec<str> {
     }
     out
 }
-
-/// The name of the tag that has an attribute at `at`.
-priv fn tag_around(html: str, at: u64) -> str {
-    let b: [u8] = html
-    let start = at
-    while start > 0 && !starts_tag(b, start) { start -= 1 }
-    tag_name(html[start..at])
-}

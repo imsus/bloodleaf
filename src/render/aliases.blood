@@ -1,35 +1,6 @@
 /// Old addresses of a page. A tiny page at each of them sends people on, because only a host can answer "moved".
 namespace bloodleaf
 
-/// The old addresses as they are published: `/old/` for `/old`, `/old/` and `/old/index.html`, or `/old.html`.
-priv fn page_aliases(f: Fields, mut problems: Vec<Problem>) -> Vec<str> {
-    let out: Vec<str> = []
-    for raw in f.texts(["aliases"], mut problems) {
-        if alias_url(raw) is .Some(url) { if !out.contains(url) { out.push(url) } }
-        else {
-            problems.push(Problem {
-                code: "bad-alias", file: f.file.clone(), at: f.value_at(["aliases"]), message: "`$raw` can't be an old address of a page",
-                fix: .Some("start it with `/`, and end it with `/` or `.html`, such as /old-name/"),
-            })
-        }
-    }
-    out
-}
-
-priv fn alias_url(raw: str) -> Option<str> {
-    if !raw.starts_with("/") { return .None }
-    let path = raw[1..raw.len].clone()
-    if path == "index.html" || path.ends_with("/index.html") { path = path[0..path.len - "index.html".len].clone() }
-    if path.is_empty() { return .Some("/") }
-    let folder = path.ends_with("/")
-    if folder { path = path[0..path.len - 1].clone() }
-    let parts = path.split("/")
-    for part in parts { if !is_url_part(part) { return .None } }
-    if folder || !parts[parts.len() - 1].contains(".") { return .Some("/$path/") }
-    // A browser would show a page where it expects, say, a PDF.
-    if path.ends_with(".html") { .Some("/$path") } else { .None }
-}
-
 /// Adds the pages that send people on. Comes after everything else, so an address that is in use is known.
 priv fn add_aliases(mut out: Vec<Output>, site: Site, config: Config, mut problems: Vec<Problem>) {
     if !site.pages.any({ p => !p.aliases.is_empty() }) { return }

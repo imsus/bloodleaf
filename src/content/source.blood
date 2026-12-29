@@ -187,3 +187,16 @@ priv fn read(file: str, mut problems: Vec<Problem>) -> Option<str> needs { std.s
 priv fn unreadable(file: str, why: str) -> Problem {
     Problem { code: "file-unreadable", file: file.clone(), message: "can't read this: $why" }
 }
+
+pub struct Tag {
+    /// As pages write it.
+    pub title: str,
+    pub url: str,
+    /// Places in `Site.pages`, by path.
+    pub pages: Vec<u64>,
+}
+
+priv const MANIFEST: str = ".bloodleaf"
+
+/// Finder writes these everywhere.
+priv fn is_junk(name: str) -> bool { name == ".DS_Store" }

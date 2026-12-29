@@ -10,6 +10,18 @@ sh manual.sh | cmp -s - src/commands/manual.blood || { echo "src/commands/manual
 sh changelog.sh | cmp -s - site/content/changelog.md || { echo "site/content/changelog.md is out of date: sh changelog.sh > site/content/changelog.md"; exit 1; }
 
 blood check
+
+# A folder in src/ only uses the ones before it in this list. Blood counts the uses, without those in tests.
+folders="core content site render output checks review commands"
+blood map src --deps --json --limit 10000 | tr '{' '\n' | sed -n 's/^"from":"src\/\([a-z]*\)","to":"src\/\([a-z]*\)".*/\1 \2/p' >"$logs/uses"
+[ -s "$logs/uses" ] || { echo "blood map says nothing about the folders in src/"; exit 1; }
+for folder in src/*/; do
+  case " $folders " in *" $(basename "$folder") "*) ;; *) echo "$folder isn't in the list of folders in check.sh"; exit 1 ;; esac
+done
+while read -r from to; do
+  case " ${folders#*"$from"} " in *" $to "*) echo "src/$from uses src/$to, which comes after it. Move what both need to src/$from or before: blood map src --deps"; exit 1 ;; esac
+done <"$logs/uses"
+
 blood lint >"$logs/lint" 2>&1 & lint=$!
 blood test >"$logs/test" 2>&1 & tests=$!
 failed=0

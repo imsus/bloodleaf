@@ -1,0 +1,138 @@
+/// The settings at the top of a page, and what may be in them.
+namespace bloodleaf
+
+@derive(Copy)
+priv struct Split { start: u64, end: u64, body: u64, yaml: bool }
+
+/// Finds the frontmatter: TOML between two `+++` lines, or YAML between two `---` lines.
+priv fn split_frontmatter(file: str, text: str, mut problems: Vec<Problem>) -> Option<Split> {
+    let first = bom_len(text)
+    let (first_end, start) = line_end(text, first)
+    let opening = text[first..first_end].trim_end()
+    let yaml = opening == "---"
+    if opening != "+++" && !yaml {
+        problems.push(Problem {
+            code: "frontmatter-missing",
+            file: file.clone(),
+            at: .Some(Position { line: 1, column: 1 }),
+            message: "this page has no frontmatter",
+            fix: .Some("start the file with these three lines: `+++`, `title = \"...\"`, `+++`"),
+        })
+        return .None
+    }
+    let at = start
+    while at < text.len {
+        let (end, next) = line_end(text, at)
+        if text[at..end].trim_end() == opening { return .Some(Split { start, end: at, body: next, yaml }) }
+        at = next
+    }
+    problems.push(Problem {
+        code: "frontmatter-unclosed",
+        file: file.clone(),
+        at: .Some(Position { line: 1, column: 1 }),
+        message: "the frontmatter never ends",
+        fix: .Some("add a line with only `$opening` after the last key"),
+    })
+    .None
+}
+
+priv fn page_fields(file: str, text: str, split: Split, mut problems: Vec<Problem>) -> Option<Fields> {
+    if split.yaml { Fields.parse_yaml(file, text, split.start, split.end, mut problems) } else { Fields.parse(file, text, split.start, split.end, mut problems) }
+}
+
+/// `Static sites` is `/tags/static-sites/`. `.None` when it can't be used in a URL.
+priv fn tag_url(title: str) -> Option<str> {
+    let name = title.lower().replace(" ", "-")
+    if is_url_part(name) { .Some("/tags/$name/") } else { .None }
+}
+
+/// The tags of one page, each once. Blanks around a tag and between its words count as one space.
+priv fn page_tags(f: Fields, mut problems: Vec<Problem>) -> Vec<str> {
+    let out: Vec<str> = []
+    for raw in f.texts(["tags"], mut problems) {
+        let words: Vec<str> = []
+        for w in raw.replace("\t", " ").replace("\n", " ").split(" ") { if !w.is_empty() { words.push(w.clone()) } }
+        let title = std.text.join(words, " ")
+        if tag_url(title) is .None {
+            problems.push(Problem {
+                code: "bad-tag", file: f.file.clone(), at: f.value_at(["tags"]),
+                message: if title.is_empty() { "a tag is empty" } else { "the tag `$title` can't be used in a URL" },
+                fix: .Some(if title.is_empty() { "remove it" } else { "use letters, digits, spaces, `-`, `_` and `.`, such as cpp for C++" }),
+            })
+        } else if !out.contains(title) { out.push(title) }
+    }
+    out
+}
+
+/// The old addresses as they are published: `/old/` for `/old`, `/old/` and `/old/index.html`, or `/old.html`.
+priv fn page_aliases(f: Fields, mut problems: Vec<Problem>) -> Vec<str> {
+    let out: Vec<str> = []
+    for raw in f.texts(["aliases"], mut problems) {
+        if alias_url(raw) is .Some(url) { if !out.contains(url) { out.push(url) } }
+        else {
+            problems.push(Problem {
+                code: "bad-alias", file: f.file.clone(), at: f.value_at(["aliases"]), message: "`$raw` can't be an old address of a page",
+                fix: .Some("start it with `/`, and end it with `/` or `.html`, such as /old-name/"),
+            })
+        }
+    }
+    out
+}
+
+priv fn alias_url(raw: str) -> Option<str> {
+    if !raw.starts_with("/") { return .None }
+    let path = raw[1..raw.len].clone()
+    if path == "index.html" || path.ends_with("/index.html") { path = path[0..path.len - "index.html".len].clone() }
+    if path.is_empty() { return .Some("/") }
+    let folder = path.ends_with("/")
+    if folder { path = path[0..path.len - 1].clone() }
+    let parts = path.split("/")
+    for part in parts { if !is_url_part(part) { return .None } }
+    if folder || !parts[parts.len() - 1].contains(".") { return .Some("/$path/") }
+    // A browser would show a page where it expects, say, a PDF.
+    if path.ends_with(".html") { .Some("/$path") } else { .None }
+}
+
+pub struct Evidence {
+    /// What the page says, as readers see it.
+    pub claim: str,
+    /// From the site folder.
+    pub file: str,
+    /// What that file has to say for the claim to hold.
+    pub has: str,
+    priv claim_at: Option<Position>,
+    priv file_at: Option<Position>,
+    priv has_at: Option<Position>,
+}
+
+priv fn page_evidence(f: Fields, mut problems: Vec<Problem>) -> Vec<Evidence> {
+    let out: Vec<Evidence> = []
+    let all = f.find(["evidence"]) ?? return out
+    let want = if f.yaml { "a list with claim, file and has" } else { "written as [[evidence]]" }
+    let .Array { items } = all else { f.wrong_type(["evidence"], want, mut problems); return out }
+    for n in 0..items.len() {
+        if !(items[n] is .Table { .. }) { f.wrong_type(["evidence"], want, mut problems); return out }
+        let one = f.entry("evidence", items[n], n)
+        let found: Vec<Problem> = []
+        one.reject_unknown(["claim", "file", "has"], mut found)
+        let e = Evidence {
+            claim: one.required_text(["claim"], mut found), file: one.required_text(["file"], mut found), has: one.required_text(["has"], mut found),
+            claim_at: one.value_at(["claim"]), file_at: one.value_at(["file"]), has_at: one.value_at(["has"]),
+        }
+        if e.file.starts_with("/") || e.file.starts_with("~") || e.file.contains("\\") || e.file.contains(":") {
+            found.push(Problem {
+                code: "evidence-path", file: f.file.clone(), at: e.file_at, message: "`${e.file}` isn't a path from the site folder",
+                fix: .Some("write it from there, such as ../src/config.ts, so that it is right on every computer"),
+            })
+        }
+        for x in found {
+            let y = x.clone()
+            if y.at is .None { y.at = if one.value_at([""]) is .Some(at) { .Some(at) } else { f.value_at(["evidence"]) } }
+            problems.push(y)
+        }
+        out.push(e)
+    }
+    out
+}
+
+pub fn Evidence.lines(e: Evidence) -> Vec<str> { ["claim ${std.json.encode(e.claim)}", "file ${std.json.encode(e.file)}", "has ${std.json.encode(e.has)}"].to_vec() }

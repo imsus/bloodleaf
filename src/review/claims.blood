@@ -1,0 +1,61 @@
+/// What changed in the promises and the evidence of a site.
+namespace bloodleaf
+
+/// Evidence that a page had in an earlier version, and that is gone or says something else now.
+@derive(std.Eq, std.Show, std.Json)
+pub struct EvidenceChange { pub url: str, pub claim: str, pub gone: bool, pub removed: Vec<str>, pub added: Vec<str> }
+
+priv fn compare_evidence(old: Version, new: Version) -> Vec<EvidenceChange> {
+    let out: Vec<EvidenceChange> = []
+    for (url, was) in old.evidence {
+        // `diff` already says that the page is gone.
+        if !new.outputs.any({ o => o.path == page_file(url) }) { continue }
+        let is: Vec<Evidence> = []
+        for x in new.evidence { if x.0 == url { is = x.1.clone() } }
+        // What is still the same can't be the new form of something else.
+        let used: Vec<u64> = []
+        let changed: Vec<u64> = []
+        for i in 0..was.len() {
+            let same = for j in 0..is.len() { if !used.contains(j) && is[j].lines() == was[i].lines() { break Option<u64>.Some(j) } } else { Option<u64>.None }
+            if same is .Some(j) { used.push(j) } else { changed.push(i) }
+        }
+        for i in changed {
+            let e = was[i]
+            let now: Option<u64> = .None
+            for j in 0..is.len() { if now is .None && !used.contains(j) && is[j].claim == e.claim { now = .Some(j) } }
+            // A corrected sentence still leans on the same file.
+            for j in 0..is.len() { if now is .None && !used.contains(j) && is[j].file == e.file { now = .Some(j) } }
+            let c = EvidenceChange { url: url.clone(), claim: e.claim.clone(), gone: now is .None, removed: [], added: [] }
+            if now is .Some(j) {
+                used.push(j)
+                let before = e.lines()
+                let after = is[j].lines()
+                for l in before { if !after.contains(l) { c.removed.push(l.clone()) } }
+                for l in after { if !before.contains(l) { c.added.push(l.clone()) } }
+            }
+            out.push(c)
+        }
+    }
+    out
+}
+
+/// A promise that an earlier version of the site had, and that is gone or says something else now.
+@derive(std.Eq, std.Show, std.Json)
+pub struct PromiseChange { pub name: str, pub gone: bool, pub removed: Vec<str>, pub added: Vec<str> }
+
+priv fn compare_promises(old: Vec<Promise>, new: Vec<Promise>) -> Vec<PromiseChange> {
+    let out: Vec<PromiseChange> = []
+    for p in old {
+        let before = p.rules()
+        let after: Option<Vec<str>> = .None
+        for q in new { if q.name == p.name { after = .Some(q.rules()) } }
+        let c = PromiseChange { name: p.name.clone(), gone: after is .None, removed: [], added: [] }
+        if after is .Some(rules) {
+            for r in before { if !rules.contains(r) { c.removed.push(r.clone()) } }
+            for r in rules { if !before.contains(r) { c.added.push(r.clone()) } }
+            if c.removed.is_empty() && c.added.is_empty() { continue }
+        }
+        out.push(c)
+    }
+    out
+}

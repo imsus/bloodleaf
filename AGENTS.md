@@ -42,6 +42,8 @@ The examples and the times on the homepage come from `homepage.sh`, which runs t
   once it is released.
 - **No new dependencies** without a reason in ARCHITECTURE.md. Only `markdown.blood` calls `md`, only
   `yaml.blood` calls `yaml`, and only `highlight.blood` calls `syntax`.
+- **A folder in `src/` only uses the ones before it:** core, content, site, render, output, checks, review, commands. When
+  two need the same thing, move it to the first of them. `check.sh` looks.
 - **Don't build for later.** No options, layers or plugins that nothing uses yet.
 - Check what Blood can do by running it. Its docs and your memory can be out of date.
 

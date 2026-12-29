@@ -1,0 +1,15 @@
+/// Everything that is checked on the finished site.
+namespace bloodleaf
+
+/// What is wrong with a site that can be shown all the same: hidden text, links that lead nowhere, broken
+/// promises and evidence that is out of date.
+pub fn check_finished(site: Site, outputs: Vec<Output>) -> Vec<Problem> needs { std.sys.Fs } { check_finished_again(site, outputs, mut Memory.none()) }
+
+/// The same, without looking for links in pages that `memory` still knows.
+priv fn check_finished_again(site: Site, outputs: Vec<Output>, mut memory: Memory) -> Vec<Problem> needs { std.sys.Fs } {
+    let out = site.hidden.clone()
+    for p in check_links(site, outputs, mut memory) { out.push(p.clone()) }
+    for p in check_promises(site, outputs) { out.push(p.clone()) }
+    for p in check_evidence(site, outputs) { out.push(p.clone()) }
+    out
+}

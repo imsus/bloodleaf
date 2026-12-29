@@ -1,48 +1,6 @@
 /// Where a page has its facts from. The build stops when a source no longer says what the page needs.
 namespace bloodleaf
 
-pub struct Evidence {
-    /// What the page says, as readers see it.
-    pub claim: str,
-    /// From the site folder.
-    pub file: str,
-    /// What that file has to say for the claim to hold.
-    pub has: str,
-    priv claim_at: Option<Position>,
-    priv file_at: Option<Position>,
-    priv has_at: Option<Position>,
-}
-
-priv fn page_evidence(f: Fields, mut problems: Vec<Problem>) -> Vec<Evidence> {
-    let out: Vec<Evidence> = []
-    let all = f.find(["evidence"]) ?? return out
-    let want = if f.yaml { "a list with claim, file and has" } else { "written as [[evidence]]" }
-    let .Array { items } = all else { f.wrong_type(["evidence"], want, mut problems); return out }
-    for n in 0..items.len() {
-        if !(items[n] is .Table { .. }) { f.wrong_type(["evidence"], want, mut problems); return out }
-        let one = f.entry("evidence", items[n], n)
-        let found: Vec<Problem> = []
-        one.reject_unknown(["claim", "file", "has"], mut found)
-        let e = Evidence {
-            claim: one.required_text(["claim"], mut found), file: one.required_text(["file"], mut found), has: one.required_text(["has"], mut found),
-            claim_at: one.value_at(["claim"]), file_at: one.value_at(["file"]), has_at: one.value_at(["has"]),
-        }
-        if e.file.starts_with("/") || e.file.starts_with("~") || e.file.contains("\\") || e.file.contains(":") {
-            found.push(Problem {
-                code: "evidence-path", file: f.file.clone(), at: e.file_at, message: "`${e.file}` isn't a path from the site folder",
-                fix: .Some("write it from there, such as ../src/config.ts, so that it is right on every computer"),
-            })
-        }
-        for x in found {
-            let y = x.clone()
-            if y.at is .None { y.at = if one.value_at([""]) is .Some(at) { .Some(at) } else { f.value_at(["evidence"]) } }
-            problems.push(y)
-        }
-        out.push(e)
-    }
-    out
-}
-
 /// Reports sources that changed, and evidence for what a page no longer says.
 priv fn check_evidence(site: Site, outputs: Vec<Output>) -> Vec<Problem> needs { std.sys.Fs } {
     let out: Vec<Problem> = []
@@ -107,45 +65,3 @@ priv fn says(text: str, wanted: str) -> bool {
         from = i + char_len(t[i])
     }
 }
-
-priv fn is_word_byte(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b >= 0x80 }
-
-/// Evidence that a page had in an earlier version, and that is gone or says something else now.
-@derive(std.Eq, std.Show, std.Json)
-pub struct EvidenceChange { pub url: str, pub claim: str, pub gone: bool, pub removed: Vec<str>, pub added: Vec<str> }
-
-priv fn compare_evidence(old: Version, new: Version) -> Vec<EvidenceChange> {
-    let out: Vec<EvidenceChange> = []
-    for (url, was) in old.evidence {
-        // `diff` already says that the page is gone.
-        if !new.outputs.any({ o => o.path == page_file(url) }) { continue }
-        let is: Vec<Evidence> = []
-        for x in new.evidence { if x.0 == url { is = x.1.clone() } }
-        // What is still the same can't be the new form of something else.
-        let used: Vec<u64> = []
-        let changed: Vec<u64> = []
-        for i in 0..was.len() {
-            let same = for j in 0..is.len() { if !used.contains(j) && is[j].lines() == was[i].lines() { break Option<u64>.Some(j) } } else { Option<u64>.None }
-            if same is .Some(j) { used.push(j) } else { changed.push(i) }
-        }
-        for i in changed {
-            let e = was[i]
-            let now: Option<u64> = .None
-            for j in 0..is.len() { if now is .None && !used.contains(j) && is[j].claim == e.claim { now = .Some(j) } }
-            // A corrected sentence still leans on the same file.
-            for j in 0..is.len() { if now is .None && !used.contains(j) && is[j].file == e.file { now = .Some(j) } }
-            let c = EvidenceChange { url: url.clone(), claim: e.claim.clone(), gone: now is .None, removed: [], added: [] }
-            if now is .Some(j) {
-                used.push(j)
-                let before = e.lines()
-                let after = is[j].lines()
-                for l in before { if !after.contains(l) { c.removed.push(l.clone()) } }
-                for l in after { if !before.contains(l) { c.added.push(l.clone()) } }
-            }
-            out.push(c)
-        }
-    }
-    out
-}
-
-pub fn Evidence.lines(e: Evidence) -> Vec<str> { ["claim ${std.json.encode(e.claim)}", "file ${std.json.encode(e.file)}", "has ${std.json.encode(e.has)}"].to_vec() }

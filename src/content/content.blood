@@ -42,9 +42,6 @@ pub struct Page {
     priv content: Option<Content>,
 }
 
-@derive(Copy)
-priv struct Split { start: u64, end: u64, body: u64, yaml: bool }
-
 /// Reads one page. `file` is how problems name it, `path` is its place inside `content/`.
 /// `.None` means there is no readable frontmatter. Other problems still give a page.
 pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -> Option<Page> {
@@ -97,50 +94,6 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
     })
 }
 
-priv fn page_fields(file: str, text: str, split: Split, mut problems: Vec<Problem>) -> Option<Fields> {
-    if split.yaml { Fields.parse_yaml(file, text, split.start, split.end, mut problems) } else { Fields.parse(file, text, split.start, split.end, mut problems) }
-}
-
-/// Finds the frontmatter: TOML between two `+++` lines, or YAML between two `---` lines.
-priv fn split_frontmatter(file: str, text: str, mut problems: Vec<Problem>) -> Option<Split> {
-    let first = bom_len(text)
-    let (first_end, start) = line_end(text, first)
-    let opening = text[first..first_end].trim_end()
-    let yaml = opening == "---"
-    if opening != "+++" && !yaml {
-        problems.push(Problem {
-            code: "frontmatter-missing",
-            file: file.clone(),
-            at: .Some(Position { line: 1, column: 1 }),
-            message: "this page has no frontmatter",
-            fix: .Some("start the file with these three lines: `+++`, `title = \"...\"`, `+++`"),
-        })
-        return .None
-    }
-    let at = start
-    while at < text.len {
-        let (end, next) = line_end(text, at)
-        if text[at..end].trim_end() == opening { return .Some(Split { start, end: at, body: next, yaml }) }
-        at = next
-    }
-    problems.push(Problem {
-        code: "frontmatter-unclosed",
-        file: file.clone(),
-        at: .Some(Position { line: 1, column: 1 }),
-        message: "the frontmatter never ends",
-        fix: .Some("add a line with only `$opening` after the last key"),
-    })
-    .None
-}
-
-/// Where the line at `from` ends, and where the next one starts.
-priv fn line_end(text: str, from: u64) -> (u64, u64) {
-    let bytes: [u8] = text
-    let i = from
-    while i < bytes.len && bytes[i] != '\n' { i += 1 }
-    (i, if i < bytes.len { i + 1 } else { i })
-}
-
 /// Hosts show this page for an address that leads nowhere, when it has exactly this name.
 priv fn is_not_found(path: str) -> bool { without_ending(path) == .Some("404") }
 
@@ -184,15 +137,12 @@ priv fn page_url(file: str, path: str, slug: Option<str>, slug_at: Option<Positi
 
 priv const URL_FIX: str = "use letters, digits, `-`, `_` and `.`, such as my-first-post"
 
-/// Letters outside ASCII are fine. Anything that means something in a URL, a path or HTML isn't.
-priv fn is_url_part(part: str) -> bool {
-    if part.is_empty() || part == "." || part == ".." { return false }
-    let bytes: [u8] = part
-    for b in bytes { if !is_url_byte(b) { return false } }
-    true
-}
+/// What the Markdown of a page becomes.
+priv struct Content { html: str, headings: Vec<Heading> }
 
-/// These need no quotes in a shell either.
-priv fn is_url_byte(b: u8) -> bool {
-    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-' || b == '_' || b == '.' || b >= 0x80
+pub fn Page.is_index(p: Page) -> bool { is_index_path(p.path) }
+
+priv fn is_index_path(path: str) -> bool {
+    let name = without_ending(path) ?? return false
+    name == "index" || name.ends_with("/index")
 }

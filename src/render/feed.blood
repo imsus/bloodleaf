@@ -1,11 +1,8 @@
 /// An RSS feed of the newest pages in a list, at `feed.xml` beside it.
 namespace bloodleaf
 
-priv const FEED: str = "feed.xml"
 /// Readers of feeds look often, so they don't need old pages.
 priv const FEED_LENGTH: u64 = 20
-
-priv fn feed_url(p: Page) -> Option<str> { if p.feed is .Some(_) { .Some("${p.url}$FEED") } else { .None } }
 
 /// Adds the feed of every page that asks for one.
 priv fn add_feeds(mut out: Vec<Output>, site: Site, config: Config, urls: Map<str, str>, mut problems: Vec<Problem>) {

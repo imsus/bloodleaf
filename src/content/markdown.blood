@@ -531,3 +531,9 @@ priv fn code_at(block: [u8], text: [u8], from: u64) -> Option<u64> {
     }
     .None
 }
+
+/// Comments don't go along: readers can't see them, and agents can.
+priv fn markdown_html(text: str, unsafe_html: bool) -> str {
+    let html = render_markdown(text, unsafe_html).text
+    if unsafe_html { without(html, comment_spans(html)) } else { html }
+}

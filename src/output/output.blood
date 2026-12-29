@@ -8,7 +8,6 @@
 /// and nothing outside it is ever deleted.
 namespace bloodleaf
 
-priv const MANIFEST: str = ".bloodleaf"
 priv const MANIFEST_HEAD: str = "bloodleaf 1"
 
 /// Writes `outputs` to `out`. With a problem, the folder is as it was before.
@@ -66,14 +65,6 @@ priv fn beside(out: str) -> str {
     "$parent/.$name.bloodleaf-new"
 }
 
-/// `a/b/c` is `c` in `a/b`.
-priv fn split_path(path: str) -> (str, str) {
-    let b: [u8] = path
-    let at = b.len
-    while at > 0 && b[at - 1] != '/' { at -= 1 }
-    (if at == 0 { "" } else { path[0..at - 1].clone() }, path[at..b.len].clone())
-}
-
 priv fn leftover(folder: str, file: str) -> Problem {
     Problem {
         code: "output-leftover", file: folder.clone(), message: "this folder is left from an earlier build, and `$file` in it isn't ours",
@@ -129,9 +120,6 @@ priv fn manifest(folder: str) -> Option<Set<str>> needs { std.sys.Fs } fails { s
     for i in 1..lines.len() { ours.insert(lines[i].clone()) }
     .Some(ours)
 }
-
-/// Finder writes these everywhere.
-priv fn is_junk(name: str) -> bool { name == ".DS_Store" }
 
 /// Collects what isn't ours in `foreign`. With `delete`, deletes what is. Links are never followed.
 priv fn look_over(root: str, inside: str, ours: Set<str>, delete: bool, mut foreign: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {

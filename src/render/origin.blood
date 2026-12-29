@@ -1,0 +1,124 @@
+/// Finds the file and line behind a text on a page.
+namespace bloodleaf
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct Finding {
+    /// The text, with some words around it.
+    pub context: str,
+    /// The line that printed it comes first.
+    pub sources: Vec<SourceLine>,
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct SourceLine {
+    pub file: str,
+    /// Missing when the value isn't written in the file, such as an address made from its name.
+    pub line: Option<u64>,
+    /// What is written there.
+    pub text: str,
+}
+
+pub fn SourceLine.place(s: SourceLine) -> str { if s.line is .Some(n) { "${s.file}:$n" } else { s.file.clone() } }
+
+/// Where `needle` is in what people see or hear of a page.
+priv fn readable(site: Site, config: Config, shared: Shared, traced: template.Traced, needle: str) -> Vec<Finding> needs { std.sys.Fs } {
+    let out: Vec<Finding> = []
+    for what in [What.Shown, What.Said] {
+        let text = shown_text(traced.html, what)
+        for spot in spots(text, needle) { out.push(found_at(site, shared, traced, config.unsafe_html, text, spot, needle.len)) }
+    }
+    out
+}
+
+/// What is behind `len` bytes from `spot`.
+priv fn found_at(site: Site, shared: Shared, t: template.Traced, unsafe_html: bool, s: PageText, spot: u64, len: u64) -> Finding needs { std.sys.Fs } {
+    let sources: Vec<SourceLine> = []
+    let text: [u8] = s.text
+    let last = t.parts.len()
+    let part = 0u64
+    for n in spot..spot + len {
+        if text[n] == ' ' { continue }
+        let at = s.places[n]
+        while part < t.parts.len() && t.parts[part].end <= at { part += 1 }
+        if part >= t.parts.len() || t.parts[part].start > at { continue }
+        if part == last { continue }
+        last = part
+        for l in t.lines(part, at) { add_source(mut sources, .Some(l.line), l.file) }
+        let origins: Vec<Origin> = []
+        for r in t.used(part) { if origin_of(site, shared, r) is .Some(o) { origins.push(o) } }
+        for o in origins {
+            if o.path.len() == 1 && o.path[0] == "content" {
+                let page = site.pages[o.page ?? 0]
+                let line = markdown_line(page.body, solid_before(t.html[t.parts[part].start..t.parts[part].end], at - t.parts[part].start), unsafe_html)
+                add_source(mut sources, .Some(page.body_line + line), o.file)
+            } else { add_source(mut sources, o.line(), o.file) }
+        }
+    }
+    // Without a line, a file only tells something when nothing else is known about it.
+    let lines: Vec<str> = []
+    for x in sources { if x.line is .Some(_) { lines.push(x.file.clone()) } }
+    sources.retain({ x => x.line is .Some(_) || !lines.contains(x.file) })
+    Finding { context: context(s, spot, len), sources }
+}
+
+priv fn add_source(mut out: Vec<SourceLine>, line: Option<u64>, file: str) {
+    if !out.any({ x => x.file == file && x.line == line }) { out.push(SourceLine { file: file.clone(), line, text: "" }) }
+}
+
+/// The setting that a shared value comes from. `content` stands for the text of the page.
+priv struct Origin { file: str, page: Option<u64>, path: Vec<str> }
+
+priv fn origin_of(site: Site, shared: Shared, r: template.Ref) -> Option<Origin> {
+    let config_file = under(site.dir, "site.toml")
+    // What holds the value is no origin of its own.
+    if shared.globals.is_dict(r) { return .None }
+    for e in shared.globals.entries(shared.site) {
+        if e.0 == "pages" || e.0 == "tags" { continue }
+        if path_to(shared.globals, e.1, r, [e.0.clone()]) is .Some(path) { return .Some(Origin { file: config_file, page: .None, path }) }
+    }
+    for i in 0..site.pages.len() {
+        for e in shared.globals.entries(shared.refs[i]) {
+            // Other pages have their own turn.
+            if e.0 == "pages" || e.0 == "previous" || e.0 == "next" { continue }
+            let path = path_to(shared.globals, e.1, r, [e.0.clone()]) ?? continue
+            match e.0 {
+                "address" => { return .Some(Origin { file: config_file, page: .None, path }) }
+                "markdown" => { return .Some(Origin { file: config_file, page: .None, path: ["markdown", "copies"] }) }
+                "url" => path = ["slug"]
+                _ => {}
+            }
+            return .Some(Origin { file: std.path.join(under(site.dir, "content"), site.pages[i].path), page: .Some(i), path })
+        }
+    }
+    for i in 0..site.tags.len() {
+        for e in shared.globals.entries(shared.tags[i]) {
+            if e.1 != r { continue }
+            if e.0 == "address" { return .Some(Origin { file: config_file, page: .None, path: ["address"] }) }
+            // More pages may have this tag. The first shows how it is written.
+            let first = site.tags[i].pages[0]
+            return .Some(Origin { file: std.path.join(under(site.dir, "content"), site.pages[first].path), page: .Some(first), path: ["tags"] })
+        }
+    }
+    .None
+}
+
+/// The keys that lead from `from` to `wanted`. An entry of a list counts as the list.
+priv fn path_to(g: template.Globals, from: template.Ref, wanted: template.Ref, above: Vec<str>) -> Option<Vec<str>> {
+    if from == wanted { return .Some(above.clone()) }
+    for e in g.entries(from) {
+        let path = above.clone()
+        if !e.0.is_empty() { path.push(e.0.clone()) }
+        if path_to(g, e.1, wanted, path) is .Some(found) { return .Some(found) }
+    }
+    .None
+}
+
+/// The line where the setting is written. Some values, such as an address made from the name of the file,
+/// aren't written anywhere.
+pub fn Origin.line(o: Origin) -> Option<u64> needs { std.sys.Fs } {
+    let ignored: Vec<Problem> = []
+    let text = read(o.file, mut ignored)?
+    let f = if o.page is .Some(_) { page_fields(o.file, text, split_frontmatter(o.file, text, mut ignored)?, mut ignored)? } else { Fields.parse(o.file, text, bom_len(text), text.len, mut ignored)? }
+    let place = f.value_at(o.path)?
+    .Some(place.line)
+}

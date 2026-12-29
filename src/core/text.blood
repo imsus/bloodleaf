@@ -1,0 +1,51 @@
+/// Small helpers for text, addresses and messages that every part uses.
+namespace bloodleaf
+
+/// Where the line at `from` ends, and where the next one starts.
+priv fn line_end(text: str, from: u64) -> (u64, u64) {
+    let bytes: [u8] = text
+    let i = from
+    while i < bytes.len && bytes[i] != '\n' { i += 1 }
+    (i, if i < bytes.len { i + 1 } else { i })
+}
+
+/// Letters outside ASCII are fine. Anything that means something in a URL, a path or HTML isn't.
+priv fn is_url_part(part: str) -> bool {
+    if part.is_empty() || part == "." || part == ".." { return false }
+    let bytes: [u8] = part
+    for b in bytes { if !is_url_byte(b) { return false } }
+    true
+}
+
+/// These need no quotes in a shell either.
+priv fn is_url_byte(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-' || b == '_' || b == '.' || b >= 0x80
+}
+
+priv fn line_of(text: str, line: u64) -> str {
+    let start = 0u64
+    for _ in 1..line { let (_, next) = line_end(text, start); start = next }
+    let (end, _) = line_end(text, start)
+    text[start..end].clone()
+}
+
+priv fn counted(count: u64, what: str) -> str { "$count $what${if count == 1 { "" } else { "s" }}" }
+
+/// The first three, and how many more.
+priv fn some(items: Vec<str>) -> str {
+    let few: Vec<str> = []
+    for i in 0..std.num.min(3, items.len()) { few.push(items[i].clone()) }
+    let out = std.text.join(few, ", ")
+    if items.len() > 3 { out.push(" and ${items.len() - 3} more") }
+    out
+}
+
+/// `a/b/c` is `c` in `a/b`.
+priv fn split_path(path: str) -> (str, str) {
+    let b: [u8] = path
+    let at = b.len
+    while at > 0 && b[at - 1] != '/' { at -= 1 }
+    (if at == 0 { "" } else { path[0..at - 1].clone() }, path[at..b.len].clone())
+}
+
+priv fn is_word_byte(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b >= 0x80 }

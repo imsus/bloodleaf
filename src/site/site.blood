@@ -95,17 +95,10 @@ priv fn newest_time_first(a: Page, b: Page) -> Ordering {
     }
 }
 
-pub fn Page.is_index(p: Page) -> bool { is_index_path(p.path) }
-
 /// An index page lists the pages in its folder and below, without other index pages.
 pub fn Page.is_in_list_of(p: Page, index: Page) -> bool {
     let name = without_ending(index.path) ?? return false
     !p.is_index() && !is_not_found(p.path) && p.path.starts_with(name.strip_suffix("index") ?? name)
-}
-
-priv fn is_index_path(path: str) -> bool {
-    let name = without_ending(path) ?? return false
-    name == "index" || name.ends_with("/index")
 }
 
 /// In the order of `PAGE_KEYS`, without the last two.
@@ -193,8 +186,13 @@ priv fn globals_for(config: Config) -> template.Globals {
     }
 }
 
-/// Comments don't go along: readers can't see them, and agents can.
-priv fn markdown_html(text: str, unsafe_html: bool) -> str {
-    let html = render_markdown(text, unsafe_html).text
-    if unsafe_html { without(html, comment_spans(html)) } else { html }
+/// Where the copy of a page is, such as `/blog/a/index.md`. A page without text of its own has none, and
+/// neither has the one for addresses that lead nowhere.
+priv fn copy_url(p: Page, config: Config) -> Option<str> {
+    if !config.copies || !p.url.ends_with("/") || p.body.trim().is_empty() { return .None }
+    .Some("${p.url}index.md")
 }
+
+priv fn feed_url(p: Page) -> Option<str> { if p.feed is .Some(_) { .Some("${p.url}$FEED") } else { .None } }
+
+priv const FEED: str = "feed.xml"

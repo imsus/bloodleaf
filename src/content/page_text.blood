@@ -1,0 +1,140 @@
+/// What people see or hear of a finished page, as plain text.
+namespace bloodleaf
+
+/// Text of a page, with the place in the page of each byte. Blanks count as one space.
+priv struct PageText {
+    text: str,
+    places: Vec<u64>,
+    /// Where a paragraph, a heading or the like starts, in `text`.
+    starts: Vec<u64>,
+}
+
+@derive(Copy, std.Eq)
+priv enum What {
+    /// The text between tags.
+    Shown
+    /// Attributes that people see or hear.
+    Said
+    /// All other attributes.
+    Attributes
+}
+
+/// These stand inside a sentence. All other tags end one.
+priv const INLINE_TAGS: [str; 24] = [
+    "a", "abbr", "b", "bdi", "cite", "code", "data", "del", "dfn", "em", "i", "ins", "kbd", "label", "mark", "q", "s", "small", "span", "strong", "sub", "sup", "time", "u",
+]
+
+priv const SAID: [str; 5] = ["alt", "title", "content", "placeholder", "aria-label"]
+
+priv fn shown_text(html: str, what: What) -> PageText {
+    let out = PageText { text: "", places: [], starts: [0] }
+    let b: [u8] = html
+    let at = 0u64
+    while at < b.len {
+        let from = at
+        if starts_tag(b, at) {
+            at = tag_end(html, at)
+            let tag = html[from..at]
+            let name = tag_name(tag)
+            if name == "script" || name == "style" {
+                while at < b.len && !(starts_tag(b, at) && tag_name(html[at..tag_end(html, at)]) == "/$name") { at += 1 }
+            }
+            if what == .Shown {
+                let plain = if name.starts_with("/") { name[1..name.len].clone() } else { name.clone() }
+                if !INLINE_TAGS.to_vec().contains(plain) { out.new_block() }
+            } else if !tag.starts_with("<!") && !tag.starts_with("</") {
+                for v in attribute_values(tag, what) {
+                    out.new_block()
+                    out.add(html, from + v.0, from + v.1)
+                }
+            }
+            continue
+        }
+        at += 1
+        while at < b.len && !starts_tag(b, at) { at += 1 }
+        if what == .Shown { out.add(html, from, at) }
+    }
+    out
+}
+
+/// Where the values are in `tag`.
+priv fn attribute_values(tag: str, what: What) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    if what == .Said {
+        for name in SAID { if attribute_span(tag, name) is .Some(v) { out.push(v) } }
+        return out
+    }
+    let b: [u8] = tag
+    let at = 1u64
+    while at < b.len {
+        if b[at] != '=' || at + 1 >= b.len { at += 1; continue }
+        let quote = b[at + 1]
+        let start = at + if quote == '"' || quote == '\'' { 2 } else { 1 }
+        let end = start
+        while end < b.len && (if start == at + 2 { b[end] != quote } else { !is_space(b[end]) && b[end] != '>' }) { end += 1 }
+        if start <= end { out.push((start, end)) }
+        at = end + 1
+    }
+    out
+}
+
+pub fn PageText.new_block(mut s: PageText) {
+    if !s.text.is_empty() && !s.text.ends_with(" ") { s.text.push(" "); s.places.push(if s.places.is_empty() { 0 } else { s.places[s.places.len() - 1] }) }
+    if s.starts[s.starts.len() - 1] != s.text.len { s.starts.push(s.text.len) }
+}
+
+priv const ENTITIES: [(str, str); 7] = [("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&nbsp;", " "), ("&copy;", "©")]
+
+/// Adds the text in `html[from..to]`.
+pub fn PageText.add(mut s: PageText, html: str, from: u64, to: u64) {
+    let b: [u8] = html
+    let at = from
+    while at < to {
+        let one = html[at..at + 1 + tail(b, at, to)].clone()
+        let len = one.len
+        if b[at] == '&' {
+            for e in ENTITIES { if at + e.0.len <= to && html[at..to].starts_with(e.0) { one = e.1.clone(); len = e.0.len } }
+        }
+        if one == " " || is_space(b[at]) {
+            if !s.text.is_empty() && !s.text.ends_with(" ") { s.text.push(" "); s.places.push(at) }
+        } else {
+            s.text.push(one)
+            for _ in 0..one.len { s.places.push(at) }
+        }
+        at += len
+    }
+}
+
+/// How many bytes of a character follow its first one.
+priv fn tail(b: [u8], at: u64, to: u64) -> u64 {
+    let n = 0u64
+    while at + n + 1 < to && b[at + n + 1] >= 0x80 && b[at + n + 1] < 0xC0 { n += 1 }
+    n
+}
+
+priv fn spots(s: PageText, needle: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if needle.is_empty() { return out }
+    let from = 0u64
+    loop {
+        let i = try { std.text.find_from(s.text, needle, from)? } catch { std.NotFound => return out }
+        out.push(i)
+        from = i + needle.len
+    }
+}
+
+/// The words around a text, up to where its paragraph starts and ends.
+priv fn context(s: PageText, spot: u64, len: u64) -> str {
+    let from = 0u64
+    let to = s.text.len
+    for i in s.starts {
+        if i <= spot { from = i }
+        if i >= spot + len { to = i; break }
+    }
+    let b: [u8] = s.text
+    let start = spot
+    while start > from && !(b[start - 1] == ' ' && spot - start >= 40) { start -= 1 }
+    let end = spot + len
+    while end < to && !(b[end] == ' ' && end - spot - len >= 40) { end += 1 }
+    "${if start > from { "... " } else { "" }}${s.text[start..end].trim()}${if end < to && !s.text[end..to].trim().is_empty() { " ..." } else { "" }}"
+}

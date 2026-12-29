@@ -219,3 +219,69 @@ priv fn target(value: str, url: str) -> Option<str> {
     if !out.is_empty() && (last.is_empty() || last == "." || last == "..") { out.push("/") }
     .Some(out)
 }
+
+/// Tags that `md` always shows as text, so what is inside is no script or style, and a comment is a comment.
+priv const SHOWN_TAGS: [str; 9] = ["title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext"]
+
+priv fn is_shown_tag(tag: str) -> bool {
+    let name = tag_name(tag)
+    SHOWN_TAGS.to_vec().contains(name.strip_prefix("/") ?? name)
+}
+
+/// Where the comments are in Markdown, or in the HTML that `md` makes from it.
+priv fn comment_spans(html: str) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    if !html.contains("<!--") { return out }
+    let b: [u8] = html
+    let at = 0u64
+    while at < b.len {
+        if !starts_tag(b, at) { at += 1; continue }
+        let from = at
+        let rest = html[at..b.len]
+        if rest.starts_with("<!--") {
+            // Browsers take these two for whole comments.
+            at = if rest.starts_with("<!-->") { at + 5 } else if rest.starts_with("<!--->") { at + 6 } else { tag_end(html, at) }
+            out.push((from, at))
+            continue
+        }
+        at = tag_end(html, at)
+        if is_shown_tag(html[from..at]) { at = from + 1 }
+    }
+    out
+}
+
+priv fn without(text: str, spans: Vec<(u64, u64)>) -> str {
+    let out = ""
+    let done = 0u64
+    for s in spans { out.push(text[done..s.0]); done = s.1 }
+    out.push(text[done..text.len])
+    out
+}
+
+/// How much text, without blanks, comes before `end` in the HTML made from Markdown. The text of an image counts.
+priv fn solid_before(html: str, end: u64) -> u64 {
+    let b: [u8] = html
+    let all = ""
+    let at = 0u64
+    while at < end {
+        let from = at
+        if starts_tag(b, at) {
+            at = tag_end(html, at)
+            if is_shown_tag(html[from..at]) { all.push("<"); at = from + 1; continue }
+            if at <= end && tag_name(html[from..at]) == "img" { all.push(attribute(html[from..at], "alt") ?? "") }
+            continue
+        }
+        at += 1
+        while at < end && !starts_tag(b, at) { at += 1 }
+        all.push(unescaped(html[from..at].clone()))
+    }
+    solid(all)
+}
+
+/// The name of the tag that has an attribute at `at`.
+priv fn tag_around(html: str, at: u64) -> str {
+    let b: [u8] = html
+    let start = at
+    while start > 0 && !starts_tag(b, start) { start -= 1 }
+    tag_name(html[start..at])
+}
