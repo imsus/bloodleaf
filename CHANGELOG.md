@@ -2,7 +2,7 @@
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes.
 
-## Unreleased
+## 0.10.0 (2026-12-29)
 
 - **`dev` shows an edit faster.** It remembers the pages that didn't change, instead of reading all Markdown again. With
   5,000 posts, the page is there about 0.3 seconds after you save, instead of 0.5. In return, it uses about a third more
