@@ -33,6 +33,8 @@ test "colours for other languages" {
     let cases: Vec<(str, str, str)> = [
         ("toml", "# a\ndraft = true\nn = \"é # x\"", "comment(# a)\nname(draft) = constant(true)\nname(n) = string(\"é # x\")"),
         ("yaml", "a: b # c", "name(a): b comment(# c)"),
+        ("yaml", "on: ubuntu-24.04\nimage: node:20.1\nx: [20.x, a/null/b, é-5]", "name(on): ubuntu-24.04\nname(image): node:20.1\nname(x): [20.x, a/null/b, é-5]"),
+        ("yaml", "a: 0.9.0\nb: 2027-01-02\nc: [1,true] # 3\nd: 3 March", "name(a): constant(0.9.0)\nname(b): constant(2027)-constant(01)-constant(02)\nname(c): [constant(1),constant(true)] comment(# 3)\nname(d): constant(3) March"),
         ("json", "{\"a\": [1, null]}", "{name(\"a\"): [constant(1), constant(null)]}"),
         ("Rust", "fn f() { \"<\" }", "keyword(fn) name(f)() { string(\"<\") }"),
         ("python", "x = \"\"\"a\n  b\"\"\"", "x = string(\"\"\"a)\nstring(  b\"\"\")"),
@@ -70,12 +72,12 @@ test "only code blocks that name a language change" {
 
 test "colours never change what readers see" {
     let pieces: Vec<str> = ["<", ">", "\"", "'", "{{", "}}", "{!!", "--", "-->", "<!--", "&", "&amp;", "@if", "é", "\n", " ", "a", "=", "/", "script", "</script", "<style>", "#", "//", "/*", "*/", "`", "$${", "0x1", "true", "\\", "+", "-", "\"\"\"", "\t", "世"]
-    let languages: Vec<str> = ["html", "blood", "rust", "swift", "kotlin", "ts", "python", "sh", "json", "c", "sql", "toml", "diff", "objc"]
+    let languages: Vec<str> = ["html", "blood", "rust", "swift", "kotlin", "ts", "python", "sh", "json", "c", "sql", "toml", "diff", "objc", "yaml"]
     verify.property(seed: 2038, trials: 4_000) { mut t =>
         let code = ""
         for _ in 0..t.pick(25) { code.push(pieces[t.pick(36)]) }
         let plain = escaped_code(code)
-        let html = coloured(languages[t.pick(14)], code) ?? return false
+        let html = coloured(languages[t.pick(15)], code) ?? return false
         without_colours(html) == plain && unescaped(plain) == code
     }
 }

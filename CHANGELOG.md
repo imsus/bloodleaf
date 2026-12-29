@@ -7,8 +7,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 - **`dev` shows an edit faster.** It remembers the pages that didn't change, instead of reading all Markdown again. With
   5,000 posts, the page is there about 0.3 seconds after you save, instead of 0.5. In return, it uses about a third more
   memory.
-- **Colours in shell commands are right.** `local` in `/usr/local/bin` or `if` in a web address no longer looks like a
-  word of the language.
+- **Colours in shell commands and YAML are right.** `local` in `/usr/local/bin` or `if` in a web address no longer looks
+  like a word of the language, and `04` in `ubuntu-24.04` no longer looks like a number.
 - **The documentation is easier to read.** It has a search, each page shows its parts, and "Pages and settings" is now three pages.
   `bloodleaf docs` has the new ones too: `lists` and `settings`.
 - **A guide to put your site online** with GitHub Pages, which publishes each push. Also as `bloodleaf docs deploy`.

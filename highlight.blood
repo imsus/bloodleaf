@@ -80,6 +80,7 @@ priv fn coloured(language: str, code: str) -> Option<str> {
                 _ => continue
             }
             if known == syntax.Lang.Shell && (colour == .Keyword || colour == .Name || colour == .Constant) && !stands_alone(line, s.start, s.end, colour == .Constant) { continue }
+            if (name == "yaml" || name == "yml") && colour == .Constant && in_a_name(line, s.start, s.end) { continue }
             p.paint(at + s.start, .None)
             p.paint(at + s.end, colour)
         }
@@ -97,6 +98,24 @@ priv fn stands_alone(line: str, start: u64, end: u64, value: bool) -> bool {
 }
 
 priv fn ends_shell_word(b: u8) -> bool { is_space(b) || b == ';' || b == '|' || b == '&' || b == '(' || b == ')' || b == '<' || b == '>' || b == '`' }
+
+/// In YAML, `04` in `ubuntu-24.04` is only a part of a name. The parts of `2027-01-01` are values: no letter touches them.
+priv fn in_a_name(line: str, start: u64, end: u64) -> bool {
+    let b: [u8] = line
+    let i = start
+    while i > 0 && !ends_yaml_word(b[i - 1]) {
+        i -= 1
+        if is_letter(b[i]) || b[i] >= 128 { return true }
+    }
+    i = end
+    while i < b.len && !ends_yaml_word(b[i]) {
+        if is_letter(b[i]) || b[i] >= 128 { return true }
+        i += 1
+    }
+    false
+}
+
+priv fn ends_yaml_word(b: u8) -> bool { is_space(b) || b == ',' || b == '[' || b == ']' || b == '{' || b == '}' || b == '"' || b == '\'' }
 
 /// Tags, attributes and comments, and what our templates add: `{{ value }}` and `@if`.
 priv fn paint_html(mut p: Painter) {
