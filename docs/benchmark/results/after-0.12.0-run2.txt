@@ -1,0 +1,12 @@
+All make the same 1000 posts.
+1000 posts  bloodleaf 1002 pages | new 0.18 s (0.18 to 0.19), processor 0.18 s, 29 MB | again 0.13 s (0.12 to 0.13), processor 0.13 s, 29 MB | edited 0.11 s (0.10 to 0.11), processor 0.10 s, 29 MB
+1000 posts  hugo      1002 pages | new 0.20 s (0.19 to 0.21), processor 0.62 s, 126 MB | again 0.17 s (0.15 to 0.18), processor 0.58 s, 123 MB | edited 0.17 s (0.15 to 0.17), processor 0.58 s, 122 MB
+1000 posts  zola      1003 pages | new 0.11 s (0.11 to 0.11), processor 0.38 s, 64 MB | again 0.24 s (0.22 to 0.26), processor 0.49 s, 64 MB | edited 0.23 s (0.21 to 0.27), processor 0.50 s, 64 MB
+1000 posts  eleventy  1002 pages | new 0.65 s (0.62 to 0.69), processor 0.90 s, 199 MB | again 0.59 s (0.56 to 0.63), processor 0.83 s, 198 MB | edited 0.58 s (0.55 to 0.61), processor 0.84 s, 198 MB
+1000 posts  astro     1002 pages | new 1.17 s (1.09 to 1.22), processor 1.91 s, 574 MB | again 1.22 s (1.11 to 1.25), processor 1.87 s, 549 MB | edited 1.23 s (1.20 to 1.25), processor 1.88 s, 543 MB
+All make the same 5000 posts.
+5000 posts  bloodleaf 5002 pages | new 1.18 s (0.92 to 1.20), processor 0.91 s, 138 MB | again 0.63 s (0.60 to 0.65), processor 0.63 s, 138 MB | edited 0.54 s (0.52 to 0.55), processor 0.53 s, 138 MB
+5000 posts  hugo      5002 pages | new 1.19 s (0.83 to 1.26), processor 2.91 s, 398 MB | again 0.67 s (0.64 to 0.68), processor 2.68 s, 410 MB | edited 0.68 s (0.64 to 0.70), processor 2.63 s, 385 MB
+5000 posts  zola      5003 pages | new 0.56 s (0.49 to 0.57), processor 1.81 s, 188 MB | again 1.10 s (1.08 to 1.12), processor 2.33 s, 187 MB | edited 1.04 s (1.00 to 1.11), processor 2.34 s, 187 MB
+5000 posts  eleventy  5002 pages | new 3.68 s (3.26 to 3.99), processor 3.78 s, 368 MB | again 2.90 s (2.87 to 2.95), processor 3.39 s, 365 MB | edited 2.90 s (2.88 to 3.03), processor 3.40 s, 365 MB
+5000 posts  astro     5002 pages | new 2.91 s (2.86 to 3.36), processor 4.28 s, 1261 MB | again 3.28 s (3.13 to 3.62), processor 4.49 s, 1321 MB | edited 3.22 s (3.11 to 3.41), processor 4.34 s, 1335 MB

@@ -1,0 +1,8 @@
+All make the same 1000 posts.
+1000 posts  bloodleaf 1002 pages | new 0.19 s (0.18 to 0.19), processor 0.19 s, 29 MB | again 0.13 s (0.13 to 0.14), processor 0.13 s, 29 MB | edited 0.11 s (0.11 to 0.11), processor 0.11 s, 29 MB
+All make the same 5000 posts.
+5000 posts  bloodleaf 5002 pages | new 0.91 s (0.91 to 0.92), processor 0.90 s, 138 MB | again 0.65 s (0.63 to 0.66), processor 0.64 s, 138 MB | edited 0.57 s (0.56 to 0.62), processor 0.57 s, 138 MB
+All make the same 1000 posts.
+1000 posts  bloodleaf 1002 pages | new 0.19 s (0.18 to 0.19), processor 0.18 s, 29 MB | again 0.13 s (0.13 to 0.13), processor 0.13 s, 29 MB | edited 0.11 s (0.11 to 0.11), processor 0.11 s, 29 MB
+All make the same 5000 posts.
+5000 posts  bloodleaf 5002 pages | new 0.98 s (0.91 to 0.99), processor 0.95 s, 138 MB | again 0.66 s (0.64 to 0.67), processor 0.66 s, 138 MB | edited 0.58 s (0.56 to 0.61), processor 0.57 s, 138 MB
