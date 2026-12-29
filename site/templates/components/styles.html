@@ -122,10 +122,11 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .lead .code .copy-code { top: 0.65rem; opacity: 1 !important; }
 .lead .code pre { padding-right: 4.35rem; }
 .lead .code code { padding-right: 0; }
+.actions .time { margin-left: -1rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.5rem; }
 .button { padding: 0.6rem 1.25rem; border-radius: 6px; background: #9c1233; color: #fff; font-weight: 600; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 120ms ease; }
 .button:active, .copy-code:active { transform: scale(0.97); }
-.lead > div > .fits { margin-top: 1.25rem; color: var(--quiet); font-size: 1rem; }
+.lead > div > .fits, .lead > div > .more { margin-top: 1.25rem; color: var(--quiet); font-size: 1rem; }
 
 /* An example in one frame: what you write, what Bloodleaf says, and the page. */
 .window { border: 1px solid var(--line); border-radius: 12px; background: light-dark(#fff, #1d1318); box-shadow: 0 1px 2px rgb(42 15 26 / 0.05), 0 12px 32px -12px rgb(42 15 26 / 0.18); overflow: hidden; }
@@ -178,9 +179,20 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 /* With the keyboard you go through them quickly, so then nothing moves. */
 .try:has(:focus-visible) .panel :is(code, .mini) { transition: none !important; }
 
-.film { margin: 6rem 0; }
+.film { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; gap: 3rem; margin: 6rem 0; }
 .film h2 { margin-top: 0; }
-.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-top: 1.5rem; border-radius: 12px; background: var(--leaf); }
+.film .fits { color: var(--quiet); font-size: 1rem; }
+.screen { position: relative; border-radius: 12px; background: var(--leaf); overflow: hidden; }
+.screen video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+/* The picture with a button, until the film plays and after it ends. */
+.cover { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; padding: 0; border: 0; background: none center / cover; font: inherit; cursor: pointer; transition: opacity 200ms var(--ease-out); }
+.cover span { display: flex; align-items: center; gap: 0.7rem; padding: 0.8rem 1.5rem; border-radius: 99px; background: #9c1233; color: #fff; font-size: 1.15rem; font-weight: 600; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out), background-color 120ms ease; }
+.cover span::before { content: ""; width: 0.85em; height: 1em; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.cover:active span { transform: scale(0.97); }
+.cover:focus-visible { outline-offset: -5px; outline-color: #fff; }
+/* Starts at once with an internet that is quick enough. If not, the button says that it is on its way. */
+.cover.waits span { opacity: 0.7; transition-delay: 0ms, 300ms, 0ms; }
+.cover.gone { opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease-out), visibility 0s 200ms; }
 .pair { align-items: center; margin: 6rem 0; }
 .pair h2, .film h2, .home .text h2, .home > h2 { font-size: clamp(1.6rem, 3.2vw, 2.05rem); }
 .pair h2 { margin-top: 0; }
@@ -266,13 +278,13 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   .menu a, .parts a, .bar a, header nav a { transition: color 120ms ease; }
   header nav a:hover, .menu a:hover, .parts a:hover, .bar a:hover { color: var(--accent); }
   .turn a:hover, .docs main a[href*="/changelog/#v"]:hover { text-decoration: underline; }
-  .button:hover { background: #7d0d28; }
+  .button:hover, .cover:hover span { background: #7d0d28; }
   .choices label:hover { color: var(--text); }
   .code:not(:hover) .copy-code:not(:focus-visible, .done) { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button:active, .copy-code:active, .choices label:active { transform: none; }
+  .button:active, .copy-code:active, .choices label:active, .cover:active span { transform: none; }
   .panel :is(code, .mini) { transform: none !important; }
 }
 
@@ -307,7 +319,8 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   .bar .menu, .bar nav { margin: 0; }
   .home .text, .home .text > ul { grid-template-columns: minmax(0, 1fr); }
   .home .text > :is(pre, .code) { grid-column: 1; grid-row: auto; margin: 0.5rem 0 1rem; }
-  .lead, .pair { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .lead, .pair, .film { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .film { gap: 1rem; }
   .lead { margin: 2rem 0 0; }
   .film, .pair { margin: 4rem 0; }
 }
@@ -325,6 +338,7 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   td { padding: 0.1rem 0; border: 0; }
   td:first-child { font-weight: 600; }
   td:first-child code { white-space: normal; }
+  .cover span { padding: 0.55rem 1.1rem; font-size: 1rem; }
   .speed th, .speed td { padding: 0; }
   .speed td:last-child { width: auto; }
   /* Each on one line, also on the smallest phones. */

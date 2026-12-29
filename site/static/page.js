@@ -54,3 +54,48 @@ if (speed && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-m
   // Once, when the last one can be seen. A phone on its side may not have room for all.
   new IntersectionObserver((seen, watcher) => { if (seen.some((s) => s.isIntersecting)) { watcher.disconnect(); run() } }, { threshold: 0.9 }).observe(speed.querySelector('tbody tr:last-child'))
 }
+
+// A picture with one large button on the film, and the normal controls once it plays. Without this script, they are always there.
+const film = document.querySelector('.film video')
+if (film) {
+  const cover = document.createElement('button')
+  cover.type = 'button'
+  cover.className = 'cover'
+  cover.style.backgroundImage = `url("${film.poster}")`
+  const label = document.createElement('span')
+  label.textContent = '1:30'
+  cover.setAttribute('aria-label', 'Play the film, 1:30')
+  cover.append(label)
+  film.controls = false
+  film.after(cover)
+  const open = () => {
+    if (cover.classList.contains('gone')) return
+    cover.classList.remove('waits')
+    cover.classList.add('gone')
+    film.controls = true
+    film.tabIndex = 0
+    // The button is gone, so the keyboard goes on with the film.
+    if (document.activeElement === cover) film.focus({ preventScroll: true })
+  }
+  const play = () => {
+    if (film.controls && !film.paused) return
+    cover.classList.add('waits')
+    // If it can't play, the normal controls say why.
+    film.play().catch(open)
+  }
+  film.addEventListener('playing', open)
+  film.addEventListener('ended', () => {
+    // Full screen shows only the film, so the button would not be there.
+    if (document.fullscreenElement) document.exitFullscreen()
+    const here = document.activeElement === film
+    label.textContent = 'Watch again'
+    cover.removeAttribute('aria-label')
+    film.controls = false
+    cover.classList.remove('gone')
+    if (here) cover.focus({ preventScroll: true })
+    film.removeAttribute('tabindex')
+  })
+  cover.addEventListener('click', play)
+  // The link goes to the film by itself. Who clicks on it wants to watch, so it also starts.
+  document.querySelector('.watch')?.addEventListener('click', play)
+}
