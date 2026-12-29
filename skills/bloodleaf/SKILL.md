@@ -57,7 +57,8 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 
 - **Templates** have Blade's directives and components, with names as `page.title`: without `$`, `->` or PHP. A name that
   doesn't exist is an error, so give what can be missing a default: `{{ page.extra.author ?? 'Me' }}`.
-- **`<x-head :page="page" />`** writes the title, description and preview tags. Don't write those yourself.
+- **`<x-head :page="page" />`** writes the title, description and preview tags. Don't write those yourself. `<x-pagination :page="page" />` and
+  `<x-contents :page="page" />` link the parts of a long list and the headings of a page.
 - **Your own settings** go under `[extra]`, in a page or in `site.toml`. Templates read them as `page.extra` and `site.extra`.
 - **HTML and scripts** go in templates. In Markdown they show up as text.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.

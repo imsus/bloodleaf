@@ -182,7 +182,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.9 | A skill for AI agents, the manual in the program, and the right cause for each change in `diff`. Released |
 | 0.10 | `dev` only works on [pages that changed](ARCHITECTURE.md#what-dev-remembers), new documentation, and an install command. Released |
 | 0.11 | [Code that is easier to read and check](#easier-to-read-and-check-011). Nothing changes for people who use Bloodleaf. Released |
-| 0.12 | [Built-in components](docs/COMPONENTS.md): tags for the `<head>`, page links and contents, and notes, captions and toggles in Markdown. They bring the right HTML, and no looks |
+| 0.12 | [Built-in components](docs/COMPONENTS.md): tags for the `<head>`, page links and contents, and notes, captions, toggles and diagrams in Markdown. They bring the right HTML, and no looks |
 | 0.13 | What [someone new](docs/FIRST_TRY.md) stumbles over |
 | Later | Breadcrumbs, collection schemas, MCP server, [versions in the links to CSS and pictures](#changed-css-and-pictures-later) |
 | Only if needed | Remembering pages between runs of `build`, extensions |

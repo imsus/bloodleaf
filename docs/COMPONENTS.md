@@ -1,7 +1,6 @@
 # Built-in components (0.12)
 
-A design, not built yet. The HTML of the three tags is what 0.11.0 makes from templates with this content, so they need nothing new
-from the template language.
+The design. Built so far: the three tags.
 
 ## The idea
 
@@ -85,6 +84,7 @@ The links between the parts of a [long list](../site/content/lists.md#long-lists
 | `previous`, `next` | `Previous` and `Next` |
 
 - The first, the last, this one and those beside it have a link. The rest is `…`, so 100 parts don't give 100 links.
+- `…` never stands for only one part: its number is just as short.
 - The first part has no link to a previous one, and the last none to a next one.
 
 ## `<x-contents>`
@@ -110,7 +110,7 @@ The headings of a page, as links.
 | `label` | `On this page`, for screen readers |
 | `from`, `to` | `2` and `3`: the levels of the headings to show |
 
-It is one flat list, and CSS can indent `[data-level="3"]`. Lists inside lists go wrong when a page skips a level.
+A heading without an address, such as `## 日本語` without a name of its own, is there as text. It is one flat list, and CSS can indent `[data-level="3"]`. Lists inside lists go wrong when a page skips a level.
 
 ## Notes in Markdown
 
@@ -165,7 +165,6 @@ An image that is alone in its paragraph and has a title gets a caption:
 - **This changes sites that exist:** the title was only visible when somebody pointed at the image. It is in the changelog under "When you
   update", and `diff` shows each place.
 - An image in a sentence, or without a title, stays as it is.
-
 - Decided on 2026-12-29: captions are part of 0.12, although they change sites that exist.
 
 ## Toggles in Markdown
@@ -188,6 +187,29 @@ Yes, *behind* the mill.
 
 Tried with 0.11.0 and `unsafe_html = true`: `md` sees the tags as blocks of their own, and reads the Markdown between them.
 
+## Diagrams
+
+[Mermaid](https://mermaid.js.org) turns a few lines of text into a drawing. GitHub draws them too:
+
+````markdown
+```mermaid
+flowchart LR
+  A[Write] --> B{Mistakes?}
+```
+````
+
+With `diagrams = true` under `[markdown]`, the page gets the drawing itself, as `<svg>`. Blood's package `mermaid` makes it during the
+build, so visitors need no JavaScript and we need no browser.
+
+- **Off at first**, because a site may already load Mermaid's own script for these blocks.
+- **A mistake** in a diagram is reported with its line. A kind that the package can't draw stays code, and is reported too.
+- **Colours** come from the site, so that dark mode works. The package writes fixed ones, which we replace.
+- The Markdown copy of a page keeps the text of the diagram.
+
+Tried on 2026-12-29 with the package of 0.0.24: flowchart, sequence, state, pie and class diagrams work, `gantt` and `erDiagram` don't. A
+`<script>` in a label comes out as text. To measure when building: the time, and the size of the program. To look at: what a screen
+reader says, and `trace` for the words in a drawing.
+
 ## Later
 
 - **`<x-breadcrumbs>`:** the folders above a page, as links. The folders already say where a page is, but small sites rarely need it.
@@ -207,6 +229,7 @@ Tried with 0.11.0 and `unsafe_html = true`: `md` sees the tags as blocks of thei
 3. Notes.
 4. Captions.
 5. Toggles.
-6. The page "Built-in components" in the documentation, the CSS in `new`, and our own site and the example blog use them.
+6. Diagrams.
+7. The page "Built-in components" in the documentation, the CSS in `new`, and our own site and the example blog use them.
 
 **Done when:** a site that uses none of this comes out the same, byte for byte, except for notes, captions and toggles, and Bloodleaf isn't slower.

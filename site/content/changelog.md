@@ -16,6 +16,9 @@ Not released yet
 - **`<x-head>` writes the `<head>` of your pages:** the title, the description, and what search engines and previews of a link
   need. [How to use it](layouts.md#the-built-in-head). A site with its own
   `templates/components/head.html` keeps using that.
+- **`<x-pagination>` and `<x-contents>`** make the [links between the parts of a long list](lists.md#linking-the-parts)
+  and the [table of contents of a page](templates.md#table-of-contents). They bring the right
+  HTML and no style, so they look like the rest of your site.
 
 ## 0.11.0 {#v0.11.0}
 

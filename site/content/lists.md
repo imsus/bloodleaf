@@ -48,7 +48,29 @@ per_page = 10
 The newest ten stay at `/blog/`. The rest is at `/blog/page/2/`, `/blog/page/3/` and so on, and each part has only its own
 pages in `page.pages`.
 
-Visitors now need links between the parts. The template finds them in `page.pager`, which only exists when a list is split:
+Visitors now need links between the parts.
+
+### Linking the parts
+
+[Since v0.12.0] `<x-pagination>` makes these links. Put it below the list, and pass it the page:
+
+```html
+<x-pagination :page="page" />
+```
+
+On part 5 of 10, your visitors get links for `Previous 1 … 4 5 6 … 10 Next`. On a list that isn't split, they get nothing. To
+use other words, or to add a class, pass those too:
+
+```html
+<x-pagination :page="page" previous="Newer" next="Older" class="pages" />
+```
+
+The result is a `<nav>` with a list of links, without a style. In your CSS, `[aria-current]` finds the part that the visitor is
+on. Screen readers call the links "Pages", which you change with `label="..."`.
+
+### Making the links yourself
+
+For anything else, use `page.pager` in your template. It only exists when a list is split:
 
 ```html
 @isset(page.pager)
@@ -65,3 +87,4 @@ with `/`, or link to the file of a page.
 > show fewer than ten.
 
 [Since v0.3.0]: changelog.md#v0.3.0
+[Since v0.12.0]: changelog.md#v0.12.0

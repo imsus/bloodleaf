@@ -8,6 +8,9 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 - **`<x-head>` writes the `<head>` of your pages:** the title, the description, and what search engines and previews of a link
   need. [How to use it](https://imsus.github.io/bloodleaf/layouts/#the-built-in-head). A site with its own
   `templates/components/head.html` keeps using that.
+- **`<x-pagination>` and `<x-contents>`** make the [links between the parts of a long list](https://imsus.github.io/bloodleaf/lists/#linking-the-parts)
+  and the [table of contents of a page](https://imsus.github.io/bloodleaf/templates/#table-of-contents). They bring the right
+  HTML and no style, so they look like the rest of your site.
 
 ## 0.11.0 (2026-12-29)
 

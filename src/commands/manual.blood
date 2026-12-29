@@ -976,7 +976,29 @@ per_page = 10
 The newest ten stay at `/blog/`. The rest is at `/blog/page/2/`, `/blog/page/3/` and so on, and each part has only its own
 pages in `page.pages`.
 
-Visitors now need links between the parts. The template finds them in `page.pager`, which only exists when a list is split:
+Visitors now need links between the parts.
+
+### Linking the parts
+
+`<x-pagination>` makes these links. Put it below the list, and pass it the page:
+
+```html
+<x-pagination :page="page" />
+```
+
+On part 5 of 10, your visitors get links for `Previous 1 … 4 5 6 … 10 Next`. On a list that isn't split, they get nothing. To
+use other words, or to add a class, pass those too:
+
+```html
+<x-pagination :page="page" previous="Newer" next="Older" class="pages" />
+```
+
+The result is a `<nav>` with a list of links, without a style. In your CSS, `[aria-current]` finds the part that the visitor is
+on. Screen readers call the links "Pages", which you change with `label="..."`.
+
+### Making the links yourself
+
+For anything else, use `page.pager` in your template. It only exists when a list is split:
 
 ```html
 @isset(page.pager)
@@ -1343,13 +1365,34 @@ A comment in a template isn't published, so your readers can't find it in the so
 
 ## Table of contents
 
+On a long page, a list of its headings helps people find their part. `<x-contents>` makes one with links:
+
+```html
+<x-contents :page="page" />
+```
+
+It has the headings with `##` and `###`. A page without any gets nothing. To choose other levels, pass numbers, so with a `:`:
+
+```html
+<x-contents :page="page" :from="2" :to="4" label="In this recipe" class="contents" />
+```
+
+The result is a `<nav>` with one list, without a style. Screen readers read the `label`, which is "On this page" if you don't
+give one. To move the smaller headings to the right, use the level in your CSS:
+
+```css
+[data-level="3"] { margin-left: 1rem; }
+```
+
+### Making the list yourself
+
 `page.headings` has all headings of the page. Each has a `title`, a `level` and a `url`, where the level of
-`## Install` is 2. This makes a table of contents from the larger headings:
+`## Install` is 2. This puts the larger headings in one line:
 
 ```html
 <nav>
   @foreach(page.headings.where('level', '<=', 3) as heading)
-    <a class="level-{{ heading.level }}" href="{{ heading.url }}">{{ heading.title }}</a>
+    <a href="{{ heading.url }}">{{ heading.title }}</a>
   @endforeach
 </nav>
 ```
@@ -3484,7 +3527,8 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 
 - **Templates** have Blade's directives and components, with names as `page.title`: without `$$`, `->` or PHP. A name that
   doesn't exist is an error, so give what can be missing a default: `{{ page.extra.author ?? 'Me' }}`.
-- **`<x-head :page="page" />`** writes the title, description and preview tags. Don't write those yourself.
+- **`<x-head :page="page" />`** writes the title, description and preview tags. Don't write those yourself. `<x-pagination :page="page" />` and
+  `<x-contents :page="page" />` link the parts of a long list and the headings of a page.
 - **Your own settings** go under `[extra]`, in a page or in `site.toml`. Templates read them as `page.extra` and `site.extra`.
 - **HTML and scripts** go in templates. In Markdown they show up as text.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.

@@ -93,3 +93,53 @@ test "text from the built-in head leads to the tag and the setting" {
         assert places_of("/", "Fresh daily") == "templates/page.html:2 site.toml:3 | templates/page.html:2 site.toml:3"
     }
 }
+
+test "pagination links the first part, the last and those beside this one" {
+    provide { std.sys.MemFs } {
+        for folder in ["site/content/blog", "site/templates"] { std.sys.Fs.make_dir_all(folder)? }
+        std.sys.write_text("site/site.toml", "title = \"S\"\n")?
+        std.sys.write_text("site/templates/page.html", "<x-pagination :page=\"page\" previous=\"Newer\" class=\"pages\" />")?
+        std.sys.write_text("site/content/blog/index.md", "+++\ntitle = \"B\"\nper_page = 1\n+++\n")?
+        for i in 1..10 { std.sys.write_text("site/content/blog/p$i.md", "+++\ntitle = \"P$i\"\n+++\n")? }
+        let (site, outputs) = planned("site", false)
+        publish("site", "site/public", outputs, mut site.problems)
+        assert site.problems.is_empty()
+        let cases: Vec<(u64, str)> = [(1, "[1] 2 … 9 Next"), (3, "Newer 1 2 [3] 4 … 9 Next"), (4, "Newer 1 2 3 [4] 5 … 9 Next"), (5, "Newer 1 … 4 [5] 6 … 9 Next"), (6, "Newer 1 … 5 [6] 7 8 9 Next"), (9, "Newer 1 … 8 [9]")]
+        for (part, wanted) in cases {
+            let html = std.sys.Fs.read_text(if part == 1 { "site/public/blog/index.html" } else { "site/public/blog/page/$part/index.html" })?
+            let seen: Vec<str> = []
+            for line in html.split("\n") {
+                if !line.contains("<li>") { continue }
+                let text = line[std.text.find_from(line, "<li>", 0)? + 4..std.text.find_from(line, "</li>", 0)?].clone()
+                if text.contains(">") { text = text[std.text.find_from(text, ">", 0)? + 1..std.text.find_from(text, "</a>", 0)?].clone() }
+                seen.push(if line.contains("aria-current=\"page\"") { "[$text]" } else { text })
+            }
+            std.test.assert_eq("part $part", std.text.join(seen, " "), wanted)
+            assert html.contains("<nav aria-label=\"Pages\" class=\"pages\">")
+        }
+        assert std.sys.Fs.read_text("site/public/blog/page/2/index.html")?.contains("<a href=\"/blog/\" rel=\"prev\">Newer</a>")
+        assert std.sys.Fs.read_text("site/public/blog/p1/index.html")?.trim().is_empty()
+    }
+}
+
+test "the contents of a page are its headings of the chosen levels" {
+    let text = "+++\ntitle = \"Home\"\n+++\n# One\n## Coffee & tea\n### Beans\n#### Deep\n## 日本語\n"
+    provide { std.sys.MemFs } {
+        assert head_of("", "<x-contents :page=\"page\" />{{ page.content }}", text, [])?.contains("""
+<nav aria-label="On this page">
+  <ul>
+    <li data-level="2"><a href="#coffee-tea">Coffee &amp; tea</a></li>
+    <li data-level="3"><a href="#beans">Beans</a></li>
+    <li data-level="2">日本語</li>
+  </ul>
+</nav>
+""")
+    }
+    provide { std.sys.MemFs } {
+        let out = head_of("", "<x-contents :page=\"page\" :from=\"4\" :to=\"4\" label=\"Inside\" id=\"c\" />{{ page.content }}", text, [])?
+        assert out.contains("<nav aria-label=\"Inside\" id=\"c\">") && out.contains("\"4\"><a href=\"#deep\">") && !out.contains("data-level=\"2\"")
+    }
+    // Without such headings there is no empty list. The other page has none at all.
+    provide { std.sys.MemFs } { assert !head_of("", "<x-contents :page=\"page\" :from=\"5\" :to=\"6\" />{{ page.content }}", text, [])?.contains("<nav") }
+    provide { std.sys.MemFs } { assert head_of("", "<x-contents :page=\"page\" from=\"2\" />{{ page.content }}", text, [])?.contains("without a `:` before its name, a value is text") }
+}

@@ -471,7 +471,8 @@ priv fn print_component(set: Set, t: Template, g: Globals, mut s: State, name: s
         bind(mut s, prop.name, r)
     }
     try { run(set, other, g, mut s, at)? } catch {
-        Error { code, message, fix, .. } if is_built_in(other) => fail Fault { at, code, message: "this component can't work with what it gets: $message", fix }
+        Error { code, message, fix, .. } if is_built_in(other) => fail Fault { at, code, message: "this component can't work with what it gets: $message",
+            fix: if fix.is_empty() { "without a `:` before its name, a value is text. A page or a number needs one, such as `:page=\"page\"`" } else { fix } }
         _ => ?
     }
     s.sections = sections

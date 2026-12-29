@@ -4,8 +4,10 @@ namespace bloodleaf
 
 priv struct Component { name: str, source: str }
 
-priv const COMPONENTS: [Component; 1] = [
+priv const COMPONENTS: [Component; 3] = [
+    Component { name: "contents", source: CONTENTS },
     Component { name: "head", source: HEAD_TAGS },
+    Component { name: "pagination", source: PAGINATION },
 ]
 
 /// `og:` is for apps that show a preview of a link. An image there needs a full address.
@@ -28,4 +30,42 @@ priv const HEAD_TAGS: str = """
 <meta property="og:image" content="{{ picture.contains('://') ? picture : site.address + (picture.startsWith('/') ? '' : '/') + picture }}">
 <meta name="twitter:card" content="summary_large_image">
 @endif
+"""
+
+/// One flat list, because lists inside lists go wrong when a page skips a level.
+priv const CONTENTS: str = """
+@props(['page', 'label' => 'On this page', 'from' => 2, 'to' => 3])
+@set(shown = page.headings.where('level', '>=', from).where('level', '<=', to))
+@if(shown)
+<nav {{ attributes.merge(['aria-label' => label]) }}>
+  <ul>
+    @foreach(shown as heading)
+    <li data-level="{{ heading.level }}">@isset(heading.url)<a href="{{ heading.url }}">{{ heading.title }}</a>@else{{ heading.title }}@endisset</li>
+    @endforeach
+  </ul>
+</nav>
+@endif
+"""
+
+/// Links to the first part, the last, this one and those beside it. `…` never stands for only one part.
+priv const PAGINATION: str = """
+@props(['page', 'label' => 'Pages', 'previous' => 'Previous', 'next' => 'Next'])
+@isset(page.pager)
+@set(here = page.pager.number)
+@set(last = page.pager.count)
+<nav {{ attributes.merge(['aria-label' => label]) }}>
+  <ul>
+    @isset(page.pager.previous)<li><a href="{{ page.pager.previous }}" rel="prev">{{ previous }}</a></li>@endisset
+    @foreach(page.pager.pages as part)
+    @set(n = part.number)
+    @if(n == 1 || n == last || (n >= here - 1 && n <= here + 1) || (n == 2 && here == 4) || (n == last - 1 && here == last - 3))
+    <li><a href="{{ part.url }}"@if(n == here) aria-current="page"@endif>{{ n }}</a></li>
+    @elseif(n == here - 2 || n == here + 2)
+    <li>…</li>
+    @endif
+    @endforeach
+    @isset(page.pager.next)<li><a href="{{ page.pager.next }}" rel="next">{{ next }}</a></li>@endisset
+  </ul>
+</nav>
+@endisset
 """
