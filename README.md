@@ -32,8 +32,8 @@ The [roadmap](ROADMAP.md) says what comes when, and [ARCHITECTURE.md](ARCHITECTU
 
 ## Work on Bloodleaf
 
-`sh check.sh` runs everything that CI checks. [AGENTS.md](AGENTS.md) has the rules, for people and AI agents,
-and [CHANGELOG.md](CHANGELOG.md) says what changed.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to report a mistake, where to start reading the code, and how to change it.
+[AGENTS.md](AGENTS.md) has the rules, for people and AI agents, and [CHANGELOG.md](CHANGELOG.md) says what changed.
 
 ## License
 

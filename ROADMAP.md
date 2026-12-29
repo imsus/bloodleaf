@@ -196,7 +196,7 @@ So that a person can check the code without reading all of it, and change one pa
 3. **Shorter functions.** 12 of 464 were longer than 60 lines. The 9 that did several jobs, one after the other, are split.
    Those that are left are one long `match` or loop with a part for each kind of thing, such as `follow` in
    `template/html.blood`. They are easier to read in one piece. **Built.**
-4. **`CONTRIBUTING.md`:** how to set up, what to read first, the rules, and how to report a problem.
+4. **[CONTRIBUTING.md](CONTRIBUTING.md):** how to report a mistake, what to read first, and how to set up. **Built.**
 
 **Done when:** the finished site is the same, byte for byte, and Bloodleaf isn't slower and doesn't need more memory than
 before: 0.11 s after an edit with 1,000 posts, and 141 MB for 5,000. Measure both before and after each step.
