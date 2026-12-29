@@ -3,9 +3,9 @@ title = "Netlify"
 
 # So that a release can't change the version there and forget it here.
 [[evidence]]
-claim = 'BLOODLEAF_VERSION = "0.11.0"'
+claim = 'BLOODLEAF_VERSION = "0.12.0"'
 file = "content/start.md"
-has = "BLOODLEAF_VERSION=0.11.0"
+has = "BLOODLEAF_VERSION=0.12.0"
 
 [extra]
 description = "Publish your site with Netlify, on each push or by dropping a folder."
@@ -37,7 +37,7 @@ command = "curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh && ~/.lo
 publish = "public"
 
 [build.environment]
-BLOODLEAF_VERSION = "0.11.0"
+BLOODLEAF_VERSION = "0.12.0"
 ```
 
 The version is in there on purpose. Your site then looks the same on Netlify as on your own computer, where

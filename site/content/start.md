@@ -38,7 +38,7 @@ To update, run the same command again. It replaces the old program with the newe
 By default, you get the newest version. To install a certain one, for example the same as your colleagues, name it:
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.11.0 sh
+curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.12.0 sh
 ```
 
 With `BLOODLEAF_DIR`, you can put the program in another folder:
