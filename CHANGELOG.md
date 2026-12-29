@@ -9,6 +9,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   memory.
 - **Colours in shell commands and YAML are right.** `local` in `/usr/local/bin` or `if` in a web address no longer looks
   like a word of the language, and `04` in `ubuntu-24.04` no longer looks like a number.
+- **An image inside a link** now has its full address in the Markdown copy of a page too, and a mistake in it is reported
+  at the right place.
 - **The documentation is easier to read.** It has a search, each page shows its parts, and "Pages and settings" is now three pages.
   `bloodleaf docs` has the new ones too: `lists` and `settings`.
 - **A page about images and other files:** where they go, and how to use them in Markdown and templates. Also as

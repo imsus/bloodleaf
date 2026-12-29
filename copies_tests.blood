@@ -20,6 +20,15 @@ test "a copy has the title, the address, and links that work anywhere" {
     }
 }
 
+test "an image inside a link gets its full address too" {
+    provide { std.sys.MemFs } {
+        std.test.assert_eq("copy", copy_of("[![a](/css/a.css)](b.md) [![a](/css/a.css)](/css/a.css) ![x [b](b.md)](/css/a.css) [b](b.md)\n", COPIES)?,
+            "${HEAD}[![a](https://e.id/x/css/a.css)](https://e.id/x/blog/b/) [![a](https://e.id/x/css/a.css)](https://e.id/x/css/a.css) ![x [b](https://e.id/x/blog/b/)](https://e.id/x/css/a.css) [b](https://e.id/x/blog/b/)\n")
+        // And a mistake is reported at its own place.
+        std.test.assert_eq("place", copy_of("Hi [![a](/no.png)](b.md)\n", COPIES)?, "site/content/blog/a.md:5:10: `/no.png` leads nowhere [link-missing]\n  fix: correct it, or write the full address, with https://, if something else serves it")
+    }
+}
+
 test "what is only shown as an example stays as written" {
     provide { std.sys.MemFs } {
         let body = "`[x](b.md)` [y](b.md)\n\n```md\n[x](b.md)\n[r]: b.md\n<a href=\"/x\">\n```\n\n[r] [again][r] ![c][s]\n\n[r]: b.md 'T'\n[s]: </css/a.css>\n"
