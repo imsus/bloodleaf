@@ -3,12 +3,13 @@ title = "Bloodleaf"
 template = "home"
 +++
 
-## A site in three commands
+## A site in four commands
 
-[Install Bloodleaf](start.md#install), then make a site with a few pages and a blog. While `dev` runs, the page in your
+[Install Bloodleaf](start.md#install) and make a site with a few pages and a blog. While `dev` runs, the page in your
 browser reloads when you save a file:
 
 ```sh
+curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
 bloodleaf new my-site
 cd my-site
 bloodleaf dev

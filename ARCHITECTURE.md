@@ -49,6 +49,7 @@ One package and namespace, plus `template/`, with tests beside the code as `*_te
 | `update.blood` | Changes only some files of a finished site. `output.blood` calls it | `Fs` |
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `manual.blood` | The documentation and the agent skill as text, for `docs` and `new`. Made by `manual.sh`, never by hand | none |
+| `site/static/install.sh` | Installs the program from a release. `install_test.sh` tests it without a network | the folder that the user chose |
 | `diff.blood` | Compare two builds and group the changes | none |
 | `causes.blood` | Try the new site without a changed file, to be sure what caused an edit. `diff.blood` calls it | none |
 | `html.blood` | Split finished pages into tags and texts, find links | none |

@@ -11,6 +11,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   like a word of the language, and `04` in `ubuntu-24.04` no longer looks like a number.
 - **An image inside a link** now has its full address in the Markdown copy of a page too, and a mistake in it is reported
   at the right place.
+- **Installing takes one command:** `curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh`. It finds the newest
+  version for your system and checks the download. Run it again to update.
 - **The documentation is new.** Every page starts with what something is for, and shows each step with an example. There is a
   search, and each page lists its parts. New are the guides for [images and other files](https://imsus.github.io/bloodleaf/files/),
   [putting your site online](https://imsus.github.io/bloodleaf/deploy/) with GitHub Pages, and

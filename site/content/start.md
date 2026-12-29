@@ -16,22 +16,39 @@ nowhere, it stops and tells you the file, the line and the fix.
 
 ## Installing Bloodleaf {#install}
 
-Bloodleaf is a single program for macOS and Linux. To install it, set `target` to your system, which is `macos-arm64`,
-`linux-x86_64` or `linux-arm64`, and run:
+Bloodleaf is a single program for macOS and Linux. To install it, run this in a terminal:
 
 ```sh
-version=0.9.0
-target=macos-arm64
-releases=https://github.com/imsus/bloodleaf/releases/download
-curl -fL "$releases/v$version/bloodleaf-$version-$target.tar.gz" | tar -xz
-sudo mv "bloodleaf-$version-$target/bloodleaf" /usr/local/bin/
-bloodleaf --version
+curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
 ```
 
-On Linux, you need glibc 2.34 or newer, which Ubuntu 22.04 and Debian 12 have. On macOS, download with `curl` as above. A file
-that you download with a browser is blocked at first, because it isn't signed with an Apple certificate.
+This downloads the newest version for your system, compares it with its published checksum, and puts it in `~/.local/bin`. It
+doesn't ask for a password. If your terminal can't find `bloodleaf` afterwards, the last lines tell you what to add. To read
+[the script](/install.sh) first, open it in your browser.
 
-To check your download, compare it with the `SHA256SUMS.txt` of [its release](https://github.com/imsus/bloodleaf/releases).
+You need a Mac with Apple silicon, or Linux with an Intel, AMD or ARM processor. On Linux, you also need glibc 2.34 or newer, which
+Ubuntu 22.04 and Debian 12 have.
+
+### Updating Bloodleaf
+
+To update, run the same command again. It replaces the old program with the newest version.
+
+### Choosing a version or a folder
+
+By default, you get the newest version. To install a certain one, for example the same as your colleagues, name it:
+
+```sh
+curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.9.0 sh
+```
+
+With `BLOODLEAF_DIR`, you can put the program in another folder:
+
+```sh
+curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_DIR="$HOME/bin" sh
+```
+
+You can also download a version yourself from [the releases](https://github.com/imsus/bloodleaf/releases). On macOS, use `curl` for
+that, because a file that you download with a browser is blocked at first.
 
 ### Building it yourself
 

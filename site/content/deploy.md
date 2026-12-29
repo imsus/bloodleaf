@@ -5,7 +5,7 @@ title = "Deployment"
 [[evidence]]
 claim = "BLOODLEAF: 0.9.0"
 file = "content/start.md"
-has = "version=0.9.0"
+has = "BLOODLEAF_VERSION=0.9.0"
 
 [extra]
 description = "Put your site online, and publish each change with a push."

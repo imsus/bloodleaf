@@ -13,9 +13,8 @@ Bloodleaf is young, and versions before 1.0 can change how it works. Its tests p
 
 ## Start
 
-[Install Bloodleaf](https://imsus.github.io/bloodleaf/start/), then:
-
 ```sh
+curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
 bloodleaf new my-site
 cd my-site
 bloodleaf dev

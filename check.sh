@@ -17,6 +17,7 @@ cat "$logs/lint" "$logs/test"
 [ "$failed" = 0 ] || exit 1
 blood build bloodleaf.main -o bloodleaf
 sh smoke.sh ./bloodleaf
+sh install_test.sh
 
 # The documentation builds, and has exactly the error codes that the program can give.
 ./bloodleaf check site
