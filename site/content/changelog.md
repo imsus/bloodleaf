@@ -1,0 +1,170 @@
++++
+title = "Changelog"
+
+# Made by changelog.sh from CHANGELOG.md. Change that, and not this file.
+[extra]
+description = "What is new in each version of Bloodleaf."
++++
+
+To get the newest version, [run the install command again](start.md#updating-bloodleaf). Where a version needs something from
+you, it says **When you update**. For news in a feed reader, follow [the releases on GitHub](https://github.com/imsus/bloodleaf/releases.atom).
+
+## 0.11.0 {#v0.11.0}
+
+Not released yet
+
+- **A guide for each host:** [GitHub Pages](github.md),
+  [Cloudflare](cloudflare.md), [Netlify](netlify.md),
+  [Vercel](vercel.md), [GitLab Pages](gitlab.md) and
+  [your own server](server.md). Also with `bloodleaf docs`.
+
+## 0.10.0 {#v0.10.0}
+
+29 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.10.0)
+
+- **`dev` shows an edit faster.** It remembers the pages that didn't change, instead of reading all Markdown again. With
+  5,000 posts, the page is there about 0.3 seconds after you save, instead of 0.5. In return, it uses about a third more
+  memory.
+- **Colours in shell commands and YAML are right.** `local` in `/usr/local/bin` or `if` in a web address no longer looks
+  like a word of the language, and `04` in `ubuntu-24.04` no longer looks like a number.
+- **An image inside a link** now has its full address in the Markdown copy of a page too, and a mistake in it is reported
+  at the right place.
+- **Installing takes one command:** `curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh`. It finds the newest
+  version for your system and checks the download. Run it again to update.
+- **The documentation is new.** Every page starts with what something is for, and shows each step with an example. There is a
+  search, and each page lists its parts. New are the guides for [images and other files](files.md),
+  [putting your site online](deploy.md) with GitHub Pages, and
+  [moving from another generator](migrate.md).
+  [Every method](methods.md) for templates has an example. `bloodleaf docs` lists the new pages.
+
+## 0.9.0 {#v0.9.0}
+
+28 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.9.0)
+
+- **AI agents know how to work on your site.** `new` adds a skill for them. For a site you already have, see
+  [AI agents](agents.md).
+- **The manual is in the program:** `bloodleaf docs templates` shows the page about templates, for the version you have.
+- **`diff` finds the right cause.** When more than one changed file could be behind a change, it now tries the site
+  without each of them, instead of guessing. "Probably" is only there when that proves nothing. On a site with
+  thousands of pages, this can take a few seconds longer.
+
+## 0.8.0 {#v0.8.0}
+
+28 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.8.0)
+
+Templates can do much more. [The documentation](templates.md) has examples.
+
+- **Templates can give a value a name:** `@set(posts = page.pages.take(5))`, or a block up to `@endset`.
+- **Lists can be filtered, sorted and grouped,** with the names of Laravel's collections: `where`, `whereIn`,
+  `whereNotNull`, `firstWhere`, `skip`, `unique`, `sort`, `sortBy`, `sortByDesc`, `groupBy`, `chunk`, `pluck`, `sum`,
+  `isEmpty` and `isNotEmpty`. A chain of them can go on in the next line.
+- **Text has more methods too,** with the names of Laravel's strings: `replace`, `before`, `after`, `startsWith`,
+  `endsWith`, `explode`, `trim`, `squish`, `title`, `ucfirst`, `slug`, `words`, `wordCount`, `stripTags` and `markdown`.
+  `page.content.readingTime()` gives the minutes that a page takes to read.
+- **A table of contents:** `page.headings` lists the headings of a page, with `title`, `level` and `url`.
+
+> **When you update:** if a template has the word `@set` as plain text, write `@@set` now.
+
+## 0.7.0 {#v0.7.0}
+
+28 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.7.0)
+
+- **Building again after an edit is about three times as fast.** With 5,000 posts it takes 0.5 seconds instead of 1.6,
+  because `build` now only writes the files that changed. Files that stay the same keep their date.
+- These files are replaced one after another. If the power goes in that short moment, some can be new and others old.
+  Build again, which repairs it. When more than half of the files change, or pages move, the whole site still changes
+  in one step.
+
+## 0.6.0 {#v0.6.0}
+
+28 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.6.0)
+
+> **When you update:** a new check can stop a site that built before. It finds links such as `/start/#install` when nothing
+> on that page has the name `install`. Correct the name, or give the heading that name with `{#install}`. `dev` still shows
+> the page, with a warning.
+
+Also new:
+
+- Templates can link to the pages before and after a page in its list, with `page.previous` and `page.next`.
+
+## 0.5.0 {#v0.5.0}
+
+27 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.5.0)
+
+> **When you update:** two new checks can stop a site that built before. `dev` still shows the page, with a warning.
+>
+> - HTML that readers would see as text. Use Markdown, set `unsafe_html = true` under `[markdown]` in `site.toml`, or put
+>   the tag between backticks.
+> - Code from another site generator that readers would see, such as `{% include … %}` or `{: .note }`.
+
+Also new:
+
+- A `date` can have a time and a time zone, such as `2027-01-31 10:00 +0700`. Posts of the same day are then in the
+  right order, and feeds have the real time. The day stays as you wrote it.
+- Pages can end in `.markdown` as well as `.md`.
+- A page can list its old addresses in `aliases`. Bloodleaf makes a tiny page at each of them that sends people on.
+- A heading can have its own name, as in `## Install {#install}`, so links to it keep working when its text changes.
+
+## 0.4.0 {#v0.4.0}
+
+27 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.4.0)
+
+- Pages can have their settings in YAML, between two `---` lines. The code `frontmatter-yaml` is gone, because it said
+  that this didn't work.
+- `[[evidence]]` at the top of a page says which file a fact comes from. The build stops when that file no longer has
+  the text, or the page no longer says the claim. `diff` puts evidence that is gone or changed first.
+- `highlight = true` under `[markdown]` prepares code blocks for colours, without a script. New sites start with this
+  on, and with the colours in their CSS.
+
+## 0.3.0 {#v0.3.0}
+
+27 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.3.0)
+
+- `tags = ["One", "Two"]` in a page groups pages. With `templates/tag.html`, each tag gets a page, such as
+  `/tags/one/`. Templates get `page.tags` and `site.tags`.
+- `per_page = 10` in an `index.md` splits its list over `/blog/`, `/blog/page/2/` and so on. `tags.per_page` in
+  `site.toml` does it for the pages of tags. Templates get `page.pager`.
+- `feed = "What it is about"` in an `index.md` publishes an RSS feed of its newest pages, such as
+  `/blog/feed.xml`. Templates get `page.feed`.
+- `promises.toml` holds rules about the finished site, such as addresses that must exist and texts that must not be on
+  a page. The build stops when one is broken, and `diff` puts changed promises first.
+- `diff` says in one line when entries of a split list only moved to another part.
+
+## 0.2.0 {#v0.2.0}
+
+27 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.2.0)
+
+- The build stops at text that programs can read but people can't see: invisible characters, table cells outside the
+  table, and unused `[name]: address` lines when pages are also published as Markdown.
+- Comments in Markdown, with `unsafe_html = true`, no longer end up in the page.
+- `trace` shows which file and line a text on a page comes from, also through layouts, components and Markdown.
+- `build` writes `sitemap.xml` when `site.toml` has an `address`.
+- `copies = true` under `[markdown]` also publishes each page as Markdown, for AI agents. New sites start with
+  this on. Templates get `page.markdown`.
+
+## 0.1.1 {#v0.1.1}
+
+27 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.1.1)
+
+- A link to a page, an image or a file that isn't there stops the build. `dev` shows the page with a warning.
+- Links can name the file of a page: `[text](other.md)`.
+- `address` in `site.toml` says where the site will be. When that is in a folder, such as on GitHub Pages,
+  links in the finished pages lead there. Templates get `page.address` and `site.address`.
+- `content/404.md` becomes `404.html`. Before, it became `/404/`.
+
+## 0.1.0 {#v0.1.0}
+
+27 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.1.0)
+
+The first release. Bloodleaf turns Markdown files into a website of plain HTML files. It runs on macOS with
+Apple silicon, and on Linux with Intel or ARM.
+
+- `new` makes a site that builds, and `dev` shows it while you work and reloads on each change.
+- `build` writes the finished site in one step, so a failed build changes nothing.
+- `diff` shows what a change does to the finished site, compared with an earlier version in Git.
+- `check` finds mistakes and says where they are and how to fix them. With `--json`, scripts and agents can
+  read them.
+- Templates work like Laravel's Blade, with sections and components.
+
+[Install it](start.md), and see
+[what comes when](https://github.com/imsus/bloodleaf/blob/main/ROADMAP.md).

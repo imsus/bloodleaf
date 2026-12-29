@@ -44,4 +44,4 @@ readers in America can see the day before.
 
 > **Note:** When a post gets another address, feed readers show it as a new post.
 
-[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.3.0]: changelog.md#v0.3.0

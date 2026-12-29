@@ -149,4 +149,4 @@ folder of your site. So write them as seen from the stylesheet, without `/` at t
 body { background-image: url(img/paper.png); }
 ```
 
-[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.1.1]: changelog.md#v0.1.1

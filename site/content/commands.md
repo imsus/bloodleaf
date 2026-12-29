@@ -169,6 +169,6 @@ This prints everything on one line. Here it is over several lines, so you can re
 Both `at` and `fix` can be `null`. An [error code](errors.md) never changes once it is released. When a field changes its
 meaning or goes away, `schema` goes up.
 
-[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.7.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.9.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.2.0]: changelog.md#v0.2.0
+[Since v0.7.0]: changelog.md#v0.7.0
+[Since v0.9.0]: changelog.md#v0.9.0

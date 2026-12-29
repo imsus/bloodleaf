@@ -89,14 +89,23 @@ header nav a { padding: 0.5rem 0; color: inherit; text-decoration: none; }
 .intro { margin: -0.5rem 0 1.75rem; color: var(--quiet); font-size: 1.2rem; line-height: 1.5; text-wrap: pretty; }
 /* About 70 letters on a line. Code and tables keep the whole width. */
 .docs main > :is(p, ul, ol) { max-width: 38.5rem; }
-/* "Since v0.2.0": the only links that lead to the list of changes. */
-.docs main a[href$="/CHANGELOG.md"] {
-  margin-right: 0.3em;
-  color: var(--quiet);
-  font-size: 0.85rem;
+/* "Since v0.2.0": the only links that lead to a version. */
+.docs main a[href*="/changelog/#v"] {
+  margin-right: 0.35em;
+  padding: 0.15em 0.6em;
+  border-radius: 1em;
+  background: color-mix(in srgb, var(--accent) 12%, var(--back));
+  font-size: 0.8rem;
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 }
+/* The date below a version, and what someone has to do when updating. */
+.changes h2 { margin-bottom: 0.25rem; }
+.changes h2 + p { margin-top: 0; color: var(--quiet); font-size: 0.95rem; }
+.changes li + li { margin-top: 0.6rem; }
+.changes h2:target { color: var(--accent); }
+blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--code); }
 .copy { margin-top: 3.5rem; font-size: 0.95rem; }
 .turn { display: flex; justify-content: space-between; gap: 1.5rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .turn a { font-weight: 600; text-decoration: none; }
@@ -183,7 +192,7 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
 @media (hover: hover) and (pointer: fine) {
   .menu a, .parts a, .bar a, header nav a { transition: color 120ms ease; }
   header nav a:hover, .menu a:hover, .parts a:hover, .bar a:hover { color: var(--accent); }
-  .turn a:hover, .docs main a[href$="/CHANGELOG.md"]:hover { text-decoration: underline; }
+  .turn a:hover, .docs main a[href*="/changelog/#v"]:hover { text-decoration: underline; }
   .button:hover { background: #7d0d28; }
   .code:not(:hover) .copy-code:not(:focus-visible, .done) { opacity: 0; }
 }

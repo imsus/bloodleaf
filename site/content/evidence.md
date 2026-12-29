@@ -73,4 +73,4 @@ web page can't be evidence, because the same site could then build today and fai
 Whoever breaks evidence can also remove it. So [`diff`](review.md) shows evidence that is gone or changed before anything
 else.
 
-[Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.4.0]: changelog.md#v0.4.0

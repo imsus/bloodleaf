@@ -31,11 +31,6 @@ url = "/migrate/"
 group = "Getting started"
 
 [[extra.menu]]
-name = "Deployment"
-url = "/deploy/"
-group = "Getting started"
-
-[[extra.menu]]
 name = "Pages"
 url = "/pages/"
 group = "The basics"
@@ -101,6 +96,41 @@ url = "/evidence/"
 group = "Checking your site"
 
 [[extra.menu]]
+name = "Overview"
+url = "/deploy/"
+group = "Deployment"
+
+[[extra.menu]]
+name = "GitHub Pages"
+url = "/github/"
+group = "Deployment"
+
+[[extra.menu]]
+name = "Cloudflare"
+url = "/cloudflare/"
+group = "Deployment"
+
+[[extra.menu]]
+name = "Netlify"
+url = "/netlify/"
+group = "Deployment"
+
+[[extra.menu]]
+name = "Vercel"
+url = "/vercel/"
+group = "Deployment"
+
+[[extra.menu]]
+name = "GitLab Pages"
+url = "/gitlab/"
+group = "Deployment"
+
+[[extra.menu]]
+name = "Your own server"
+url = "/server/"
+group = "Deployment"
+
+[[extra.menu]]
 name = "Commands"
 url = "/commands/"
 group = "Reference"
@@ -108,4 +138,9 @@ group = "Reference"
 [[extra.menu]]
 name = "Error codes"
 url = "/errors/"
+group = "Reference"
+
+[[extra.menu]]
+name = "Changelog"
+url = "/changelog/"
 group = "Reference"

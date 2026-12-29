@@ -140,7 +140,7 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 | `markdown.highlight` | [Since v0.4.0] `true` prepares code blocks for colours |
 | `markdown.unsafe_html` | `true` allows HTML and every kind of link in Markdown |
 
-[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.1.1]: changelog.md#v0.1.1
+[Since v0.2.0]: changelog.md#v0.2.0
+[Since v0.3.0]: changelog.md#v0.3.0
+[Since v0.4.0]: changelog.md#v0.4.0

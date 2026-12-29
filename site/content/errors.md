@@ -140,9 +140,9 @@ These are about [the commands](commands.md) `new`, `diff` and `trace`.
 | `trace-no-page` | [Since v0.2.0] There is no page with this address or file |
 | `trace-no-text` | [Since v0.2.0] The text isn't on this page |
 
-[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.5.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.6.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.1.1]: changelog.md#v0.1.1
+[Since v0.2.0]: changelog.md#v0.2.0
+[Since v0.3.0]: changelog.md#v0.3.0
+[Since v0.4.0]: changelog.md#v0.4.0
+[Since v0.5.0]: changelog.md#v0.5.0
+[Since v0.6.0]: changelog.md#v0.6.0

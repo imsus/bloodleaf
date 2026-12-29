@@ -119,4 +119,4 @@ Look at these first
 This makes the change visible, but doesn't prevent it. On GitHub, you can require your own review for `promises.toml`, with a
 `CODEOWNERS` file and a rule for the branch.
 
-[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.3.0]: changelog.md#v0.3.0

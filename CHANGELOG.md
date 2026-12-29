@@ -1,6 +1,14 @@
 # Changes
 
-What changed for people who use Bloodleaf. The part about a version becomes its release notes.
+What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
+[the page on the website](https://imsus.github.io/bloodleaf/changelog/) from this file.
+
+## Unreleased
+
+- **A guide for each host:** [GitHub Pages](https://imsus.github.io/bloodleaf/github/),
+  [Cloudflare](https://imsus.github.io/bloodleaf/cloudflare/), [Netlify](https://imsus.github.io/bloodleaf/netlify/),
+  [Vercel](https://imsus.github.io/bloodleaf/vercel/), [GitLab Pages](https://imsus.github.io/bloodleaf/gitlab/) and
+  [your own server](https://imsus.github.io/bloodleaf/server/). Also with `bloodleaf docs`.
 
 ## 0.10.0 (2026-12-29)
 
@@ -41,7 +49,7 @@ Templates can do much more. [The documentation](https://imsus.github.io/bloodlea
   `page.content.readingTime()` gives the minutes that a page takes to read.
 - **A table of contents:** `page.headings` lists the headings of a page, with `title`, `level` and `url`.
 
-If a template has the word `@set` as plain text, write `@@set` now.
+> **When you update:** if a template has the word `@set` as plain text, write `@@set` now.
 
 ## 0.7.0 (2026-12-28)
 
@@ -53,9 +61,9 @@ If a template has the word `@set` as plain text, write `@@set` now.
 
 ## 0.6.0 (2026-12-28)
 
-**A new check can stop a site that built before:** a link such as `/start/#install` when nothing on that page has the
-name `install`. `dev` still shows the page, with a warning. Correct the name, or give the heading that name with
-`{#install}`.
+> **When you update:** a new check can stop a site that built before. It finds links such as `/start/#install` when nothing
+> on that page has the name `install`. Correct the name, or give the heading that name with `{#install}`. `dev` still shows
+> the page, with a warning.
 
 Also new:
 
@@ -63,11 +71,11 @@ Also new:
 
 ## 0.5.0 (2026-12-27)
 
-**Two new checks can stop a site that built before.** `dev` still shows the page, with a warning:
-
-- HTML that readers would see as text. Use Markdown, set `unsafe_html = true` under `[markdown]` in `site.toml`, or put
-  the tag between backticks.
-- Code from another site generator that readers would see, such as `{% include … %}` or `{: .note }`.
+> **When you update:** two new checks can stop a site that built before. `dev` still shows the page, with a warning.
+>
+> - HTML that readers would see as text. Use Markdown, set `unsafe_html = true` under `[markdown]` in `site.toml`, or put
+>   the tag between backticks.
+> - Code from another site generator that readers would see, such as `{% include … %}` or `{: .note }`.
 
 Also new:
 

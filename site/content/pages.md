@@ -185,7 +185,7 @@ Lists and the sitemap leave this page out.
 | `[[evidence]]` | [Since v0.4.0] Where the page has its facts from. See [Evidence](evidence.md) |
 | `[extra]` | Your own settings |
 
-[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.5.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.1.1]: changelog.md#v0.1.1
+[Since v0.3.0]: changelog.md#v0.3.0
+[Since v0.4.0]: changelog.md#v0.4.0
+[Since v0.5.0]: changelog.md#v0.5.0

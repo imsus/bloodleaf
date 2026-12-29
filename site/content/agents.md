@@ -79,5 +79,5 @@ stops when an agent breaks one.
 publish each page twice: as HTML, and as Markdown at the same address with `index.md` after it. You can turn this off, or
 add it to an older site, with [the `copies` setting](settings.md#markdown-copies).
 
-[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.9.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.2.0]: changelog.md#v0.2.0
+[Since v0.9.0]: changelog.md#v0.9.0

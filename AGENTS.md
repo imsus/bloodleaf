@@ -19,7 +19,7 @@ Run `check.sh` before you say that something works. If you change the release bu
 Index, Render, Write. Tests for `x.blood` are in `x_tests.blood`. [ROADMAP.md](ROADMAP.md) says what is
 planned, and `docs/` why. `site/` is the homepage and the documentation. Change it together with the code.
 **Every new feature gets a badge** with the version it first comes in, also before that version is out: write
-`[Since v0.2.0]` before its text, and `[Since v0.2.0]: …/CHANGELOG.md` at the end of the page, as `pages.md`
+`[Since v0.2.0]` before its text, and `[Since v0.2.0]: changelog.md#v0.2.0` at the end of the page, as `pages.md`
 does. What was in 0.1.0 has none.
 
 **Before you write or change a page in `site/content/`, read [docs/WRITING.md](docs/WRITING.md).** It says how the menu, a
@@ -55,5 +55,5 @@ change in `site/content/` or `skills/`, run `sh manual.sh > manual.blood`, which
 - Write docs and messages in plain words, for someone who doesn't know the code.
 - **To release:** set the version in `package.blood` and `main.blood`, give it a part in CHANGELOG.md, and
   push a signed tag such as `v0.1.1`. That makes a draft release, which a person looks at and publishes.
-  Then change the version in the install command in
-  `site/content/start.md` and in the workflow in `site/content/deploy.md`.
+  Then change the version in the install commands: in `site/content/start.md` and in the pages about hosts. The build stops
+  until all of them have it.

@@ -7,6 +7,8 @@ trap 'rm -rf "$logs"' EXIT
 
 sh manual.sh | cmp -s - manual.blood || { echo "manual.blood is out of date: sh manual.sh > manual.blood"; exit 1; }
 
+sh changelog.sh | cmp -s - site/content/changelog.md || { echo "site/content/changelog.md is out of date: sh changelog.sh > site/content/changelog.md"; exit 1; }
+
 blood check
 blood lint >"$logs/lint" 2>&1 & lint=$!
 blood test >"$logs/test" 2>&1 & tests=$!

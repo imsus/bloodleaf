@@ -14,7 +14,6 @@ in the program and matches the installed version:
 | Set up a site | `bloodleaf docs start` |
 | Change `site.toml` | `bloodleaf docs settings` |
 | Bring a site from another generator, or write settings in YAML | `bloodleaf docs migrate` |
-| Put a site online | `bloodleaf docs deploy` |
 | Add, move or rename a page, or change its settings | `bloodleaf docs pages` |
 | Write links, headings, code or HTML in a page | `bloodleaf docs markdown` |
 | Add an image, a style or another file | `bloodleaf docs files` |
@@ -28,6 +27,13 @@ in the program and matches the installed version:
 | Use `diff` or `trace` | `bloodleaf docs review` |
 | Touch `promises.toml` | `bloodleaf docs promises` |
 | Touch `[[evidence]]` in a page | `bloodleaf docs evidence` |
+| Put a site online, or choose a host | `bloodleaf docs deploy` |
+| Use GitHub Pages | `bloodleaf docs github` |
+| Use Cloudflare | `bloodleaf docs cloudflare` |
+| Use Netlify | `bloodleaf docs netlify` |
+| Use Vercel | `bloodleaf docs vercel` |
+| Use GitLab Pages | `bloodleaf docs gitlab` |
+| Copy a site to a server | `bloodleaf docs server` |
 | Use a command in a script, or its JSON output | `bloodleaf docs commands` |
 | Fix a problem by its code, such as `[link-missing]` | `bloodleaf docs errors` |
 | Change this skill or the rules for agents | `bloodleaf docs agents` |

@@ -64,4 +64,4 @@ with `/`, or link to the file of a page.
 > **Note:** The parts are made before the template leaves anything out. If your template skips pages without a date, a part can
 > show fewer than ten.
 
-[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.3.0]: changelog.md#v0.3.0

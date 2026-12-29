@@ -66,4 +66,4 @@ per_page = 10
 
 This works like [splitting a long list](lists.md#long-lists), with the same links in the template.
 
-[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.3.0]: changelog.md#v0.3.0

@@ -4,7 +4,25 @@
 @set(parts = page.headings.where('level', 2))
 <div class="docs">
   <x-menu :here="page.url" />
-  <main id="main">
+  {{-- Here and not in page.js, so that the menu is in its place before anyone sees the page. --}}
+  <script>
+    {
+      const menu = document.currentScript.previousElementSibling
+      const stay = () => {
+        menu.scrollTop = sessionStorage.getItem('menu') ?? 0
+        // Someone who comes from another place has to see where they are.
+        const here = menu.querySelector('[aria-current]')
+        if (!here) return
+        const box = menu.getBoundingClientRect(), link = here.getBoundingClientRect()
+        if (link.top < box.top || link.bottom > box.bottom) menu.scrollTop += link.top - box.top - box.height / 2
+      }
+      stay()
+      menu.addEventListener('scroll', () => sessionStorage.setItem('menu', menu.scrollTop), { passive: true })
+      // A page that was loaded before the click only knows now how far the menu was.
+      document.addEventListener('prerenderingchange', stay)
+    }
+  </script>
+  <main id="main"@if(page.url == '/changelog/') class="changes"@endif>
     {{-- Without room for the lists beside the text, they fold open from here, and this stays in view. --}}
     <div class="bar">
       <details class="bar-menu" name="bar">

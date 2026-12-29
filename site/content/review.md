@@ -89,4 +89,4 @@ Before you change a template, you may want to know which pages use it:
 bloodleaf trace templates/post.html
 ```
 
-[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.2.0]: changelog.md#v0.2.0

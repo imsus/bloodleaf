@@ -81,5 +81,5 @@ Visitors who go to the old address are sent on. [Moving pages](pages.md#old-addr
 To make sure that no address gets lost, write the important ones down as a [promise](promises.md). The build then stops
 when one of them is missing.
 
-[Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.5.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.4.0]: changelog.md#v0.4.0
+[Since v0.5.0]: changelog.md#v0.5.0

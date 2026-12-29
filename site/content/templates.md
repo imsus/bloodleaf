@@ -344,5 +344,5 @@ Most of what you know works the same. These are the differences:
 - `@foreach(posts as post)` has no `$` either.
 - `@php`, `@for`, `@while`, `@switch`, `@push`, `@stack` and `@once` don't exist. The error says what to use instead.
 
-[Since v0.6.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.8.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.6.0]: changelog.md#v0.6.0
+[Since v0.8.0]: changelog.md#v0.8.0

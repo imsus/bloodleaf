@@ -524,4 +524,4 @@ Tells whether a name is there:
 {{-- yes --}}
 ```
 
-[Since v0.8.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.8.0]: changelog.md#v0.8.0

@@ -89,8 +89,8 @@ An `index.md`, the page of a tag and `404.md` have no previous or next page.
 The template `templates/tag.html` has the same names. `page.title` is the tag, and `page.pages` has the pages with that tag.
 `page.content` and `page.extra` are empty, because there is no file behind it.
 
-[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.3.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.6.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.8.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.1.1]: changelog.md#v0.1.1
+[Since v0.2.0]: changelog.md#v0.2.0
+[Since v0.3.0]: changelog.md#v0.3.0
+[Since v0.6.0]: changelog.md#v0.6.0
+[Since v0.8.0]: changelog.md#v0.8.0

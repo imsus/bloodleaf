@@ -7,9 +7,29 @@ description = "Links, headings, code and HTML in the text of a page."
 
 ## Introduction
 
-The text of a page is written in Markdown, with the additions that GitHub made popular, such as tables. If Markdown is new to
-you, [this guide](https://www.markdownguide.org/basic-syntax/) shows it in a few minutes. The page you are reading now is
-about what Bloodleaf adds, and about the mistakes it finds for you.
+The text of a page is written in Markdown. If that is new to you,
+[this guide](https://www.markdownguide.org/basic-syntax/) shows it in a few minutes. The page you are reading now is about what
+Bloodleaf adds, and about the mistakes it finds for you.
+
+## Which Markdown {#gfm}
+
+Bloodleaf reads GitHub Flavored Markdown. That is [CommonMark](https://commonmark.org), the common standard, with
+[the additions of GitHub](https://github.github.com/gfm/): tables, task lists, text with a line through it, and addresses that become links by
+themselves:
+
+```md
+| Bird | Seen |
+| --- | --- |
+| Heron | ~~3~~ 4 |
+
+- [x] Count the ducks
+- [ ] Repair the bench
+
+More on www.example.com.
+```
+
+Two things that you may know from GitHub itself aren't part of that standard, and don't work here. Footnotes such as `[^1]` stop the
+build. A line such as `[!NOTE]` in a quote shows up as text.
 
 ## Links
 
@@ -167,8 +187,8 @@ If you need an invisible character, write it so that everyone can see it in the 
 [left over from another generator](migrate.md#replacing-old-code), so the build stops when readers would see it. To show such
 code on purpose, put it between backticks or in a code block. In normal text, write `\{{` and `\{%`.
 
-[Since v0.1.1]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.2.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.4.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.5.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
-[Since v0.6.0]: https://github.com/imsus/bloodleaf/blob/main/CHANGELOG.md
+[Since v0.1.1]: changelog.md#v0.1.1
+[Since v0.2.0]: changelog.md#v0.2.0
+[Since v0.4.0]: changelog.md#v0.4.0
+[Since v0.5.0]: changelog.md#v0.5.0
+[Since v0.6.0]: changelog.md#v0.6.0
