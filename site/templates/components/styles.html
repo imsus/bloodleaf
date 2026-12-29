@@ -117,10 +117,11 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .lead a code { padding: 0; background: none; }
 .lead h1 { font-size: clamp(2.4rem, 5.6vw, 3.75rem); line-height: 1.05; letter-spacing: -0.015em; }
 .lead > div > p { font-size: 1.15rem; text-wrap: pretty; }
-.lead pre { font-size: 0.78rem; }
+.lead pre { font-size: 0.78rem; white-space: pre-wrap; }
 /* The command is there to copy, so the button always shows. */
 .lead .code .copy-code { top: 0.65rem; opacity: 1 !important; }
-.lead .code pre { padding-right: 4.75rem; }
+.lead .code pre { padding-right: 4.35rem; }
+.lead .code code { padding-right: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.5rem; }
 .button { padding: 0.6rem 1.25rem; border-radius: 6px; background: #9c1233; color: #fff; font-weight: 600; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 120ms ease; }
 .button:active, .copy-code:active { transform: scale(0.97); }
@@ -185,7 +186,7 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .speed th, .speed td { padding: 0.5rem 0; border: 0; }
 .speed th:last-child, .speed td:last-child { width: 66%; }
 .speed td:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.speed td:last-child::before { content: ""; display: inline-block; width: calc(var(--part) * 0.8); height: 1.15em; margin-right: 0.6rem; border-radius: 0 4px 4px 0; background: light-dark(#dccdd4, #4a3841); vertical-align: -0.2em; transform-origin: left; }
+.speed td:last-child::before { content: ""; display: inline-block; width: calc(var(--part) * 0.72); height: 1.15em; margin-right: 0.6rem; border-radius: 0 4px 4px 0; background: light-dark(#dccdd4, #4a3841); vertical-align: -0.2em; transform-origin: left; }
 .speed tr:first-child td { font-weight: 600; }
 .speed tr:first-child td::before { background: #9c1233; }
 .replay { margin: 0.75rem 0 0; color: var(--quiet); font-size: 0.92rem; }
@@ -224,8 +225,13 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
   transition: opacity 120ms ease, transform 160ms var(--ease-out);
 }
 
-/* Easier to hit with a finger than it looks. */
-.copy-code::after { content: ""; position: absolute; inset: -0.45rem; }
+/* Easier to hit with a finger than they look. */
+.replay button, .actions a, header nav a, .next li { position: relative; }
+.copy-code::after, .replay button::after, .actions a::after, header nav a::after, .next a::after { content: ""; position: absolute; inset: -0.45rem; }
+.replay button::after { inset: -0.7rem -0.5rem; }
+header nav a::after { inset: 0 -0.4rem; }
+/* The text below a link belongs to it. */
+.next a::after { inset: 0; }
 
 /* Always at the same height, so it doesn't jump while you type. */
 .search { width: min(38rem, 100vw - 2rem); max-height: min(40rem, 100dvh - 2rem); margin: min(6rem, 1rem + 5vh) auto auto; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--back); color: inherit; overflow: hidden; }
@@ -267,6 +273,12 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   .panel :is(code, .mini) { transform: none !important; }
 }
 
+/* Also on a tablet, or a phone on its side. */
+@media (pointer: coarse) {
+  .choices label { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+  .name { padding: 0.5rem 0; }
+}
+
 @media (hover: none) {
   html:has(.search[open]) { overflow: hidden; }
   /* The button is always there, so the end of a long line must be able to pass it. */
@@ -294,10 +306,7 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   .home .text > :is(pre, .code) { grid-column: 1; grid-row: auto; margin: 0.5rem 0 1rem; }
   .lead, .pair { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .lead { margin: 2rem 0 0; }
-  .lead pre { white-space: pre-wrap; }
-  .lead .code code { padding-right: 0; }
   .pair { margin: 4rem 0; }
-  .choices label { padding: 0.65rem 0.25rem; font-size: 0.88rem; }
 }
 
 /* A row becomes a small block, because two columns don't fit. */
@@ -315,5 +324,7 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   td:first-child code { white-space: normal; }
   .speed th, .speed td { padding: 0; }
   .speed td:last-child { width: auto; }
+  /* Each on one line, also on the smallest phones. */
+  .choices label { padding-left: 0; padding-right: 0; font-size: clamp(0.78rem, 3.75vw, 0.92rem); }
 }
 </style>

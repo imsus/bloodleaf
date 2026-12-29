@@ -51,6 +51,6 @@ if (speed && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-m
   again.addEventListener('click', run)
   note.append('The bars grow in real time. ', again)
   box.append(speed, note)
-  // Once, when all of them can be seen.
-  new IntersectionObserver((seen, watcher) => { if (seen.some((s) => s.isIntersecting)) { watcher.disconnect(); run() } }, { threshold: 0.9 }).observe(speed)
+  // Once, when the last one can be seen. A phone on its side may not have room for all.
+  new IntersectionObserver((seen, watcher) => { if (seen.some((s) => s.isIntersecting)) { watcher.disconnect(); run() } }, { threshold: 0.9 }).observe(speed.querySelector('tbody tr:last-child'))
 }
