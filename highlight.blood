@@ -60,7 +60,8 @@ priv fn coloured(language: str, code: str) -> Option<str> {
         paint_html(mut p)
         return .Some(p.out.clone())
     }
-    if syntax.lang_from_name(language) == syntax.Lang.Plain { return .None }
+    let known = syntax.lang_from_name(language)
+    if known == syntax.Lang.Plain { return .None }
     let lexer = syntax.start(language)
     let at = 0u64
     let spans: Vec<syntax.Span> = []
@@ -78,6 +79,7 @@ priv fn coloured(language: str, code: str) -> Option<str> {
                 .Deletion => .Removed
                 _ => continue
             }
+            if known == syntax.Lang.Shell && (colour == .Keyword || colour == .Name || colour == .Constant) && !stands_alone(line, s.start, s.end, colour == .Constant) { continue }
             p.paint(at + s.start, .None)
             p.paint(at + s.end, colour)
         }
@@ -86,6 +88,15 @@ priv fn coloured(language: str, code: str) -> Option<str> {
     p.paint(code.len, .None)
     .Some(p.out.clone())
 }
+
+/// In a shell, `local` in `/usr/local/bin` and `main` in `site.main` are only parts of a word, and `syntax`
+/// doesn't look at that. Only a value, as in `A=1`, can follow a `=`.
+priv fn stands_alone(line: str, start: u64, end: u64, value: bool) -> bool {
+    let b: [u8] = line
+    (start == 0 || ends_shell_word(b[start - 1]) || (value && b[start - 1] == '=')) && (end >= b.len || ends_shell_word(b[end]))
+}
+
+priv fn ends_shell_word(b: u8) -> bool { is_space(b) || b == ';' || b == '|' || b == '&' || b == '(' || b == ')' || b == '<' || b == '>' || b == '`' }
 
 /// Tags, attributes and comments, and what our templates add: `{{ value }}` and `@if`.
 priv fn paint_html(mut p: Painter) {

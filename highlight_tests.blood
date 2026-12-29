@@ -37,6 +37,10 @@ test "colours for other languages" {
         ("Rust", "fn f() { \"<\" }", "keyword(fn) name(f)() { string(\"<\") }"),
         ("python", "x = \"\"\"a\n  b\"\"\"", "x = string(\"\"\"a)\nstring(  b\"\"\")"),
         ("diff", "-a\n+b", "removed(-a)\nadded(+b)"),
+        ("sh", "mv a.main /usr/local/bin/if", "mv a.main /usr/local/bin/if"),
+        ("sh", "npm run test:if --for=done", "npm run test:if --for=done"),
+        ("sh", "if true;then echo 1|time; fi # do", "keyword(if) constant(true);keyword(then) keyword(echo) constant(1)|keyword(time); keyword(fi) comment(# do)"),
+        ("bash", "export A=1 && f() { local b=x; }", "keyword(export) A=constant(1) && name(f)() { keyword(local) b=x; }"),
         ("text", "a", "unknown"), ("go", "func", "unknown"), ("", "a", "unknown"),
     ]
     for c in cases { std.test.assert_eq("${c.0} ${c.1}", seen(c.0, c.1), c.2) }

@@ -7,6 +7,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 - **`dev` shows an edit faster.** It remembers the pages that didn't change, instead of reading all Markdown again. With
   5,000 posts, the page is there about 0.3 seconds after you save, instead of 0.5. In return, it uses about a third more
   memory.
+- **Colours in shell commands are right.** `local` in `/usr/local/bin` or `if` in a web address no longer looks like a
+  word of the language.
 
 ## 0.9.0 (2026-12-28)
 
