@@ -112,36 +112,100 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .turn span { display: block; color: var(--quiet); font-size: 0.9rem; font-weight: 400; }
 .turn .on { margin-left: auto; text-align: right; }
 
-.lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 3rem; margin: 4rem 0 2.5rem; }
+.lead, .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 3rem; }
+.lead { align-items: center; margin: 3rem 0 0; }
 .lead a code { padding: 0; background: none; }
-.lead h1 { font-size: clamp(2.3rem, 5.4vw, 3.5rem); line-height: 1.08; }
-.lead p { font-size: 1.15rem; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.75rem; }
+.lead h1 { font-size: clamp(2.4rem, 5.6vw, 3.75rem); line-height: 1.05; letter-spacing: -0.015em; }
+.lead > div > p { font-size: 1.15rem; text-wrap: pretty; }
+.lead pre { font-size: 0.78rem; }
+/* The command is there to copy, so the button always shows. */
+.lead .code .copy-code { top: 0.65rem; opacity: 1 !important; }
+.lead .code pre { padding-right: 4.75rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.5rem; }
 .button { padding: 0.6rem 1.25rem; border-radius: 6px; background: #9c1233; color: #fff; font-weight: 600; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 120ms ease; }
 .button:active, .copy-code:active { transform: scale(0.97); }
+.lead > div > .fits { margin-top: 1.25rem; color: var(--quiet); font-size: 1rem; }
 
-figure { margin: 0; }
-figure pre { margin: 0; padding: 1.4rem 1.5rem; background: var(--leaf); color: #e6d2da; font-size: 0.92rem; }
-figure b { color: #fff; }
-figure .typed { color: #fff; }
-figure .typed::before { content: "$ "; color: #c08a9d; }
-figure mark { background: #ff8fa6; color: #2a0f1a; }
-figure del { color: #ff9fb2; text-decoration: none; }
-figure ins { color: #a8e0b0; text-decoration: none; }
-figcaption { margin-top: 0.75rem; color: var(--quiet); font-size: 0.95rem; }
-.lead .fits { margin-top: 1.25rem; color: var(--quiet); font-size: 1rem; }
+/* An example in one frame: what you write, what Bloodleaf says, and the page. */
+.window { border: 1px solid var(--line); border-radius: 12px; background: light-dark(#fff, #1d1318); box-shadow: 0 1px 2px rgb(42 15 26 / 0.05), 0 12px 32px -12px rgb(42 15 26 / 0.18); overflow: hidden; }
+.window p { margin: 0; font-size: 0.92rem; }
+.window pre { margin: 0; border-radius: 0; font-size: 0.85rem; white-space: pre-wrap; }
+.window .file { padding: 0.85rem 1.15rem 0; color: var(--quiet); }
+.edit { padding: 0.4rem 1.15rem 0.95rem; background: none; }
+.edit b { color: var(--accent); font-weight: 600; }
+.edit del { color: light-dark(#a3182b, #ff8a94); }
+.edit ins { color: light-dark(#2f6a2b, #a5cf8d); }
+.window :is(del, ins) { text-decoration: none; }
+.said { background: var(--leaf); color: #d3bcc6; }
+.said b, .typed { color: #fff; }
+.typed::before { content: "$ "; color: #c08a9d; }
+.said mark { padding: 0.05em 0.2em; border-radius: 3px; background: #ff8fa6; color: #2a0f1a; }
+.said del { color: #ff9fb2; }
+.said ins { color: #a8e0b0; }
+.browser { padding: 0.75rem; background: var(--code); }
+.browser > p { padding: 0 0.4rem 0.6rem; }
+/* Green when visitors get what you wrote. */
+.browser > p::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.55rem; border-radius: 50%; background: #c98a1b; }
+.browser > .new::before { background: #3d9a50; }
+/* A small page, always light, such as a browser would show it. */
+.mini { padding: 0.8rem 1rem; border-radius: 6px; background: #fff; color: #222; box-shadow: 0 0 0 1px rgb(42 15 26 / 0.08); font-size: 0.95rem; line-height: 1.5; }
+.mini div { display: flex; gap: 1rem; color: #1f5f8b; font-size: 0.85rem; }
+.mini b { display: block; margin-top: 0.4rem; font-size: 1.2rem; }
+.mini small { display: block; margin-top: 0.3rem; color: #666; font-size: 0.85rem; }
+.mini mark { padding: 0.05em 0.25em; border-radius: 3px; background: #c9efcf; color: #17401f; }
+
+/* "Break this site". The choice is a radio button, so it works without a script. */
+.try { min-width: 0; margin: 0; padding: 0; border: 0; }
+.try legend { padding: 0; font: 600 1.3rem var(--serif); }
+.try > p { margin: 0.15rem 0 0.9rem; color: var(--quiet); font-size: 1rem; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px; border-bottom: 1px solid var(--line); background: var(--code); }
+.choices label { position: relative; padding: 0.45rem 0.25rem; border-radius: 8px; color: var(--quiet); font-size: 0.92rem; font-weight: 600; text-align: center; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; transition: transform 160ms var(--ease-out), color 120ms ease; }
+.choices label:active { transform: scale(0.97); }
+.choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choices label:has(:checked) { background: light-dark(#fff, #3a2a32); color: var(--text); box-shadow: 0 1px 3px rgb(42 15 26 / 0.18); }
+.choices label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* All in the same place, so the tallest sets the height and nothing jumps. */
+.panels { display: grid; }
+.panel { grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; visibility: hidden; }
+.panel .said { flex: 1; }
+.panel :is(.edit, .said) code, .panel .mini { display: block; opacity: 0; transform: translateY(4px); }
+.try:has([value=typo]:checked) .try-typo, .try:has([value=gone]:checked) .try-gone, .try:has([value=price]:checked) .try-price { visibility: visible; }
+.try:has([value=typo]:checked) .try-typo :is(code, .mini), .try:has([value=gone]:checked) .try-gone :is(code, .mini), .try:has([value=price]:checked) .try-price :is(code, .mini) { opacity: 1; transform: none; transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+/* First the answer, then the page. */
+.try:has(:checked) .panel .said code { transition-delay: 40ms; }
+.try:has(:checked) .panel .mini { transition-delay: 90ms; }
+/* With the keyboard you go through them quickly, so then nothing moves. */
+.try:has(:focus-visible) .panel :is(code, .mini) { transition: none !important; }
+
+.pair { align-items: center; margin: 6rem 0; }
+.pair h2, .home .text h2, .home > h2 { font-size: clamp(1.6rem, 3.2vw, 2.05rem); }
+.pair h2 { margin-top: 0; }
+/* The bar is part of the cell, so the table stays a table. */
+.speed { width: 100%; margin: 0; }
+.speed th, .speed td { padding: 0.5rem 0; border: 0; }
+.speed th:last-child, .speed td:last-child { width: 66%; }
+.speed td:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.speed td:last-child::before { content: ""; display: inline-block; width: calc(var(--part) * 0.8); height: 1.15em; margin-right: 0.6rem; border-radius: 0 4px 4px 0; background: light-dark(#dccdd4, #4a3841); vertical-align: -0.2em; transform-origin: left; }
+.speed tr:first-child td { font-weight: 600; }
+.speed tr:first-child td::before { background: #9c1233; }
+.replay { margin: 0.75rem 0 0; color: var(--quiet); font-size: 0.92rem; }
+.replay button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.replay button:active { opacity: 0.6; }
+
 /* A heading with its text on the left, and the code block after them on the right. */
-.home .text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-auto-flow: row dense; column-gap: 3rem; }
+.home .text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-auto-flow: row dense; column-gap: 3rem; }
 .home .text > * { grid-column: 1; }
+/* Without a block on the right, the first heading takes the whole width. */
+.home .text > h2:first-child, .home .text > h2:first-child + p { grid-column: 1 / -1; }
 /* Margins in a grid add up. */
 .home .text > p { margin-top: 0; }
 .home .text > :is(pre, .code) { grid-column: 2; grid-row: span 2; align-self: center; margin: 2.5rem 0 0; }
-.home .text > ul { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: 1.25rem 3rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.home .text > ul { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: 1.75rem 3rem; margin: 0.75rem 0 2rem; padding: 0; list-style: none; }
+.home .text > ul li { padding-top: 1rem; border-top: 1px solid var(--line); }
 .home .text > ul strong { display: block; }
-/* What the program prints, as in the example at the top. */
-.home pre:has(.language-text) { padding: 1.4rem 1.5rem; background: var(--leaf); color: #e6d2da; font-size: 0.92rem; white-space: pre-wrap; }
-.home .menu { position: static; display: flex; flex-wrap: wrap; gap: 1.5rem 4rem; }
-.home .menu a { display: block; padding: 0.25rem 0; }
+.next { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem 2rem; margin: 0; padding: 0; color: var(--quiet); list-style: none; }
+.next li { padding-top: 1rem; border-top: 1px solid var(--line); }
+.next a { display: block; font-weight: 600; }
 
 /* `page.js` puts the button there, so it is never there when it can't work. */
 .code { position: relative; margin: 1.25rem 0; }
@@ -194,11 +258,13 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   header nav a:hover, .menu a:hover, .parts a:hover, .bar a:hover { color: var(--accent); }
   .turn a:hover, .docs main a[href*="/changelog/#v"]:hover { text-decoration: underline; }
   .button:hover { background: #7d0d28; }
+  .choices label:hover { color: var(--text); }
   .code:not(:hover) .copy-code:not(:focus-visible, .done) { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button:active, .copy-code:active { transform: none; }
+  .button:active, .copy-code:active, .choices label:active { transform: none; }
+  .panel :is(code, .mini) { transform: none !important; }
 }
 
 @media (hover: none) {
@@ -224,10 +290,14 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   /* From one edge of the screen to the other. */
   .bar, .bar .menu, .bar nav { margin-left: calc(-1 * var(--side)); margin-right: calc(-1 * var(--side)); padding-left: var(--side); padding-right: var(--side); }
   .bar .menu, .bar nav { margin: 0; }
-  .home .menu a { padding: 0.5rem 0; }
   .home .text, .home .text > ul { grid-template-columns: minmax(0, 1fr); }
   .home .text > :is(pre, .code) { grid-column: 1; grid-row: auto; margin: 0.5rem 0 1rem; }
-  .lead { grid-template-columns: minmax(0, 1fr); gap: 2rem; margin: 2.5rem 0 1rem; }
+  .lead, .pair { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .lead { margin: 2rem 0 0; }
+  .lead pre { white-space: pre-wrap; }
+  .lead .code code { padding-right: 0; }
+  .pair { margin: 4rem 0; }
+  .choices label { padding: 0.65rem 0.25rem; font-size: 0.88rem; }
 }
 
 /* A row becomes a small block, because two columns don't fit. */
@@ -243,5 +313,7 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   td { padding: 0.1rem 0; border: 0; }
   td:first-child { font-weight: 600; }
   td:first-child code { white-space: normal; }
+  .speed th, .speed td { padding: 0; }
+  .speed td:last-child { width: auto; }
 }
 </style>

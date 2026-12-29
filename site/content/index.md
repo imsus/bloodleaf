@@ -3,38 +3,24 @@ title = "Bloodleaf"
 template = "home"
 +++
 
-## A site in four commands
+## Safe to publish
 
-[Install Bloodleaf](start.md#install) and make a site with a few pages and a blog. While `dev` runs, the page in your
-browser reloads when you save a file:
+You don't have to trust every edit, because Bloodleaf checks the finished site:
+
+- **A failed build changes nothing.** The new site is written beside the old one, and only then takes its place.
+- **Mistakes have an address.** You get the file, the line and often the fix, for every problem at once.
+- **Nothing hidden gets in.** HTML in Markdown is off until you allow it, and the build stops at
+  [text that readers can't see](markdown.md#hidden-text).
+- **No more access than needed.** Bloodleaf is written in [Blood](https://blood-lang.org), where every package has to say what it
+  may use. The one that reads your Markdown can't open files or go online.
+
+## Ready for your AI agent
+
+A new site has a skill that teaches agents how Bloodleaf works, and the program contains the whole manual. Agents can check
+their own work too, because `check`, `diff` and `build` can print JSON. [AI agents](agents.md) shows how:
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
-bloodleaf new my-site
-cd my-site
-bloodleaf dev
+bloodleaf docs templates
+bloodleaf check --json
+bloodleaf diff main --json
 ```
-
-## Mistakes stop the build
-
-A misspelled name in a template or a link to a missing page never becomes an empty space on your site. You get the
-file, the line and often the fix:
-
-```text
-$ bloodleaf build
-templates/page.html:5:13: there is no `titel` in this (on the page content/about.md and 3 more) [template-name]
-  fix: did you mean `title`?
-```
-
-## More reasons
-
-- **Large edits stay readable.** The same edit on 400 pages is one entry in `diff`. Lost pages, titles and headings
-  come first. [Reviewing changes](review.md) shows how.
-- **A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
-- **Made for people and [AI agents](agents.md).** Every problem has a [code that never changes](errors.md), and `check`, `diff` and
-  `build` can print JSON.
-- **Nothing strange to learn.** Pages are Markdown, [templates](templates.md) work like Laravel's Blade, and the result
-  goes on any host for static files.
-
-Bloodleaf is young, so things can still change. The
-[roadmap](https://github.com/imsus/bloodleaf/blob/main/ROADMAP.md) says what comes when.

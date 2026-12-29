@@ -29,6 +29,10 @@ page, a section and a sentence are built. A new page also goes in the menu in `s
 `skills/bloodleaf/SKILL.md` is what AI agents of our users read first. Keep it short, and put details in `site/`. After a
 change in `site/content/` or `skills/`, run `sh manual.sh > manual.blood`, which puts both in the program.
 
+The examples and the times on the homepage come from `homepage.sh`, which runs the real program and reads
+[docs/BENCHMARK.md](docs/BENCHMARK.md). When `check.sh` says that they are out of date, look at what changed, and then run
+`sh homepage.sh site/templates/components`.
+
 ## Rules
 
 - **The same input gives the same bytes.** Sort everything that comes from a folder or a map.

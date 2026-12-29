@@ -8,6 +8,7 @@ highlight = true
 [extra]
 description = "A static site generator that shows what a change does to the finished site."
 source = "https://github.com/imsus/bloodleaf"
+install = "curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh"
 
 # The menu, and the order of "Previous" and "Next".
 [[extra.menu]]

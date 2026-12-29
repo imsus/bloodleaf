@@ -21,6 +21,12 @@ blood build bloodleaf.main -o bloodleaf
 sh smoke.sh ./bloodleaf
 sh install_test.sh
 
+# The examples on the homepage are what the program really says.
+sh homepage.sh "$logs/homepage"
+for part in demo speed template; do
+  cmp -s "$logs/homepage/$part.html" "site/templates/components/$part.html" || { echo "the homepage is out of date: sh homepage.sh site/templates/components"; exit 1; }
+done
+
 # The documentation builds, and has exactly the error codes that the program can give.
 ./bloodleaf check site
 kinds='alias|bad|build|comment|config|content|diff|empty|evidence|feed|file|footnote|frontmatter|heading|hidden|html|leftover|link|missing|new|not|output|per|preview|promise|slug|static|tag|template|templates|toml|trace|unknown|wrong|yaml'

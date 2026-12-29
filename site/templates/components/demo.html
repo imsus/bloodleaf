@@ -1,0 +1,76 @@
+{{-- Made by homepage.sh with the real program. Change that, and not this file. --}}
+@verbatim
+<fieldset class="try">
+<legend>Break this site</legend>
+<p>A café has a small site. Make an edit, and see what happens.</p>
+<div class="window">
+<div class="choices">
+<label><input type="radio" name="try" value="typo" checked>Make a typo</label>
+<label><input type="radio" name="try" value="gone">Delete a page</label>
+<label><input type="radio" name="try" value="price">Raise a price</label>
+</div>
+<div class="panels">
+<div class="panel try-typo">
+<p class="file">templates/page.html</p>
+<pre class="edit"><code><del>- &lt;h1&gt;{{ page.title }}&lt;/h1&gt;</del>
+<ins>+ &lt;h1&gt;{{ page.titel }}&lt;/h1&gt;</ins></code></pre>
+<pre class="said" tabindex="0" aria-label="What Bloodleaf says"><code><span class="typed">bloodleaf build</span>
+templates/page.html:6:13: <mark>there is no `titel`</mark> in this (on the page content/index.md and 2 more) [template-name]
+<ins>  fix: did you mean `title`?</ins>
+</code></pre>
+<div class="browser"><p class="old">The build stopped. Visitors <strong>still see the old page</strong>.</p><div class="mini"><div>
+  <span>Home</span>
+  <span>Menu</span>
+  <span>Visit us</span>
+</div>
+<b>Welcome</b>
+<p>Breakfast by the pond, every day from eight.</p>
+
+<small>Coffee €3</small></div></div>
+</div>
+<div class="panel try-gone">
+<p class="file">content/visit.md, deleted</p>
+<pre class="edit"><code><del>- title = "Visit us"</del>
+<del>- Behind the old mill.</del></code></pre>
+<pre class="said" tabindex="0" aria-label="What Bloodleaf says"><code><span class="typed">bloodleaf diff main</span>
+Compared with main (fc6eb3f): 0 changed, 0 added, 1 removed
+
+<b>Look at these first</b>
+  <mark>/visit/ is gone</mark>, but 2 pages still link to it: /, /menu/
+</code></pre>
+<div class="browser"><p class="old">The build stopped. Visitors <strong>still see the old page</strong>.</p><div class="mini"><div>
+  <span>Home</span>
+  <span>Menu</span>
+  <span>Visit us</span>
+</div>
+<b>Welcome</b>
+<p>Breakfast by the pond, every day from eight.</p>
+
+<small>Coffee €3</small></div></div>
+</div>
+<div class="panel try-price">
+<p class="file">site.toml</p>
+<pre class="edit"><code><del>- coffee = "€3"</del>
+<ins>+ coffee = "€4"</ins></code></pre>
+<pre class="said" tabindex="0" aria-label="What Bloodleaf says"><code><span class="typed">bloodleaf diff main</span>
+Compared with main (fc6eb3f): 3 changed, 0 added, 0 removed
+
+site.toml:4
+  3 times: /, /menu/, /visit/
+<del>    - Coffee €3</del>
+<ins>    + Coffee €4</ins>
+</code></pre>
+<div class="browser"><p class="new">All is well. Visitors <strong>see the new price</strong>.</p><div class="mini"><div>
+  <span>Home</span>
+  <span>Menu</span>
+  <span>Visit us</span>
+</div>
+<b>Welcome</b>
+<p>Breakfast by the pond, every day from eight.</p>
+
+<small>Coffee <mark>€4</mark></small></div></div>
+</div>
+</div>
+</div>
+</fieldset>
+@endverbatim

@@ -5,30 +5,38 @@
   <section class="lead">
     <div>
       <h1>See what a change does to your site</h1>
-      <p>Bloodleaf is a static site generator: Markdown in, plain HTML out. Before you publish, it compares the finished pages, so you can trust an edit you didn't make yourself.</p>
+      <p>Bloodleaf is a static site generator: Markdown in, plain HTML out. It finds mistakes before your visitors do, also when someone else made the edit.</p>
+      <pre><code class="language-sh">{{ site.extra.install }}</code></pre>
       <p class="actions"><a class="button" href="/start/">Get started</a> <a href="/review/">See how <code>diff</code> works</a></p>
       <p class="fits">One program for macOS and Linux. Free, under the MIT license.</p>
     </div>
-    <figure>
-      <pre tabindex="0" aria-label="Output of bloodleaf diff main"><code><span class="typed">bloodleaf diff main</span>
-Compared with main (0c917ff):
-51 changed, 0 added, 1 removed
-
-<b>Look at these first</b>
-  <mark>/about/ is gone</mark>, but 54 pages
-  still link to it
-
-<b>content/pricing.md:7</b>
-  /pricing/
-<del>    - The limit is 230 files.</del>
-<ins>    + The limit is 320 files.</ins></code></pre>
-      <figcaption>51 pages changed. These are the two things to look at.</figcaption>
-    </figure>
+    <x-demo />
+  </section>
+  <section class="pair">
+    <div>
+      <h2>Quick after every edit</h2>
+      <p>Bloodleaf only writes what changed. With 1,000 posts, it is the fastest of these five after an edit to one of them, and that is what you wait for most.</p>
+      <p>For the first build of a new site, Zola is faster. <a href="{{ site.extra.source }}/blob/main/docs/BENCHMARK.md">The benchmark</a> has all results, and one command to measure it yourself.</p>
+    </div>
+    <x-speed />
+  </section>
+  <section class="pair">
+    <div>
+      <h2>Little to learn</h2>
+      <p>Pages are Markdown files, and their place is their address. Templates work like Laravel's Blade. This is the whole template of the café above, with the page it makes.</p>
+      <p>The settings can be a single line, the title of your site. The rest has a default. <a href="/templates/">Templates</a> and <a href="/settings/">Configuration</a> tell you more.</p>
+    </div>
+    <x-template />
   </section>
   <div class="text">
     {{ page.content }}
   </div>
-  <h2>Read on</h2>
-  <x-menu :here="page.url" />
+  <h2>Where to start</h2>
+  <ul class="next">
+    <li><a href="/start/">Installation</a> Make your first site</li>
+    <li><a href="/migrate/">Moving to Bloodleaf</a> Bring a site you already have</li>
+    <li><a href="/deploy/">Deployment</a> Put it online, with a guide for each host</li>
+    <li><a href="/changelog/">Changelog</a> What is new. Bloodleaf is young, so things can still change</li>
+  </ul>
 </main>
 @endsection

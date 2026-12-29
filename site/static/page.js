@@ -31,3 +31,26 @@ if (navigator.clipboard) {
     box.append(pre, button)
   }
 }
+
+// The bars of the benchmark grow in the time that was measured. Without this script, they are just there.
+const speed = document.querySelector('.speed')
+if (speed && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const run = () => {
+    for (const cell of speed.querySelectorAll('td:last-child')) {
+      const time = parseFloat(cell.textContent) * 1000
+      cell.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: time, fill: 'backwards', pseudoElement: '::before' })
+    }
+  }
+  const box = document.createElement('div')
+  speed.replaceWith(box)
+  const note = document.createElement('p')
+  note.className = 'replay'
+  const again = document.createElement('button')
+  again.type = 'button'
+  again.textContent = 'Run again'
+  again.addEventListener('click', run)
+  note.append('The bars grow in real time. ', again)
+  box.append(speed, note)
+  // Once, when all of them can be seen.
+  new IntersectionObserver((seen, watcher) => { if (seen.some((s) => s.isIntersecting)) { watcher.disconnect(); run() } }, { threshold: 0.9 }).observe(speed)
+}
