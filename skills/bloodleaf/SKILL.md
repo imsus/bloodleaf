@@ -11,7 +11,9 @@ in the program and matches the installed version:
 
 | Before you | Read |
 | --- | --- |
-| Write, move or tag a page, or change `site.toml` | `bloodleaf docs pages` |
+| Write or move a page | `bloodleaf docs pages` |
+| Split a list, or work on tags or a feed | `bloodleaf docs lists` |
+| Change `site.toml` | `bloodleaf docs settings` |
 | Change anything in `templates/` | `bloodleaf docs templates` |
 | Fix a problem by its code, such as `[link-missing]` | `bloodleaf docs errors` |
 | Touch `promises.toml` | `bloodleaf docs promises` |
@@ -19,7 +21,7 @@ in the program and matches the installed version:
 | Use `diff`, `trace` or JSON output | `bloodleaf docs commands` |
 | Publish, or set up a site | `bloodleaf docs start` |
 
-A link in it such as `pages.md#tags` means the part "Tags" of `bloodleaf docs pages`.
+A link in it such as `lists.md#tags` means the part "Tags" of `bloodleaf docs lists`.
 
 ## Each change
 

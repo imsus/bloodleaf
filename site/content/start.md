@@ -44,7 +44,7 @@ Open <http://127.0.0.1:4000/> and change a file. The page reloads when you save.
 | `content/` | [Pages](pages.md), as Markdown |
 | `templates/` | [How pages look](templates.md) |
 | `static/` | Images, styles and other files, copied as they are |
-| `site.toml` | The site's title and [your own settings](pages.md) |
+| `site.toml` | The site's title and [its other settings](settings.md) |
 | `public/` | The finished site, made by `bloodleaf build` |
 
 There is also [a small blog](https://github.com/imsus/bloodleaf/tree/main/examples/blog) to copy from.
@@ -98,7 +98,7 @@ bloodleaf preview
 `public/` to any host for static files, such as Netlify, Cloudflare Pages or GitHub Pages.
 
 If the site won't be at the top of its address, as in `me.github.io/blog`, first
-[set its address](pages.md).
+[set its address](settings.md#the-address).
 
 `public/.bloodleaf` lists the files Bloodleaf wrote. It keeps files that aren't in this list, and stops
 instead of deleting them.

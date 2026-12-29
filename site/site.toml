@@ -16,8 +16,18 @@ url = "/start/"
 group = "Start"
 
 [[extra.menu]]
-name = "Pages and settings"
+name = "Pages"
 url = "/pages/"
+group = "Build"
+
+[[extra.menu]]
+name = "Lists, tags and feeds"
+url = "/lists/"
+group = "Build"
+
+[[extra.menu]]
+name = "Site settings"
+url = "/settings/"
 group = "Build"
 
 [[extra.menu]]

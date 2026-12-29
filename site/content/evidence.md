@@ -22,7 +22,7 @@ file = "../feed.blood"
 has = "FEED_LENGTH: u64 = 20"
 ```
 
-This is real: the [part about feeds](pages.md#feeds) says that a feed has the newest 20 pages, because the program has
+This is real: the [part about feeds](lists.md#feeds) says that a feed has the newest 20 pages, because the program has
 this line. Add another `[[evidence]]` for each fact. In YAML, it looks like this:
 
 ```yaml

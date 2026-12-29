@@ -3,9 +3,11 @@ namespace bloodleaf
 
 priv struct Manual { name: str, about: str, text: str }
 
-priv const MANUAL: [Manual; 8] = [
+priv const MANUAL: [Manual; 10] = [
     Manual { name: "start", about: "Install Bloodleaf, make a site, review a change and publish it.", text: MANUAL_START },
-    Manual { name: "pages", about: "How Markdown files become pages, and everything you can set.", text: MANUAL_PAGES },
+    Manual { name: "pages", about: "How Markdown files become pages, and what you can write in them.", text: MANUAL_PAGES },
+    Manual { name: "lists", about: "Split long lists, group pages with tags, and let people follow your posts.", text: MANUAL_LISTS },
+    Manual { name: "settings", about: "Everything you can set for the whole site, in site.toml.", text: MANUAL_SETTINGS },
     Manual { name: "templates", about: "The template language: values, conditions, loops, layouts and components.", text: MANUAL_TEMPLATES },
     Manual { name: "commands", about: "What each command does, its options, and what it answers to scripts.", text: MANUAL_COMMANDS },
     Manual { name: "promises", about: "Write rules about the finished site, and the build stops when one is broken.", text: MANUAL_PROMISES },
@@ -32,7 +34,7 @@ Open <http://127.0.0.1:4000/> and change a file. The page reloads when you save.
 | `content/` | [Pages](pages.md), as Markdown |
 | `templates/` | [How pages look](templates.md) |
 | `static/` | Images, styles and other files, copied as they are |
-| `site.toml` | The site's title and [your own settings](pages.md) |
+| `site.toml` | The site's title and [its other settings](settings.md) |
 | `public/` | The finished site, made by `bloodleaf build` |
 
 There is also [a small blog](https://github.com/imsus/bloodleaf/tree/main/examples/blog) to copy from.
@@ -86,7 +88,7 @@ bloodleaf preview
 `public/` to any host for static files, such as Netlify, Cloudflare Pages or GitHub Pages.
 
 If the site won't be at the top of its address, as in `me.github.io/blog`, first
-[set its address](pages.md).
+[set its address](settings.md#the-address).
 
 `public/.bloodleaf` lists the files Bloodleaf wrote. It keeps files that aren't in this list, and stops
 instead of deleting them.
@@ -98,7 +100,7 @@ that short moment, some files can be new and others old. Build again, which repa
 """
 
 priv const MANUAL_PAGES: str = """
-# Pages and settings
+# Pages
 
 ## A page
 
@@ -124,10 +126,10 @@ Text in **Markdown**, with a [link](../about.md).
 | `template` | `post` uses `templates/post.html`. Without it, `templates/page.html` |
 | `slug` | Another last part for the address |
 | `draft` | `true` leaves the page out, unless you add `--drafts` |
-| `tags` | A list such as `["Garden", "Winter birds"]`. See [Tags](#tags) |
+| `tags` | A list such as `["Garden", "Winter birds"]`. See [Tags](lists.md#tags) |
 | `aliases` | Old addresses that send people on to this page. See [Old addresses](#old-addresses) |
-| `per_page` | On an `index.md`: how many pages to list before the list goes on at another address. See [Long lists](#long-lists) |
-| `feed` | On an `index.md`: what its feed is about. See [Feeds](#feeds) |
+| `per_page` | On an `index.md`: how many pages to list before the list goes on at another address. See [Long lists](lists.md#long-lists) |
+| `feed` | On an `index.md`: what its feed is about. See [Feeds](lists.md#feeds) |
 | `[[evidence]]` | Where the page has its facts from. See [Evidence](evidence.md) |
 | `[extra]` | Anything you like. Templates read it as `page.extra` |
 
@@ -164,36 +166,127 @@ surprises:
 When you move a site, Bloodleaf reports every setting that it doesn't know, such as `layout` or `author`. Remove those,
 or move them under `extra`. It also reports [code that only the old generator understood](#leftover-code).
 
-## Tags
+## Dates with a time
 
-Tags group pages that belong together:
+A date can have a time, which puts posts of the same day in the right order, newest first. A post without
+a time comes after those with one.
+
+- **In TOML:** `date = 2027-01-31T10:00:00+07:00`, without quotes
+- **In YAML:** `date: 2027-01-31 10:00 +0700`
+
+You can leave out the time zone. The time then counts as GMT.
+
+The day always stays as you wrote it, wherever the site is built. So `page.date` is the day alone, such as `2027-01-31`.
+Only the order and [the feed](lists.md#feeds) use the time.
+
+## Links
+
+Link to a page by its file, such as `../about.md`. Its address, `/about/`, works too. Write files from `static/` from the
+top of the site: `/photo.jpg`.
+
+A link that leads nowhere stops the build. `dev` shows the page anyway, with a warning, so you can link to a
+page before you write it. Links that start with `https://` aren't
+checked, also when they lead to your own site.
+
+The part of a link after `#` is checked too. See [Links to a heading](#links-to-a-heading).
+
+## Links to a heading
+
+Each heading has a name made from its text, so `## Installing on a Mac` is at `#installing-on-a-mac`. When the text
+changes, the name does too, and links to it lead to the top of the page.
+
+A heading can have a name of its own, which stays:
+
+```markdown
+## Installing on a Mac {#install}
+```
+
+Readers don't see it. It comes last in the heading, after a space, and has letters, digits, `-`, `_` and `.`. It also
+helps when a heading has no name, because names from the text only keep the letters `a` to `z` and digits. A name that
+something else on the page has too stops the build.
+
+A link such as `start.md#install` stops the build when nothing on that page has the name `install`. An
+`id` in a template or in your own HTML counts too, and so does a link inside a page. Capitals matter, as in browsers.
+Bloodleaf can't see names that a script adds later, so give such a place an `id` in the template.
+
+To show `{#install}` in a heading, put it between backticks, or write `\\{#install}`.
+
+## HTML in a page
+
+Without `unsafe_html = true` in [`site.toml`](settings.md), readers see HTML in Markdown as text. The build stops when a page has a tag
+such as `<div>` that would show like that. `dev` shows the page anyway, with a warning. Names that aren't HTML, such as
+`<name>`, are fine.
+
+Even with `unsafe_html = true`, some tags always show as text, such as `<script>`, `<style>` and `<iframe>`. So a video
+goes in a template. Put its address in the page:
 
 ```toml
-tags = ["Garden", "Winter birds"]
+[extra]
+video = "https://www.youtube.com/embed/T1itpPvFWHI"
 ```
 
-Add `templates/tag.html`, and each tag gets a page, such as `/tags/winter-birds/`. There, `page.title` is the tag, and
-`page.pages` has the pages with it, newest first:
+And show it in the template of the page:
 
 ```html
-<h1>{{ page.title }}</h1>
-@foreach(page.pages as post)
-  <a href="{{ post.url }}">{{ post.title }}</a>
-@endforeach
+@isset(page.extra.video)
+  <iframe src="{{ page.extra.video }}" title="Video" allowfullscreen></iframe>
+@endisset
 ```
 
-To show the tags of a page, put this in its template:
+## Old addresses
 
-```html
-@foreach(page.tags as tag)
-  <a href="{{ tag.url }}">{{ tag.title }}</a>
-@endforeach
+When a page gets another address, links to the old one stop working. List the old addresses, and
+Bloodleaf makes a tiny page at each of them that sends people on:
+
+```toml
+title = "Deployment"
+aliases = ["/docs/deployment-methods/", "/deploy.html"]
 ```
 
-For a page with all tags, make `content/tags/index.md` with a template that goes through `site.tags`.
+An old address starts with `/` and ends with `/` or `.html`. When a page or file still uses it, the build stops. A draft
+has no old addresses until you publish it.
 
-Write a tag the same way everywhere: `Garden` and `garden` together stop the build. A tag can have letters, digits,
-spaces, `-`, `_` and `.`, so write `cpp` for C++. Drafts don't count.
+Lists, the sitemap and [promises](promises.md) leave these tiny pages out. They have two limits:
+
+- The part after `#` gets lost, so `/old/#install` leads to the top of the new page.
+- Some programs don't follow them, because only a host can really say that a page has moved. If yours reads a file for
+  that, such as `_redirects`, put the file in `static/`.
+
+## Hidden text
+
+AI agents read text that people can't see. Someone who sends you a page could hide instructions for
+them in it. So the build stops at:
+
+- **Invisible characters**, such as a zero-width space, or characters that change the order of a text. Emoji and
+  scripts that need some of them, such as Persian, still work.
+- **Table cells outside the table**, which HTML leaves out.
+- **Lines such as `[//]: # (a note)`** that nothing on the page uses, when you publish [Markdown copies](settings.md#markdown-copies).
+
+`dev` shows the page anyway, with a warning. If you need an invisible character, write it so that people see it in
+the source: `&#x200B;` in a page or a template, `"\\u200B"` in a setting.
+
+With [`unsafe_html = true`](settings.md), you can write comments in Markdown. They stay out of the page and its copy.
+
+This doesn't find text that is hidden with a style or a script, or that is in `static/`. It also can't tell whether
+visible text means harm.
+
+## Leftover code
+
+Pages from another site generator can have code that only that generator understands. Readers would see
+it, so the build stops, and `dev` shows a warning:
+
+- `{% include … %}` and `{{ site.title }}`, in Jekyll, Hugo and others
+- `{: .note }`, and `{.class}` at the end of a heading
+
+Each kind is reported once for a page, with how many there are.
+
+To show such code to readers, put it between backticks or in a code block. Without those, write `\\{{` and `\\{%`.
+
+
+"""
+
+priv const MANUAL_LISTS: str = """
+# Lists, tags and feeds
 
 ## Long lists
 
@@ -228,6 +321,37 @@ To split the pages of tags as well, add this to `site.toml`:
 per_page = 10
 ```
 
+## Tags
+
+Tags group pages that belong together:
+
+```toml
+tags = ["Garden", "Winter birds"]
+```
+
+Add `templates/tag.html`, and each tag gets a page, such as `/tags/winter-birds/`. There, `page.title` is the tag, and
+`page.pages` has the pages with it, newest first:
+
+```html
+<h1>{{ page.title }}</h1>
+@foreach(page.pages as post)
+  <a href="{{ post.url }}">{{ post.title }}</a>
+@endforeach
+```
+
+To show the tags of a page, put this in its template:
+
+```html
+@foreach(page.tags as tag)
+  <a href="{{ tag.url }}">{{ tag.title }}</a>
+@endforeach
+```
+
+For a page with all tags, make `content/tags/index.md` with a template that goes through `site.tags`.
+
+Write a tag the same way everywhere: `Garden` and `garden` together stop the build. A tag can have letters, digits,
+spaces, `-`, `_` and `.`, so write `cpp` for C++. Drafts don't count.
+
 ## Feeds
 
 With a feed, people can follow your posts in a feed reader. Say what it is about in the `index.md` of
@@ -239,7 +363,7 @@ feed = "What I see at the pond, about once a month."
 ```
 
 This publishes `/blog/feed.xml` in the RSS format. It has the newest 20 pages of the list that have a date, each
-with its whole text. The site needs an [`address`](#the-address).
+with its whole text. The site needs an [`address`](settings.md#the-address).
 
 So that feed readers find it, put its address in the `<head>` of your layout:
 
@@ -249,22 +373,17 @@ So that feed readers find it, put its address in the `<head>` of your layout:
 
 In the template of the `index.md` itself, `page.feed` has this address.
 
-A post whose date has [a time](#dates-with-a-time) counts as published at that moment. Without one, it is midnight GMT,
+A post whose date has [a time](pages.md#dates-with-a-time) counts as published at that moment. Without one, it is midnight GMT,
 and readers in America can show the day before.
 When a post gets another address, feed readers show it as new.
 
-## Links
 
-Link to a page by its file, such as `../about.md`. Its address, `/about/`, works too. Write files from `static/` from the
-top of the site: `/photo.jpg`.
+"""
 
-A link that leads nowhere stops the build. `dev` shows the page anyway, with a warning, so you can link to a
-page before you write it. Links that start with `https://` aren't
-checked, also when they lead to your own site.
+priv const MANUAL_SETTINGS: str = """
+# Site settings
 
-The part of a link after `#` is checked too. See [Links to a heading](#links-to-a-heading).
-
-## The site
+## All settings
 
 `site.toml` holds the settings of the whole site:
 
@@ -287,7 +406,7 @@ unsafe_html = true
 | `language` | `en`, unless you set it |
 | `address` | Where the site will be |
 | `[extra]` | Anything you like. Templates read it as `site.extra` |
-| `tags.per_page` | How many pages the page of a tag lists. See [Long lists](#long-lists) |
+| `tags.per_page` | How many pages the page of a tag lists. See [Long lists](lists.md#long-lists) |
 | `markdown.copies` | `true` also publishes [each page as Markdown](#markdown-copies) |
 | `markdown.highlight` | `true` prepares code blocks for [colours](#colours-in-code) |
 | `markdown.unsafe_html` | `true` lets HTML and every kind of link in Markdown through, but scripts and styles still show as text. Without it, all HTML does |
@@ -307,111 +426,6 @@ you put your own in `static/`, that one is used. To tell search engines about it
 ```text
 Sitemap: https://example.com/sitemap.xml
 ```
-
-## Hidden text
-
-AI agents read text that people can't see. Someone who sends you a page could hide instructions for
-them in it. So the build stops at:
-
-- **Invisible characters**, such as a zero-width space, or characters that change the order of a text. Emoji and
-  scripts that need some of them, such as Persian, still work.
-- **Table cells outside the table**, which HTML leaves out.
-- **Lines such as `[//]: # (a note)`** that nothing on the page uses, when you publish Markdown copies.
-
-`dev` shows the page anyway, with a warning. If you need an invisible character, write it so that people see it in
-the source: `&#x200B;` in a page or a template, `"\\u200B"` in a setting.
-
-With `unsafe_html = true`, you can write comments in Markdown. They stay out of the page and its copy.
-
-This doesn't find text that is hidden with a style or a script, or that is in `static/`. It also can't tell whether
-visible text means harm.
-
-## Old addresses
-
-When a page gets another address, links to the old one stop working. List the old addresses, and
-Bloodleaf makes a tiny page at each of them that sends people on:
-
-```toml
-title = "Deployment"
-aliases = ["/docs/deployment-methods/", "/deploy.html"]
-```
-
-An old address starts with `/` and ends with `/` or `.html`. When a page or file still uses it, the build stops. A draft
-has no old addresses until you publish it.
-
-Lists, the sitemap and [promises](promises.md) leave these tiny pages out. They have two limits:
-
-- The part after `#` gets lost, so `/old/#install` leads to the top of the new page.
-- Some programs don't follow them, because only a host can really say that a page has moved. If yours reads a file for
-  that, such as `_redirects`, put the file in `static/`.
-
-## Dates with a time
-
-A date can have a time, which puts posts of the same day in the right order, newest first. A post without
-a time comes after those with one.
-
-- **In TOML:** `date = 2027-01-31T10:00:00+07:00`, without quotes
-- **In YAML:** `date: 2027-01-31 10:00 +0700`
-
-You can leave out the time zone. The time then counts as GMT.
-
-The day always stays as you wrote it, wherever the site is built. So `page.date` is the day alone, such as `2027-01-31`.
-Only the order and [the feed](#feeds) use the time.
-
-## Links to a heading
-
-Each heading has a name made from its text, so `## Installing on a Mac` is at `#installing-on-a-mac`. When the text
-changes, the name does too, and links to it lead to the top of the page.
-
-A heading can have a name of its own, which stays:
-
-```markdown
-## Installing on a Mac {#install}
-```
-
-Readers don't see it. It comes last in the heading, after a space, and has letters, digits, `-`, `_` and `.`. It also
-helps when a heading has no name, because names from the text only keep the letters `a` to `z` and digits. A name that
-something else on the page has too stops the build.
-
-A link such as `start.md#install` stops the build when nothing on that page has the name `install`. An
-`id` in a template or in your own HTML counts too, and so does a link inside a page. Capitals matter, as in browsers.
-Bloodleaf can't see names that a script adds later, so give such a place an `id` in the template.
-
-To show `{#install}` in a heading, put it between backticks, or write `\\{#install}`.
-
-## HTML in a page
-
-Without `unsafe_html = true`, readers see HTML in Markdown as text. The build stops when a page has a tag
-such as `<div>` that would show like that. `dev` shows the page anyway, with a warning. Names that aren't HTML, such as
-`<name>`, are fine.
-
-Even with `unsafe_html = true`, some tags always show as text, such as `<script>`, `<style>` and `<iframe>`. So a video
-goes in a template. Put its address in the page:
-
-```toml
-[extra]
-video = "https://www.youtube.com/embed/T1itpPvFWHI"
-```
-
-And show it in the template of the page:
-
-```html
-@isset(page.extra.video)
-  <iframe src="{{ page.extra.video }}" title="Video" allowfullscreen></iframe>
-@endisset
-```
-
-## Leftover code
-
-Pages from another site generator can have code that only that generator understands. Readers would see
-it, so the build stops, and `dev` shows a warning:
-
-- `{% include … %}` and `{{ site.title }}`, in Jekyll, Hugo and others
-- `{: .note }`, and `{.class}` at the end of a heading
-
-Each kind is reported once for a page, with how many there are.
-
-To show such code to readers, put it between backticks or in a code block. Without those, write `\\{{` and `\\{%`.
 
 ## Colours in code
 
@@ -604,16 +618,16 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 | --- | --- |
 | `page.title`, `page.url`, `page.path`, `page.draft` | From the page and its file |
 | `page.address` | The full address, such as `https://example.com/blog/`, when `site.toml` has an `address` |
-| `page.markdown` | The address of the [Markdown copy](pages.md#markdown-copies), when there is one |
+| `page.markdown` | The address of the [Markdown copy](settings.md#markdown-copies), when there is one |
 | `page.date` | Text such as `2027-01-31`, or nothing |
-| `page.tags` | The page's [tags](pages.md#tags), each with `title` and `url` |
+| `page.tags` | The page's [tags](lists.md#tags), each with `title` and `url` |
 | `page.content` | The page's Markdown as HTML |
 | `page.headings` | The headings in it, for a [table of contents](#table-of-contents) |
 | `page.extra` | What is under `[extra]` in the page |
 | `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
-| `page.pager` | For a [split list](pages.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
+| `page.pager` | For a [split list](lists.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
 | `page.previous`, `page.next` | The pages [before and after](#previous-and-next) this one in its list, each with `title`, `url` and `date`, or nothing |
-| `page.feed` | The address of the page's [feed](pages.md#feeds), when it has one |
+| `page.feed` | The address of the page's [feed](lists.md#feeds), when it has one |
 | `site.title`, `site.language`, `site.extra` | From `site.toml` |
 | `site.address` | From `site.toml`, or nothing |
 | `site.pages` | All pages, newest first |
@@ -622,7 +636,7 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 Write addresses inside the site from its top, such as `/style.css` and `{{ page.url }}`. When the site is
 published in a folder, `build` puts that folder before them.
 
-The page of a [tag](pages.md#tags) has the same names. Its `page.content` and `page.extra` are empty, and its
+The page of a [tag](lists.md#tags) has the same names. Its `page.content` and `page.extra` are empty, and its
 `page.pages` has the pages with that tag.
 
 ## Previous and next
@@ -905,7 +919,7 @@ file = "../feed.blood"
 has = "FEED_LENGTH: u64 = 20"
 ```
 
-This is real: the [part about feeds](pages.md#feeds) says that a feed has the newest 20 pages, because the program has
+This is real: the [part about feeds](lists.md#feeds) says that a feed has the newest 20 pages, because the program has
 this line. Add another `[[evidence]]` for each fact. In YAML, it looks like this:
 
 ```yaml
@@ -1087,7 +1101,9 @@ in the program and matches the installed version:
 
 | Before you | Read |
 | --- | --- |
-| Write, move or tag a page, or change `site.toml` | `bloodleaf docs pages` |
+| Write or move a page | `bloodleaf docs pages` |
+| Split a list, or work on tags or a feed | `bloodleaf docs lists` |
+| Change `site.toml` | `bloodleaf docs settings` |
 | Change anything in `templates/` | `bloodleaf docs templates` |
 | Fix a problem by its code, such as `[link-missing]` | `bloodleaf docs errors` |
 | Touch `promises.toml` | `bloodleaf docs promises` |
@@ -1095,7 +1111,7 @@ in the program and matches the installed version:
 | Use `diff`, `trace` or JSON output | `bloodleaf docs commands` |
 | Publish, or set up a site | `bloodleaf docs start` |
 
-A link in it such as `pages.md#tags` means the part "Tags" of `bloodleaf docs pages`.
+A link in it such as `lists.md#tags` means the part "Tags" of `bloodleaf docs lists`.
 
 ## Each change
 

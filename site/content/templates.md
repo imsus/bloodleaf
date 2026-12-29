@@ -137,16 +137,16 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 | --- | --- |
 | `page.title`, `page.url`, `page.path`, `page.draft` | From the page and its file |
 | `page.address` | [Since v0.1.1] The full address, such as `https://example.com/blog/`, when `site.toml` has an `address` |
-| `page.markdown` | [Since v0.2.0] The address of the [Markdown copy](pages.md#markdown-copies), when there is one |
+| `page.markdown` | [Since v0.2.0] The address of the [Markdown copy](settings.md#markdown-copies), when there is one |
 | `page.date` | Text such as `2027-01-31`, or nothing |
-| `page.tags` | [Since v0.3.0] The page's [tags](pages.md#tags), each with `title` and `url` |
+| `page.tags` | [Since v0.3.0] The page's [tags](lists.md#tags), each with `title` and `url` |
 | `page.content` | The page's Markdown as HTML |
 | `page.headings` | [Since v0.8.0] The headings in it, for a [table of contents](#table-of-contents) |
 | `page.extra` | What is under `[extra]` in the page |
 | `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
-| `page.pager` | [Since v0.3.0] For a [split list](pages.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
+| `page.pager` | [Since v0.3.0] For a [split list](lists.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
 | `page.previous`, `page.next` | [Since v0.6.0] The pages [before and after](#previous-and-next) this one in its list, each with `title`, `url` and `date`, or nothing |
-| `page.feed` | [Since v0.3.0] The address of the page's [feed](pages.md#feeds), when it has one |
+| `page.feed` | [Since v0.3.0] The address of the page's [feed](lists.md#feeds), when it has one |
 | `site.title`, `site.language`, `site.extra` | From `site.toml` |
 | `site.address` | [Since v0.1.1] From `site.toml`, or nothing |
 | `site.pages` | All pages, newest first |
@@ -155,7 +155,7 @@ A page uses `templates/page.html`, unless it says `template = "post"` for `templ
 Write addresses inside the site from its top, such as `/style.css` and `{{ page.url }}`. When the site is
 published in a folder, `build` puts that folder before them.
 
-The page of a [tag](pages.md#tags) has the same names. Its `page.content` and `page.extra` are empty, and its
+The page of a [tag](lists.md#tags) has the same names. Its `page.content` and `page.extra` are empty, and its
 `page.pages` has the pages with that tag.
 
 ## Previous and next

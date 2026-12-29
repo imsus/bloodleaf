@@ -12,7 +12,7 @@ echo 'namespace bloodleaf'
 echo
 echo 'priv struct Manual { name: str, about: str, text: str }'
 echo
-pages='start pages templates commands promises evidence errors'
+pages='start pages lists settings templates commands promises evidence errors'
 echo "priv const MANUAL: [Manual; $(echo $pages skill | wc -w | tr -d ' ')] = ["
 for p in $pages; do
   about=$(sed -n 's/^description = "\(.*\)"$/\1/p' "site/content/$p.md" | head -1 | text)
