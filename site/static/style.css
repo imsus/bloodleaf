@@ -7,14 +7,15 @@
   --accent: light-dark(#9c1233, #ff8fa6);
   --code: light-dark(#f4ecef, #251820);
   --leaf: #2a0f1a;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", serif;
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: 1rem; }
+html { scroll-padding-top: 1.5rem; }
 
 body {
-  max-width: 68rem;
+  max-width: 80rem;
   margin: 0 auto;
   padding: 1.25rem clamp(1rem, 4vw, 2rem);
   background: var(--back);
@@ -24,7 +25,7 @@ body {
 }
 
 a { color: var(--accent); text-underline-offset: 0.2em; }
-a:focus-visible, pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+a:focus-visible, pre:focus-visible, summary:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .skip { position: absolute; left: -99rem; }
 .skip:focus { left: 1rem; top: 0.5rem; padding: 0.25rem 0.75rem; background: var(--back); }
 
@@ -50,37 +51,53 @@ pre code { font-size: 1em; }
 table { margin: 1.25rem 0; border-collapse: collapse; }
 th, td { padding: 0.5rem 1.25rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { color: var(--quiet); font-size: 0.9rem; font-weight: 600; }
-td:first-child code { white-space: nowrap; }
+/* The first column only holds names, so they need no box. */
+td:first-child code { padding: 0; background: none; white-space: nowrap; }
 
-nav ul { margin: 0; padding: 0; list-style: none; }
+nav ul, .parts-folded ul { margin: 0; padding: 0; list-style: none; }
+nav p { margin: 0 0 0.25rem; color: var(--quiet); font-size: 0.85rem; font-weight: 600; }
 
-.docs { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 3.5rem; margin-top: 3rem; }
-.docs nav { position: sticky; top: 1.5rem; align-self: start; }
-.docs nav a { display: block; padding: 0.3rem 0; color: var(--quiet); text-decoration: none; }
-.docs nav a:hover { color: var(--accent); }
-.docs nav [aria-current] { color: var(--accent); font-weight: 600; }
-.docs main { max-width: 46rem; }
+.docs { display: grid; grid-template-columns: 11rem minmax(0, 46rem) 13rem; justify-content: space-between; gap: 3rem; margin-top: 3rem; }
+.menu, .parts { position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; }
+/* Room for the outline of a link, which a box that scrolls cuts off. */
+.docs .menu { margin: 0 -6px; padding: 0 6px; }
+.docs .menu div + div { margin-top: 1.5rem; }
+.menu a, .parts a, .parts-folded a { color: inherit; text-decoration: none; }
+.parts a { color: var(--quiet); }
+.docs .menu a { display: block; padding: 0.25rem 0; }
+.menu [aria-current] { color: var(--accent); font-weight: 600; }
+/* Marks the part you are reading, in browsers that can do that without a script. */
+.parts ul { scroll-target-group: auto; }
+.parts a:target-current { color: var(--accent); font-weight: 600; }
+.parts { padding-left: 1.25rem; border-left: 1px solid var(--line); font-size: 0.95rem; line-height: 1.4; }
+.parts a, .parts-folded a { display: block; padding: 0.3rem 0; }
+.parts-folded { display: none; margin: 0 0 1.75rem; border: 1px solid var(--line); border-radius: 8px; }
+.parts-folded summary { padding: 0.6rem 1.15rem; font-weight: 600; cursor: pointer; }
+.parts-folded ul { padding: 0 1.15rem 0.6rem; }
+.parts-folded a { padding: 0.5rem 0; }
+.intro { margin: -0.5rem 0 1.75rem; color: var(--quiet); font-size: 1.2rem; line-height: 1.5; text-wrap: pretty; }
+/* About 70 letters on a line. Code and tables keep the whole width. */
+.docs main > :is(p, ul, ol) { max-width: 38.5rem; }
 /* "Since v0.2.0": the only links that lead to the list of changes. */
 .docs main a[href$="/CHANGELOG.md"] {
-  display: inline-block;
   margin-right: 0.3em;
-  padding: 0.05rem 0.55rem;
-  border: 1px solid currentColor;
-  border-radius: 99px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  line-height: 1.4;
+  color: var(--quiet);
+  font-size: 0.85rem;
   text-decoration: none;
   white-space: nowrap;
 }
 .copy { margin-top: 3.5rem; font-size: 0.95rem; }
+.turn { display: flex; justify-content: space-between; gap: 1.5rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.turn a { font-weight: 600; text-decoration: none; }
+.turn span { display: block; color: var(--quiet); font-size: 0.9rem; font-weight: 400; }
+.turn .on { margin-left: auto; text-align: right; }
 
 .lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 3rem; margin: 4rem 0 4.5rem; }
 .lead h1 { font-size: clamp(2.3rem, 5.4vw, 3.5rem); line-height: 1.08; }
 .lead p { font-size: 1.15rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.75rem; }
-.button { padding: 0.6rem 1.25rem; border-radius: 6px; background: #9c1233; color: #fff; font-weight: 600; text-decoration: none; }
-.button:hover { background: #7d0d28; }
+.button { padding: 0.6rem 1.25rem; border-radius: 6px; background: #9c1233; color: #fff; font-weight: 600; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 120ms ease; }
+.button:active, .copy-code:active { transform: scale(0.97); }
 
 figure { margin: 0; }
 figure pre { margin: 0; padding: 1.4rem 1.5rem; background: var(--leaf); color: #e6d2da; font-size: 0.92rem; }
@@ -92,13 +109,58 @@ figure del { color: #ff9fb2; text-decoration: none; }
 figure ins { color: #a8e0b0; text-decoration: none; }
 figcaption { margin-top: 0.75rem; color: var(--quiet); font-size: 0.95rem; }
 .home .text { max-width: 44rem; }
+.home .menu { position: static; display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; }
+.home .menu a { color: var(--accent); }
+
+/* `copy.js` puts the button there, so it is never there when it can't work. */
+.code { position: relative; margin: 1.25rem 0; }
+.code pre { margin: 0; }
+.copy-code {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--back);
+  color: var(--text);
+  font: 600 0.8rem/1.4 system-ui, sans-serif;
+  cursor: pointer;
+  transition: opacity 120ms ease, transform 160ms var(--ease-out);
+}
+
+/* Easier to hit with a finger than it looks. */
+.copy-code::after { content: ""; position: absolute; inset: -0.45rem; }
 
 footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet); font-size: 0.95rem; }
 
+/* A finger has no hover, and a tap would leave it on. */
+@media (hover: hover) and (pointer: fine) {
+  .menu a, .parts a, .parts-folded a { transition: color 120ms ease; }
+  .menu a:hover, .parts a:hover, .parts-folded a:hover { color: var(--accent); }
+  .turn a:hover, .docs main a[href$="/CHANGELOG.md"]:hover { text-decoration: underline; }
+  .button:hover { background: #7d0d28; }
+  .code:not(:hover) .copy-code:not(:focus-visible, .done) { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button:active, .copy-code:active { transform: none; }
+}
+
+/* No room for a third column. */
+@media (max-width: 75rem) {
+  .docs { grid-template-columns: 11rem minmax(0, 46rem); justify-content: start; }
+  .parts { display: none; }
+  .parts-folded { display: block; }
+}
+
 @media (max-width: 52rem) {
   .docs { grid-template-columns: minmax(0, 1fr); gap: 2rem; margin-top: 1.5rem; }
-  .docs nav { position: static; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
-  .docs nav ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+  /* One row of links, without the names of the groups. */
+  .docs .menu { position: static; display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0 0 1rem; border-bottom: 1px solid var(--line); }
+  .docs .menu div, .docs .menu ul { display: contents; }
+  .docs .menu p { display: none; }
+  .docs .menu a { padding: 0.5rem 0; }
   .lead { grid-template-columns: minmax(0, 1fr); gap: 2rem; margin: 2.5rem 0 3rem; }
 }
 
@@ -109,4 +171,5 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   tr { padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
   td { padding: 0.1rem 0; border: 0; }
   td:first-child { font-weight: 600; }
+  td:first-child code { white-space: normal; }
 }

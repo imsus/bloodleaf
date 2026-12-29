@@ -1,12 +1,28 @@
 @extends('layouts.base')
 
 @section('body')
+@set(parts = page.headings.where('level', 2))
 <div class="docs">
   <x-menu :here="page.url" />
   <main id="main">
     <h1>{{ page.title }}</h1>
+    @isset(page.extra.description)<p class="intro">{{ page.extra.description }}</p>@endisset
+    {{-- One of these two shows, depending on the width of the screen. --}}
+    @if(parts.count() > 2)
+    <details class="parts-folded">
+      <summary>On this page</summary>
+      <x-contents :headings="parts" />
+    </details>
+    @endif
     {{ page.content }}
     @isset(page.markdown)<p class="copy"><a href="{{ page.markdown }}">This page as Markdown</a></p>@endisset
+    <x-turn :here="page.url" />
   </main>
+  @if(parts.count() > 2)
+  <nav class="parts" aria-label="On this page">
+    <p>On this page</p>
+    <x-contents :headings="parts" />
+  </nav>
+  @endif
 </div>
 @endsection

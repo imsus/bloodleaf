@@ -1,0 +1,6 @@
+@props(['headings'])
+<ul>
+  @foreach(headings as heading)
+  <li><a href="{{ heading.url }}">{{ heading.title }}</a></li>
+  @endforeach
+</ul>

@@ -1,0 +1,16 @@
+{{-- The pages before and after this one, in the order of the menu. --}}
+@props(['here'])
+@foreach(site.extra.menu as item)
+@if(item.url == here)
+<nav class="turn" aria-label="Previous and next page">
+  @unless(loop.first)
+  @set(to = site.extra.menu.take(loop.index).last())
+  <a class="back" href="{{ to.url }}"><span>Previous</span> {{ to.name }}</a>
+  @endunless
+  @unless(loop.last)
+  @set(to = site.extra.menu.take(loop.index + 2).last())
+  <a class="on" href="{{ to.url }}"><span>Next</span> {{ to.name }}</a>
+  @endunless
+</nav>
+@endif
+@endforeach

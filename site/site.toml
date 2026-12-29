@@ -9,30 +9,38 @@ highlight = true
 description = "A static site generator that shows what a change does to the finished site."
 source = "https://github.com/imsus/bloodleaf"
 
+# The menu, and the order of "Previous" and "Next".
 [[extra.menu]]
 name = "Get started"
 url = "/start/"
+group = "Start"
 
 [[extra.menu]]
 name = "Pages and settings"
 url = "/pages/"
+group = "Build"
 
 [[extra.menu]]
 name = "Templates"
 url = "/templates/"
+group = "Build"
 
 [[extra.menu]]
 name = "Promises"
 url = "/promises/"
+group = "Check"
 
 [[extra.menu]]
 name = "Evidence"
 url = "/evidence/"
+group = "Check"
 
 [[extra.menu]]
 name = "Commands"
 url = "/commands/"
+group = "Look up"
 
 [[extra.menu]]
 name = "Error codes"
 url = "/errors/"
+group = "Look up"

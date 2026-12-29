@@ -1,8 +1,14 @@
 @props(['here'])
-<nav aria-label="Documentation">
-  <ul>
-    @foreach(site.extra.menu as item)
-    <li><a href="{{ item.url }}"@if(item.url == here) aria-current="page"@endif>{{ item.name }}</a></li>
-    @endforeach
-  </ul>
+<nav class="menu" aria-label="Documentation">
+  @foreach(site.extra.menu.groupBy('group') as group => items)
+  <div>
+    {{-- One link needs no name above it. --}}
+    @if(items.count() > 1)<p>{{ group }}</p>@endif
+    <ul>
+      @foreach(items as item)
+      <li><a href="{{ item.url }}"@if(item.url == here) aria-current="page"@endif>{{ item.name }}</a></li>
+      @endforeach
+    </ul>
+  </div>
+  @endforeach
 </nav>

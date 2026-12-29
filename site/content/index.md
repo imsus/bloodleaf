@@ -22,5 +22,5 @@ Bloodleaf turns Markdown files into plain HTML files. Pages are Markdown, templa
 [Laravel's Blade](templates.md), and the result goes on any host for static files. It is one program with
 nothing else to install, for macOS and Linux, under the MIT license.
 
-It is young. It has no RSS, tags, colours in code or footnotes yet. The
+It is young. It has no footnotes yet. The
 [roadmap](https://github.com/imsus/bloodleaf/blob/main/ROADMAP.md) says what comes when.

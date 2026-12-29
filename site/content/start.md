@@ -10,9 +10,11 @@ description = "Install Bloodleaf, make a site, review a change and publish it."
 Choose your system: `macos-arm64`, `linux-x86_64` or `linux-arm64`. Then download and unpack it:
 
 ```sh
+version=0.9.0
 target=macos-arm64
-curl -fL "https://github.com/imsus/bloodleaf/releases/download/v0.9.0/bloodleaf-0.9.0-$target.tar.gz" | tar -xz
-sudo mv "bloodleaf-0.9.0-$target/bloodleaf" /usr/local/bin/
+releases=https://github.com/imsus/bloodleaf/releases/download
+curl -fL "$releases/v$version/bloodleaf-$version-$target.tar.gz" | tar -xz
+sudo mv "bloodleaf-$version-$target/bloodleaf" /usr/local/bin/
 bloodleaf --version
 ```
 
