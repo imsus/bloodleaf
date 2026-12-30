@@ -72,7 +72,6 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>, move made: Vec<C
         tag_parts.push(split_list(mut g.store, whole, values, t.url, listed, config.tags_per_page, config))
     }
     let address = if config.address is .Some(a) { g.store.text(a.clone()) } else { g.store.null() }
-    let all_tags = g.store.list(tag_list)
     let main_title = g.store.text(config.title.clone())
     let main_extra = extra_value(mut g.store, config.extra)
     let sites: Vec<template.Ref> = []
@@ -90,6 +89,9 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>, move made: Vec<C
         let own: Vec<template.Ref> = []
         for i in order { if pages[i].language == n && !is_not_found(pages[i].path) { own.push(refs[i]) } }
         let list = g.store.list(own)
+        let own_tags: Vec<template.Ref> = []
+        for i in 0..tags.len() { if tags[i].language == n { own_tags.push(tag_list[i]) } }
+        let all_tags = g.store.list(own_tags)
         sites.push(g.store.dict(["title", "language", "url", "address", "extra", "words", "pages", "tags"], [title, codes[n], url, address, extra, words, list, all_tags]))
     }
     g.set("site", sites[0])
@@ -151,7 +153,7 @@ priv fn page_values(mut s: template.Store, p: Page, move made: Content, own: Sho
     let named: Vec<template.Ref> = []
     for t in p.tags {
         let name = s.text(t.clone())
-        let to = s.text(tag_url(t) ?? "")
+        let to = s.text(tag_url(config.home_of(p.language), t) ?? "")
         named.push(s.dict(["title", "url"], [name, to]))
     }
     let tags = s.list(named)
@@ -215,13 +217,30 @@ priv fn heading_values(mut s: template.Store, move headings: Vec<Heading>) -> te
 /// `markdown()` in a template follows the same settings as pages. A function that is kept can't hold values in
 /// Blood, so there is one for each setting, and it gets the words of notes each time.
 priv fn globals_for(config: Config) -> template.Globals {
+    let languages: Vec<template.Language> = []
+    for n in 0..=config.languages.len() { languages.push(prints_in(config, n)) }
     match (config.unsafe_html, config.highlight) {
-        (false, false) => template.Globals.new({ text, words => markdown_html(text, false, words) }, config.notes)
-        (true, false) => template.Globals.new({ text, words => markdown_html(text, true, words) }, config.notes)
-        (false, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, false, words)) }, config.notes)
-        (true, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, true, words)) }, config.notes)
+        (false, false) => template.Globals.new({ text, words => markdown_html(text, false, words) }, languages)
+        (true, false) => template.Globals.new({ text, words => markdown_html(text, true, words) }, languages)
+        (false, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, false, words)) }, languages)
+        (true, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, true, words)) }, languages)
     }
 }
+
+/// What templates print by themselves in a language.
+priv fn prints_in(config: Config, n: u64) -> template.Language {
+    let own = config.dates_of(n)
+    let out = if config.falls_back(n) { template.Language.english(config.notes_of(n)) } else { template.Language { words: config.notes_of(n) } }
+    if !own.months.is_empty() { out.months = own.months.clone() }
+    if !own.short_months.is_empty() { out.short_months = own.short_months.clone() }
+    if !own.days.is_empty() { out.days = own.days.clone() }
+    if !own.short_days.is_empty() { out.short_days = own.short_days.clone() }
+    out.place = "in site.toml under ${config.table_of(n, "dates")}"
+    out
+}
+
+/// The store for a page in this language, with its own `site`.
+priv fn page_store_in(s: Shared, language: u64) -> template.Store { s.globals.page_store_with("site", s.sites[language], language) }
 
 /// Where the copy of a page is, such as `/blog/a/index.md`. A page without text of its own has none, and
 /// neither has the one for addresses that lead nowhere.

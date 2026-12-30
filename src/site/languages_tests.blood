@@ -172,3 +172,110 @@ test "search engines find the translations, but not from later parts of a list" 
         assert built(false) == "" && !page_of("/")?.contains("hreflang")
     }
 }
+
+priv const MONTHS_AND_DAYS: str = """
+
+[languages.id.dates]
+months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+days = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+"""
+
+test "dates have the names of the language of the page" {
+    provide { std.sys.MemFs } {
+        let shown = "@isset(page.date){{ page.date.date('l j F Y') }}@endisset@foreach(page.pages.whereNotNull('date').groupBy('date', 'F') as month => p){{ month }}@endforeach"
+        translated([("site.toml", "$TWO_LANGUAGES$MONTHS_AND_DAYS"), ("templates/page.html", shown)])?
+        std.test.assert_eq("build", built(false), "")
+        std.test.assert_eq("other", page_of("/id/blog/a/")?, "Jumat 1 Januari 2027")
+        std.test.assert_eq("group", page_of("/id/")?, "Januari")
+        std.sys.write_text("site/content/blog/a.md", "+++\ntitle = \"A\"\ndate = 2027-01-03\n+++\n")?
+        assert built(false) == "" && page_of("/blog/a/")? == "Sunday 3 January 2027"
+        // Only a page that needs the names asks for them.
+        std.sys.write_text("site/templates/page.html", "{{ page.date ? page.date.date('D j M') : '' }}")?
+        std.test.assert_eq("missing", built(false), "site/templates/page.html:1:26: this date needs the short names of the days in the language of the page (on the page site/content/id/blog/a.md) [template-value]\n  fix: write them in site.toml under [languages.id.dates], as `short_days`, or use a date in numbers, such as 'd/m/Y'")
+        std.sys.write_text("site/templates/page.html", "{{ page.date ? page.date.date('d/m/Y') : '' }}")?
+        assert built(false) == "" && page_of("/id/blog/a/")? == "01/01/2027"
+    }
+}
+
+test "a site with one language can have its own names, and gets English for the others" {
+    provide { std.sys.MemFs } {
+        example([("site.toml", "title = \"S\"\nlanguage = \"id\"\n[dates]\nshort_days = [\"Sen\", \"Sel\", \"Rab\", \"Kam\", \"Jum\", \"Sab\", \"Min\"]\n"), ("templates/page.html", "{{ page.date ? page.date.date('D j F') : '' }}"), ("content/blog/a.md", "+++\ntitle = \"A\"\ndate = 2027-01-01\n+++\n")])?
+        std.test.assert_eq("build", built(false), "")
+        std.test.assert_eq("page", page_of("/blog/a/")?, "Jum 1 January")
+    }
+}
+
+test "notes have the words of their language, and a missing one stops the build" {
+    provide { std.sys.MemFs } {
+        let note = "+++\ntitle = \"N\"\n+++\nx\n\n> [!TIP]\n> y\n"
+        let files = [("content/about.md", note.clone()), ("content/id/about.md", note), ("templates/page.html", "{{ page.content }}{{ '> [!TIP]\n> z'.markdown() }}")]
+        translated(files.to_vec())?
+        std.test.assert_eq("missing", built(false), "site/content/id/about.md:6:3: there is no word in `id` for the kind of note `tip` [word-missing]\n  fix: add it to site.toml under [languages.id.markdown.notes], such as: tip = \"...\"")
+        std.sys.write_text("site/site.toml", "$TWO_LANGUAGES\n[languages.id.markdown.notes]\ntip = \"Kiat\"\n")?
+        std.test.assert_eq("build", built(false), "")
+        assert page_of("/id/about/")?.split("<strong>Kiat</strong>").len() == 3 && page_of("/about/")?.split("<strong>Tip</strong>").len() == 3
+    }
+}
+
+priv fn tagged_post(title: str, tag: str) -> str { "+++\ntitle = \"$title\"\ndate = 2027-01-01\ntags = [\"$tag\"]\n+++\n" }
+
+test "tags belong to one language" {
+    provide { std.sys.MemFs } {
+        translated([
+            ("content/blog/a.md", tagged_post("A", "Coffee")), ("content/id/blog/a.md", tagged_post("Satu", "coffee")), ("content/id/about.md", tagged_post("Dua", "Teh")),
+            ("templates/tag.html", "{{ site.language }} {{ page.title }} {{ page.url }}@foreach(page.pages as p) {{ p.title }}@endforeach"),
+            ("templates/page.html", "@foreach(site.tags as t)[{{ t.title }} {{ t.url }}]@endforeach|@foreach(page.tags as t)<a href=\"{{ t.url }}\">{{ t.title }}</a>@endforeach"),
+        ])?
+        // The same word in two languages can be written in two ways.
+        std.test.assert_eq("build", built(false), "")
+        std.test.assert_eq("main", page_of("/tags/coffee/")?, "en Coffee /tags/coffee/ A")
+        std.test.assert_eq("other", page_of("/id/tags/coffee/")?, "id coffee /id/tags/coffee/ Satu")
+        std.test.assert_eq("list", page_of("/id/blog/a/")?, "[coffee /id/tags/coffee/][Teh /id/tags/teh/]|<a href=\"/id/tags/coffee/\">coffee</a>")
+        std.test.assert_eq("main list", page_of("/")?, "[Coffee /tags/coffee/]|")
+        std.sys.Fs.remove("site/templates/tag.html")?
+        assert built(false).contains("`/id/tags/coffee/` leads nowhere") && built(false).contains("create site/templates/tag.html")
+    }
+}
+
+test "a feed is in the language of its page" {
+    provide { std.sys.MemFs } {
+        translated([("content/id/index.md", "+++\ntitle = \"Beranda\"\nfeed = \"Kabar\"\n+++\n"), ("content/id/blog/index.md", "+++\ntitle = \"Blog\"\nfeed = \"Tulisan\"\n+++\n"), ("content/index.md", "+++\ntitle = \"Home\"\nfeed = \"News\"\n+++\n")])?
+        std.test.assert_eq("build", built(false), "")
+        let own = std.sys.Fs.read_text("site/public/id/feed.xml")?
+        assert own.contains("<title>Bangau</title>") && own.contains("<language>id</language>") && own.contains("<title>Satu</title>") && !own.contains("<title>A</title>")
+        assert std.sys.Fs.read_text("site/public/id/blog/feed.xml")?.contains("<title>Blog - Bangau</title>")
+        let main = std.sys.Fs.read_text("site/public/feed.xml")?
+        assert main.contains("<title>Heron</title>") && main.contains("<language>en</language>") && !main.contains("Satu")
+    }
+}
+
+test "mistakes in the names for dates and notes" {
+    provide { std.sys.MemFs } {
+        for (settings, wanted) in [
+            ("[dates]\nmonths = [\"Januari\"]\n", "site/site.toml:3:10: `dates.months` must be a list of 12 names, from January to December [wrong-type]"),
+            ("[dates]\nshort_days = [\"a\", \"b\", \"c\", \"d\", \"e\", \"f\", \" \"]\n", "`dates.short_days` must be a list of 7 names, from Monday to Sunday [wrong-type]"),
+            ("[dates]\ndays = 7\n", "`dates.days` must be a list of texts"),
+            ("[dates]\nmonth = []\n", "unknown key `dates.month`"),
+            ("[languages.id.dates]\ndays = []\n", "`languages.id.dates.days` must be a list of 7 names"),
+            ("[languages.id.markdown]\nhighlight = true\n", "unknown key `languages.id.markdown.highlight`"),
+            ("[languages.id.markdown.notes]\ntip = \" \"\n", "`languages.id.markdown.notes.tip` must be a word that readers see"),
+        ] {
+            translated([("templates/page.html", ""), ("templates/components/word.html", ""), ("site.toml", "title = \"S\"\n$settings")])?
+            let out = built(false)
+            std.test.assert_eq(settings, if out.contains(wanted) { wanted } else { out }, wanted)
+        }
+    }
+}
+
+test "dev shows a new word above a note at once" {
+    provide { std.sys.MemFs } {
+        translated([("content/id/about.md", "+++\ntitle = \"N\"\n+++\n> [!TIP]\n> y\n"), ("templates/page.html", "{{ page.content }}")])?
+        let memory = Memory.new()
+        for word in ["Kiat", "Saran"] {
+            std.sys.write_text("site/site.toml", "$TWO_LANGUAGES\n[languages.id.markdown.notes]\ntip = \"$word\"\n")?
+            let again = build_again("site", false, mut memory)
+            assert again.problems.is_empty()
+            for o in again.outputs { if o.path == "id/about/index.html" && o.content is .Text { text } { assert text.contains("<strong>$word</strong>") } }
+        }
+    }
+}

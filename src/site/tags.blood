@@ -4,15 +4,15 @@ namespace bloodleaf
 /// The template that makes the page of a tag.
 priv const TAG_TEMPLATE: str = "tag"
 
-/// All tags, by address. One tag written in two ways is a mistake, because its page can only have one title.
-priv fn find_tags(dir: str, pages: Vec<Page>, mut problems: Vec<Problem>) -> Vec<Tag> {
+/// All tags, by address. Each language has its own. One tag written in two ways is a mistake, because its page can only have one title.
+priv fn find_tags(dir: str, pages: Vec<Page>, config: Config, mut problems: Vec<Problem>) -> Vec<Tag> {
     let out: Vec<Tag> = []
     let known: Map<str, u64> = Map.new()
     for i in 0..pages.len() {
         // Lists leave this one out.
         if is_not_found(pages[i].path) { continue }
         for title in pages[i].tags {
-            let url = tag_url(title) ?? continue
+            let url = tag_url(config.home_of(pages[i].language), title) ?? continue
             if known.get_view(url) is .Some(n) {
                 if out[n].title == title { out[n].pages.push(i); continue }
                 let first = pages[out[n].pages[0]]
@@ -24,7 +24,7 @@ priv fn find_tags(dir: str, pages: Vec<Page>, mut problems: Vec<Problem>) -> Vec
                 continue
             }
             known.insert(url.clone(), out.len())
-            out.push(Tag { title: title.clone(), url, pages: [i] })
+            out.push(Tag { title: title.clone(), url, language: pages[i].language, pages: [i] })
         }
     }
     out.sort_by({ (a: Tag, b: Tag) -> Ordering => a.url.cmp(b.url) })

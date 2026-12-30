@@ -68,7 +68,7 @@ These are about `site.toml`, and about the part at the top of a page.
 | `missing-key` | A setting that is required isn't there |
 | `toml-syntax` | This isn't correct TOML |
 | `unknown-key` | There is no setting with this name. Your own go under `[extra]` |
-| `word-missing` | [Since v0.13.0] A word in `[words]` has no translation, or is only in another language |
+| `word-missing` | [Since v0.13.0] A word in `[words]`, or the word above a kind of note, has no translation. Or a word is only in another language |
 | `wrong-type` | The value is of the wrong kind, such as text where `true` or `false` belongs, or a `date` that isn't like `2027-01-31` or `2027-01-31 10:00`, or a day or time that doesn't exist |
 
 ## Templates

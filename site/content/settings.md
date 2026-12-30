@@ -145,6 +145,7 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 | `markdown.copies` | [Since v0.2.0] `true` also publishes each page as Markdown |
 | `markdown.highlight` | [Since v0.4.0] `true` prepares code blocks for colours |
 | `markdown.diagrams` | [Since v0.12.0] `true` draws code blocks in the language `mermaid`. See [Diagrams](markdown.md#diagrams) |
+| `dates` | [Since v0.13.0] The names of months and days. See [Dates](methods.md#dates) |
 | `markdown.notes` | [Since v0.12.0] The words above notes. See [Changing the words](markdown.md#changing-the-words) |
 | `markdown.unsafe_html` | `true` allows HTML and every kind of link in Markdown |
 
@@ -153,3 +154,4 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 [Since v0.3.0]: changelog.md#v0.3.0
 [Since v0.4.0]: changelog.md#v0.4.0
 [Since v0.12.0]: changelog.md#v0.12.0
+[Since v0.13.0]: changelog.md#v0.13.0

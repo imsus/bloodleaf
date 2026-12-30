@@ -103,7 +103,10 @@ priv fn load_pages(root: str, mut site: Site, mut memory: Memory) needs { std.sy
         }
     }
     // Pages that were kept can come from a time with other languages.
-    if site.config is .Some(c) { for i in 0..site.pages.len() { site.pages[i].language = c.language_of(site.pages[i].path) } }
+    if site.config is .Some(c) {
+        for i in 0..site.pages.len() { site.pages[i].language = c.language_of(site.pages[i].path) }
+        for p in site.pages { check_note_words(std.path.join(root, p.path), p, c, mut site.problems) }
+    }
 }
 
 /// `templates/layouts/post.html` is called `layouts.post`.
@@ -212,6 +215,8 @@ pub struct Tag {
     /// As pages write it.
     pub title: str,
     pub url: str,
+    /// As in `Page.language`. The same word in two languages is two tags.
+    pub language: u64,
     /// Places in `Site.pages`, by path.
     pub pages: Vec<u64>,
 }

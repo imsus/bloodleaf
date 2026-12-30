@@ -28,6 +28,33 @@ pub struct Store {
     priv traced: bool,
     /// Place of a name in the globals, and what this page sees there.
     priv instead: Option<(u64, Ref)> = .None,
+    /// Place in `Globals.languages`.
+    priv language: u64 = 0,
+}
+
+/// What a template prints by itself in the language of a page.
+pub struct Language {
+    /// The words that `Globals.markdown` gets.
+    pub words: Vec<str>,
+    /// From January on. A list is empty when nobody said the names.
+    pub months: Vec<str> = [],
+    pub short_months: Vec<str> = [],
+    /// From Monday on.
+    pub days: Vec<str> = [],
+    pub short_days: Vec<str> = [],
+    /// Where to write names that are missing, for the fix of a problem.
+    pub place: str = "",
+}
+
+/// With the names in English.
+pub fn Language.english(words: Vec<str>) -> Language {
+    Language {
+        words: words.clone(),
+        months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+        short_months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        short_days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    }
 }
 
 /// Data that all pages share. Build it once, then render many pages from it at the same time.
@@ -35,21 +62,22 @@ pub struct Globals {
     pub store: Store,
     priv names: Vec<str>,
     priv values: Vec<Ref>,
-    /// Makes HTML that is safe to print, for `markdown()`. It gets `words` each time.
+    /// Makes HTML that is safe to print, for `markdown()`. It gets the words of the language each time.
     priv markdown: fn(str, Vec<str>) -> str,
-    priv words: Vec<str>,
+    priv languages: Vec<Language>,
 }
 
-pub fn Globals.new(markdown: fn(str, Vec<str>) -> str, words: Vec<str>) -> Globals { Globals { markdown, words: words.clone(), store: Store { first: 0, items: [], traced: false }, names: [], values: [] } }
+pub fn Globals.new(markdown: fn(str, Vec<str>) -> str, move languages: Vec<Language>) -> Globals requires !languages.is_empty() { Globals { markdown, languages, store: Store { first: 0, items: [], traced: false }, names: [], values: [] } }
 
 pub fn Globals.set(mut g: Globals, name: str, value: Ref) { g.names.push(name.clone()); g.values.push(value) }
 
 /// The store for one page. It can refer to values in `g`.
 pub fn Globals.page_store(g: Globals) -> Store { Store { first: g.store.items.len(), items: [], traced: false } }
 
-/// The same, for a page where the global `name` is `value`.
-pub fn Globals.page_store_with(g: Globals, name: str, value: Ref) -> Store {
+/// The same, for a page in another language, where the global `name` is `value`.
+pub fn Globals.page_store_with(g: Globals, name: str, value: Ref, language: u64) -> Store requires language < g.languages.len() {
     let s = g.page_store()
+    s.language = language
     if find_key(g.names, name) is .Some(at) { s.instead = .Some((at, value)) }
     s
 }

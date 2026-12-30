@@ -90,7 +90,7 @@ priv fn grouped(g: Globals, mut s: State, items: Vec<Ref>, found: Vec<Option<Ref
     let places: Map<str, u64> = Map.new()
     for i in 0..items.len() {
         let key = label(g, s, found[i], "groupBy", at)?
-        if !format.is_empty() && found[i] is .Some(_) { key = date(key, format, at)? }
+        if !format.is_empty() && found[i] is .Some(_) { key = date(key, format, g.languages[s.page.language], at)? }
         let place = places.get_str(key) ?? keys.len()
         if place == keys.len() { places.insert(key.clone(), place); keys.push(key); groups.push([]) }
         groups[place].push(items[i])

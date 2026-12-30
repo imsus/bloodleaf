@@ -17,6 +17,7 @@ pub struct Config {
     /// How many pages the page of a tag lists.
     pub tags_per_page: Option<u64>,
     /// What readers see above each kind of note, in the order of `note_words`.
+    /// A word is empty when it's missing in a language that isn't English.
     pub notes: Vec<str>,
     pub extra: Option<toml.Value>,
     /// Words that templates show, in the main language. All of them are texts.
@@ -25,7 +26,20 @@ pub struct Config {
     pub languages: Vec<Language> = [],
     /// What the main language calls itself. Only there when the site has others.
     pub language_name: str = "",
+    pub dates: DateNames = DateNames.none(),
 }
+
+/// Names for dates in templates. A list is empty when `site.toml` doesn't have it.
+pub struct DateNames {
+    /// From January on.
+    pub months: Vec<str>,
+    pub short_months: Vec<str>,
+    /// From Monday on.
+    pub days: Vec<str>,
+    pub short_days: Vec<str>,
+}
+
+pub fn DateNames.none() -> DateNames { DateNames { months: [], short_months: [], days: [], short_days: [] } }
 
 /// A language besides the main one. Its pages are in the folder of `content/` that has its code as a name.
 pub struct Language {
@@ -37,6 +51,9 @@ pub struct Language {
     pub extra: Option<toml.Value>,
     /// The same names as in `Config.words`.
     pub words: Option<toml.Value>,
+    /// As in `Config.notes`.
+    pub notes: Vec<str>,
+    pub dates: DateNames,
     pub at: Option<Position>,
 }
 
@@ -49,11 +66,15 @@ pub fn note_words() -> Vec<str> { ["Note", "Tip", "Important", "Warning", "Cauti
 /// `.None` means `text` isn't valid TOML. Other problems still give a usable value.
 pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<Config> {
     let f = Fields.parse(file, text, bom_len(text), text.len, mut problems)?
-    f.reject_unknown(["title", "language", "address", "markdown.unsafe_html", "markdown.copies", "markdown.highlight", "markdown.diagrams", "markdown.notes.note", "markdown.notes.tip", "markdown.notes.important", "markdown.notes.warning", "markdown.notes.caution", "tags.per_page", "extra", "words", "languages"], mut problems)
+    f.reject_unknown(["title", "language", "address", "markdown.unsafe_html", "markdown.copies", "markdown.highlight", "markdown.diagrams", "markdown.notes.note", "markdown.notes.tip", "markdown.notes.important", "markdown.notes.warning", "markdown.notes.caution", "tags.per_page", "dates.months", "dates.short_months", "dates.days", "dates.short_days", "extra", "words", "languages"], mut problems)
     let words = words_in(f, ["words"], mut problems)
+    let title = f.required_text(["title"], mut problems)
+    let language = f.text(["language"], mut problems) ?? "en"
     .Some(Config {
-        title: f.required_text(["title"], mut problems),
-        language: f.text(["language"], mut problems) ?? "en",
+        title,
+        notes: note_words_in(f, ["markdown", "notes"], is_english(language) || !has_others(f, language), mut problems),
+        dates: date_names_in(f, ["dates"], mut problems),
+        language,
         language_name: main_name(f, mut problems),
         languages: languages_in(f, words, mut problems),
         words,
@@ -63,7 +84,6 @@ pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<
         highlight: f.flag(["markdown", "highlight"], mut problems),
         diagrams: f.flag(["markdown", "diagrams"], mut problems),
         tags_per_page: f.count(["tags", "per_page"], mut problems),
-        notes: note_words_in(f, mut problems),
         extra: f.table(["extra"], mut problems),
     })
 }
@@ -86,7 +106,7 @@ priv fn languages_in(f: Fields, words: Option<toml.Value>, mut problems: Vec<Pro
             continue
         }
         if e.value is .Table { .. } {
-            f.reject_unknown_in(e.value, path, ["$name.name", "$name.title", "$name.extra", "$name.words"].to_vec().view_of(), mut problems)
+            f.reject_unknown_in(e.value, path, ["$name.name", "$name.title", "$name.extra", "$name.words", "$name.dates.months", "$name.dates.short_months", "$name.dates.days", "$name.dates.short_days", "$name.markdown.notes.note", "$name.markdown.notes.tip", "$name.markdown.notes.important", "$name.markdown.notes.warning", "$name.markdown.notes.caution"].to_vec().view_of(), mut problems)
         } else { f.wrong_type(path.view_of(), "a table", mut problems); continue }
         let own = words_in(f, ["languages", e.key.clone(), "words"].to_vec().view_of(), mut problems)
         compare_words(f, e.key, words, own, mut problems)
@@ -96,6 +116,8 @@ priv fn languages_in(f: Fields, words: Option<toml.Value>, mut problems: Vec<Pro
             title: f.text(["languages", e.key.clone(), "title"].to_vec().view_of(), mut problems),
             extra: f.table(["languages", e.key.clone(), "extra"].to_vec().view_of(), mut problems),
             words: own,
+            notes: note_words_in(f, ["languages", e.key.clone(), "markdown", "notes"], is_english(e.key), mut problems),
+            dates: date_names_in(f, ["languages", e.key.clone(), "dates"], mut problems),
             at,
         })
     }
@@ -106,7 +128,6 @@ priv fn languages_in(f: Fields, words: Option<toml.Value>, mut problems: Vec<Pro
 /// All else about the main language is at the top of the file.
 priv fn main_name(f: Fields, mut problems: Vec<Problem>) -> str {
     let main = f.text(["language"], mut []) ?? "en"
-    let .Some(.Table { entries }) = f.find(["languages"]) else { return "" }
     let path = ["languages", main.clone()].to_vec()
     if f.find(path.view_of()) is .Some(own) {
         if !(own is .Table { .. }) { f.wrong_type(path.view_of(), "a table", mut problems); return "" }
@@ -123,9 +144,15 @@ priv fn main_name(f: Fields, mut problems: Vec<Problem>) -> str {
         }
     }
     // Only a menu for languages needs it.
-    if !entries.any({ e => e.key != main }) { return "" }
+    if !has_others(f, main) { return "" }
     language_name(f, main, mut problems)
 }
+
+/// Whether the site has a language besides `main`.
+priv fn has_others(f: Fields, main: str) -> bool { f.find(["languages"]) is .Some(.Table { entries }) && entries.any({ e => e.key != main }) }
+
+/// Bloodleaf's own words are in English.
+priv fn is_english(code: str) -> bool { code.lower() == "en" || code.lower().starts_with("en-") }
 
 priv fn language_name(f: Fields, code: str, mut problems: Vec<Problem>) -> str {
     let path = ["languages", code.clone(), "name"].to_vec()
@@ -205,10 +232,47 @@ pub fn Config.name_of(c: Config, language: u64) -> str { if language == 0 { c.la
 /// Where the pages of a language start.
 pub fn Config.home_of(c: Config, language: u64) -> str { if language == 0 { "/" } else { "/${c.code_of(language)}/" } }
 
-priv fn note_words_in(f: Fields, mut problems: Vec<Problem>) -> Vec<str> {
+/// Whether English is right when a language has no words of its own. A site with one language always
+/// got English, so there it stays.
+pub fn Config.falls_back(c: Config, language: u64) -> bool { c.languages.is_empty() || is_english(c.code_of(language)) }
+
+pub fn Config.title_of(c: Config, language: u64) -> str { if language == 0 { c.title.clone() } else { c.languages[language - 1].title.clone() ?? c.title.clone() } }
+
+pub fn Config.notes_of(c: Config, language: u64) -> Vec<str> { if language == 0 { c.notes.clone() } else { c.languages[language - 1].notes.clone() } }
+
+pub fn Config.dates_of(c: Config, language: u64) -> DateNames { if language == 0 { c.dates.clone() } else { c.languages[language - 1].dates.clone() } }
+
+/// The table in `site.toml` that holds `name` for a language, such as `[languages.id.dates]`.
+pub fn Config.table_of(c: Config, language: u64, name: str) -> str { if language == 0 { "[$name]" } else { "[languages.${c.code_of(language)}.$name]" } }
+
+/// Twelve months and seven days, or none.
+priv fn date_names_in(f: Fields, table: Vec<str>, mut problems: Vec<Problem>) -> DateNames {
+    DateNames {
+        months: names_for(f, table, "months", 12, mut problems), short_months: names_for(f, table, "short_months", 12, mut problems),
+        days: names_for(f, table, "days", 7, mut problems), short_days: names_for(f, table, "short_days", 7, mut problems),
+    }
+}
+
+/// All `count` of them, or none.
+priv fn names_for(f: Fields, table: Vec<str>, key: str, count: u64, mut problems: Vec<Problem>) -> Vec<str> {
+    let path = table.clone()
+    path.push(key.clone())
+    let before = problems.len()
+    let all = f.texts(path.view_of(), mut problems)
+    if f.find(path.view_of()) is .None || problems.len() > before { return [] }
+    if all.len() == count && !all.any({ x => x.trim().is_empty() }) { return all }
+    f.wrong_type(path.view_of(), if count == 12 { "a list of 12 names, from January to December" } else { "a list of 7 names, from Monday to Sunday" }, mut problems)
+    []
+}
+
+/// Without `english`, a word that isn't there stays empty.
+priv fn note_words_in(f: Fields, table: Vec<str>, english: bool, mut problems: Vec<Problem>) -> Vec<str> {
     let words = note_words()
     for i in 0..words.len() {
-        let path = ["markdown", "notes", NOTE_KINDS[i]]
+        if !english { words[i] = "" }
+        let to = table.clone()
+        to.push(NOTE_KINDS[i].clone())
+        let path = to.view_of()
         let word = f.text(path, mut problems) ?? continue
         if word.trim().is_empty() { f.wrong_type(path, "a word that readers see above the note", mut problems) } else { words[i] = word.trim().clone() }
     }

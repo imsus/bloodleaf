@@ -74,7 +74,16 @@ then gets the year and its posts:
 {{-- Sunday 31 January 2027 --}}
 ```
 
-To show a letter as it is, put a backslash before it. The names of days and months are in English.
+To show a letter as it is, put a backslash before it.
+
+[Since v0.13.0] The names of days and months are in English, unless `site.toml` has others. `months` starts with January, and
+`days` with Monday. For `M` and `D`, add `short_months` and `short_days`:
+
+```toml
+[dates]
+months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+days = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+```
 
 | Letter | Gives |
 | --- | --- |
@@ -526,3 +535,4 @@ Tells whether a name is there:
 ```
 
 [Since v0.8.0]: changelog.md#v0.8.0
+[Since v0.13.0]: changelog.md#v0.13.0

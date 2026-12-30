@@ -32,14 +32,14 @@ priv fn add_feeds(mut out: Vec<Output>, site: Site, config: Config, urls: Map<st
 /// Has no time of its own, so that the same site gives the same bytes.
 priv fn feed(p: Page, about: str, items: Vec<Page>, config: Config, address: str, urls: Map<str, str>) -> str {
     let out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n"
-    let title = if p.url == "/" { config.title.clone() } else { "${p.title} - ${config.title}" }
+    let title = if p.url == config.home_of(p.language) { config.title_of(p.language) } else { "${p.title} - ${config.title_of(p.language)}" }
     out.push("<title>${xml(title)}</title>\n<link>${web_address(address, p.url)}</link>\n<description>${xml(about)}</description>\n")
-    out.push("<language>${xml(config.language)}</language>\n")
+    out.push("<language>${xml(config.code_of(p.language))}</language>\n")
     out.push("<atom:link href=\"${web_address(address, "${p.url}$FEED")}\" rel=\"self\" type=\"application/rss+xml\"/>\n")
     for x in items {
         let to = web_address(address, x.url)
         out.push("<item>\n<title>${xml(x.title)}</title>\n<link>$to</link>\n<guid>$to</guid>\n<pubDate>${feed_date(x.date ?? "", x.moment)}</pubDate>\n")
-        let html = resolve_links(markdown_html(x.body, config.unsafe_html, config.notes), x.path, urls)
+        let html = resolve_links(markdown_html(x.body, config.unsafe_html, config.notes_of(x.language)), x.path, urls)
         if !html.trim().is_empty() { out.push("<description>${xml(with_full_addresses(html, x.url, address))}</description>\n") }
         out.push("</item>\n")
     }

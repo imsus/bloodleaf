@@ -49,7 +49,7 @@ priv fn found_at(site: Site, shared: Shared, t: template.Traced, config: Config,
         for o in origins {
             if o.path.len() == 1 && o.path[0] == "content" {
                 let page = site.pages[o.page ?? 0]
-                let line = markdown_line(page.body, solid_before(t.html[t.parts[part].start..t.parts[part].end], at - t.parts[part].start), config.unsafe_html, config.notes, config.diagrams)
+                let line = markdown_line(page.body, solid_before(t.html[t.parts[part].start..t.parts[part].end], at - t.parts[part].start), config.unsafe_html, config.notes_of(page.language), config.diagrams)
                 add_source(mut sources, .Some(page.body_line + line), o.file)
             } else { add_source(mut sources, o.line(), o.file) }
         }

@@ -247,6 +247,7 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 | `markdown.copies` | `true` also publishes each page as Markdown |
 | `markdown.highlight` | `true` prepares code blocks for colours |
 | `markdown.diagrams` | `true` draws code blocks in the language `mermaid`. See [Diagrams](markdown.md#diagrams) |
+| `dates` | The names of months and days. See [Dates](methods.md#dates) |
 | `markdown.notes` | The words above notes. See [Changing the words](markdown.md#changing-the-words) |
 | `markdown.unsafe_html` | `true` allows HTML and every kind of link in Markdown |
 
@@ -2067,7 +2068,16 @@ then gets the year and its posts:
 {{-- Sunday 31 January 2027 --}}
 ```
 
-To show a letter as it is, put a backslash before it. The names of days and months are in English.
+To show a letter as it is, put a backslash before it.
+
+The names of days and months are in English, unless `site.toml` has others. `months` starts with January, and
+`days` with Monday. For `M` and `D`, add `short_months` and `short_days`:
+
+```toml
+[dates]
+months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+days = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+```
 
 | Letter | Gives |
 | --- | --- |
@@ -3606,7 +3616,7 @@ These are about `site.toml`, and about the part at the top of a page.
 | `missing-key` | A setting that is required isn't there |
 | `toml-syntax` | This isn't correct TOML |
 | `unknown-key` | There is no setting with this name. Your own go under `[extra]` |
-| `word-missing` | A word in `[words]` has no translation, or is only in another language |
+| `word-missing` | A word in `[words]`, or the word above a kind of note, has no translation. Or a word is only in another language |
 | `wrong-type` | The value is of the wrong kind, such as text where `true` or `false` belongs, or a `date` that isn't like `2027-01-31` or `2027-01-31 10:00`, or a day or time that doesn't exist |
 
 ## Templates

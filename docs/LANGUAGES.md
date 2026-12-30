@@ -1,6 +1,6 @@
 # Languages (0.13)
 
-The design. **Built so far:** steps 1 and 2.
+The design. **Built so far:** steps 1, 2 and 3.
 
 ## The idea
 
@@ -49,7 +49,7 @@ Folders have the same name in every language: `/id/blog/`, and not `/id/tulisan/
 | `site.words` | Its own. New |
 | `site.extra` | Its own settings on top of the main ones. A list is replaced as a whole |
 | `site.pages` | Its own pages |
-| `site.tags` | Its own tags (step 3) |
+| `site.tags` | Its own tags |
 
 **Words are strict, and `extra` isn't.** A word without a translation stops the build. Hugo shows the word of the main
 language instead, and then nobody notices. `extra` also holds things that are the same everywhere, such as a picture, so what is
@@ -70,12 +70,34 @@ without translations has no menu. `label` changes "Languages", which screen read
 `<x-head>` adds a link to each translation for search engines. Those only count with a full address, so a site without
 `address` gets none. Later parts of a long list get none either, because they have no fixed partner in another language.
 
+## Dates, notes, tags and feeds
+
+The settings for a language have the same names as those at the top:
+
+```toml
+[languages.id.dates]
+months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+days = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+
+[languages.id.markdown.notes]
+tip = "Kiat"
+```
+
+- **Nothing is missing in silence.** When a page needs the name of a month or the word above a note and its language has none, the
+  build stops. Nobody has to add names that no page uses. English is built in. A site with one language gets English for what
+  it leaves out, as before.
+- **Bloodleaf has no names for other languages**, because nobody here could check them all. Some languages also write a
+  month in another way after a day, and only the site knows which of the two it needs.
+- **Tags belong to one language.** `Kopi` is at `/id/tags/kopi/`. The same word in two languages is two tags, and they aren't linked.
+- **A feed** has the title and the code of its language.
+
+One thing is left: a note inside `markdown()` in a template gets the English word when its language has none.
+
 ## Steps
 
 1. **Settings, folders and `site` for each language.** **Built.**
 2. **Translations.** `page.translations`, `<x-languages>` for a menu, and links between translations in `<x-head>`. **Built.**
-3. **Dates, notes, tags and feeds.** Names of months and days, words above notes, and tags and feeds of its own. Until then, tags of all
-   languages are in one list, and a feed names the main language.
+3. **Dates, notes, tags and feeds.** Names of months and days, words above notes, and tags and feeds of its own. **Built.**
 4. **`check` and `diff`.** `check` counts the pages that are translated. `diff` names a page that changed when its translations didn't, so
    that a new price doesn't stay old in another language.
 5. **Documentation**, an example, and the skill for AI agents.

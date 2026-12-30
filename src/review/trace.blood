@@ -37,7 +37,7 @@ pub fn trace(dir: str, what: str, text: Option<str>, drafts: bool, mut problems:
     for o in outputs { if o.is_page() && o.path == page_file(page.url) { out.files = o.inputs.clone() } }
     out.page = .Some(page.url.clone())
     let .Some(wanted) = text else { return out }
-    let traced = try { site.templates.trace(page.template, shared.globals, shared.globals.page_store_with("site", page.site), ["page"], [page.values])? }
+    let traced = try { site.templates.trace(page.template, shared.globals, page_store_in(shared, page.language), ["page"], [page.values])? }
         catch { e => { problems.push(template_problem(e)); return out } }
     let needle = one_line(wanted)
     out.found = readable(site, config, shared, traced, needle)

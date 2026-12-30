@@ -125,7 +125,7 @@ priv fn check_must_not_say(site: Site, config: Config, shared: Shared, file: str
 /// Where the text is written that this page shows, once for each place.
 priv fn written_at(site: Site, config: Config, shared: Shared, job: Job, text: str) -> Vec<(str, Option<u64>)> needs { std.sys.Fs } {
     let out: Vec<(str, Option<u64>)> = []
-    let traced = try { site.templates.trace(job.template, shared.globals, shared.globals.page_store_with("site", job.site), ["page"], [job.values])? } catch {
+    let traced = try { site.templates.trace(job.template, shared.globals, page_store_in(shared, job.language), ["page"], [job.values])? } catch {
         // The page was printed before, so this can only be a mistake of ours. The page still names the right file.
         template.Error { .. } => return [(job.source.clone(), .None)]
     }

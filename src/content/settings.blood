@@ -40,10 +40,10 @@ priv fn page_fields(file: str, text: str, split: Split, mut problems: Vec<Proble
     if split.yaml { Fields.parse_yaml(file, text, split.start, split.end, mut problems) } else { Fields.parse(file, text, split.start, split.end, mut problems) }
 }
 
-/// `Static sites` is `/tags/static-sites/`. `.None` when it can't be used in a URL.
-priv fn tag_url(title: str) -> Option<str> {
+/// `Static sites` is `/tags/static-sites/` when `home` is `/`. `.None` when it can't be used in a URL.
+priv fn tag_url(home: str, title: str) -> Option<str> {
     let name = title.lower().replace(" ", "-")
-    if is_url_part(name) { .Some("/tags/$name/") } else { .None }
+    if is_url_part(name) { .Some("${home}tags/$name/") } else { .None }
 }
 
 /// The tags of one page, each once. Blanks around a tag and between its words count as one space.
@@ -53,7 +53,7 @@ priv fn page_tags(f: Fields, mut problems: Vec<Problem>) -> Vec<str> {
         let words: Vec<str> = []
         for w in raw.replace("\t", " ").replace("\n", " ").split(" ") { if !w.is_empty() { words.push(w.clone()) } }
         let title = std.text.join(words, " ")
-        if tag_url(title) is .None {
+        if tag_url("/", title) is .None {
             problems.push(Problem {
                 code: "bad-tag", file: f.file.clone(), at: f.value_at(["tags"]),
                 message: if title.is_empty() { "a tag is empty" } else { "the tag `$title` can't be used in a URL" },

@@ -25,7 +25,7 @@ priv fn on_text(g: Globals, mut s: State, text: str, is_html: bool, name: str, a
         "after" => { let part = wanted_text(g, s, args[0], name, at)?; try { text.split_once(part)?.after.clone() } catch { std.NotFound { .. } => text.clone() } }
         "startsWith" => { let yes = text.starts_with(wanted_text(g, s, args[0], name, at)?); return .Some(s.page.bool(yes)) }
         "endsWith" => { let yes = text.ends_with(wanted_text(g, s, args[0], name, at)?); return .Some(s.page.bool(yes)) }
-        "markdown" => { let make = g.markdown; return .Some(s.page.html(make(text, g.words).clone())) }
+        "markdown" => { let make = g.markdown; return .Some(s.page.html(make(text, g.languages[s.page.language].words).clone())) }
         "explode" => {
             let parts: Vec<Ref> = []
             for part in text.split(wanted_text(g, s, args[0], name, at)?) { parts.push(s.page.text(part.clone())) }

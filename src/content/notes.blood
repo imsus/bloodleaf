@@ -39,6 +39,22 @@ priv fn first_line(batch: md.Batch, text: md.Span) -> (str, md.Span) {
 
 priv fn note_mark(i: u64) -> str { "\u{FDEF}nq$i\u{FDEF}" }
 
+/// Readers of another language would get an English word, and nobody else would notice.
+priv fn check_note_words(file: str, p: Page, c: Config, mut problems: Vec<Problem>) {
+    if c.falls_back(p.language) || !p.body.contains("[!") { return }
+    let words = c.notes_of(p.language)
+    if !words.any({ w => w.is_empty() }) { return }
+    for n in our_syntax(p.body, c.unsafe_html).notes {
+        if !words[n.kind].is_empty() { continue }
+        let at = position(p.body, n.start)
+        problems.push(Problem {
+            code: "word-missing", file: file.clone(), at: .Some(Position { line: p.body_line + at.line - 1, column: at.column }),
+            message: "there is no word in `${c.code_of(p.language)}` for the kind of note `${NOTE_KINDS[n.kind]}`",
+            fix: .Some("add it to site.toml under ${c.table_of(p.language, "markdown.notes")}, such as: ${NOTE_KINDS[n.kind]} = \"...\""),
+        })
+    }
+}
+
 /// Turns each quote with a mark into a note.
 priv fn with_notes(html: str, notes: Vec<NoteMark>, words: Vec<str>) -> str {
     let out = ""
@@ -49,7 +65,7 @@ priv fn with_notes(html: str, notes: Vec<NoteMark>, words: Vec<str>) -> str {
         let before = parts.before.strip_suffix("<blockquote>\n<p>") ?? { out.push(parts.before); out.push("[!${NOTE_KINDS[kind].upper()}]"); rest = parts.after.clone(); continue }
         out.push(before)
         // Readers of a feed see it without the CSS of the site, so the word stands out by itself.
-        out.push("<div role=\"note\" data-note=\"${NOTE_KINDS[kind]}\">\n<p><strong>${escaped_code(words[kind])}</strong></p>\n")
+        out.push("<div role=\"note\" data-note=\"${NOTE_KINDS[kind]}\">\n<p><strong>${escaped_code(if words[kind].is_empty() { note_words()[kind].clone() } else { words[kind].clone() })}</strong></p>\n")
         let after = with_note_end(parts.after)
         // The text can start with a list, for example. Then the mark was alone in its paragraph.
         rest = if after.starts_with("</p>\n") { after["</p>\n".len..after.len].clone() } else { "<p>${after.trim_start()}" }

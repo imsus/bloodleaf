@@ -69,7 +69,7 @@ priv fn call(g: Globals, mut s: State, base: Term, name: str, args: Vec<Term>, a
             "limit" => { let n = amount(a, at)?; let out = limit(text, n); return s.page.text(out) }
             "count" => { let n = std.text.char_count(text).to_i64(); return s.page.int(n) }
             "contains" => if a is .Str { text: part } { let yes = text.contains(part); return s.page.bool(yes) }
-            "date" => if a is .Str { text: format } { let out = date(text, format, at)?; return s.page.text(out) }
+            "date" => if a is .Str { text: format } { let out = date(text, format, g.languages[s.page.language], at)?; return s.page.text(out) }
             _ => {}
         }
         .Dict { keys, .. } => match name {
@@ -146,7 +146,7 @@ priv fn limit(text: str, count: u64) -> str {
 }
 
 /// Letters as in PHP: `j F Y` gives `31 January 2027`. A backslash keeps a letter as it is.
-priv fn date(text: str, format: str, at: u64) -> str fails { Fault } {
+priv fn date(text: str, format: str, names: Language, at: u64) -> str fails { Fault } {
     let d = try { std.time.parse_date(text)? } catch { std.Malformed { .. } => fail bad_value(at, "`$text` is not a date", "dates look like 2027-01-31") }
     let iso: str = std.time.format_date(d)
     let out = ""
@@ -161,10 +161,10 @@ priv fn date(text: str, format: str, at: u64) -> str fails { Fault } {
             'd' => iso[8..10].clone()
             'n' => if iso[5..6] == "0" { iso[6..7].clone() } else { iso[5..7].clone() }
             'j' => if iso[8..9] == "0" { iso[9..10].clone() } else { iso[8..10].clone() }
-            'F' => std.time.month_long(d.month)
-            'M' => std.time.month_short(d.month)
-            'l' => std.time.weekday_long(std.time.weekday(d))
-            'D' => std.time.weekday_short(std.time.weekday(d))
+            'F' => date_name(names.months, d.month.to_u64() - 1, names, "months", at)?
+            'M' => date_name(names.short_months, d.month.to_u64() - 1, names, "short_months", at)?
+            'l' => date_name(names.days, day_of_week(d), names, "days", at)?
+            'D' => date_name(names.short_days, day_of_week(d), names, "short_days", at)?
             '\\' => ""
             other => {
                 if is_letter(other) && other != '_' { fail bad_value(at, "`${text_byte(other)}` is not a part of a date", "use d, j, D, l, m, n, M, F, y or Y, and a backslash before other letters") }
@@ -183,6 +183,17 @@ priv fn date(text: str, format: str, at: u64) -> str fails { Fault } {
     }
     out.push(format[from..format.len])
     out
+}
+
+/// Counts from Monday, which is 0.
+priv fn day_of_week(d: std.time.Date) -> u64 {
+    match std.time.weekday(d) { .Mon => 0, .Tue => 1, .Wed => 2, .Thu => 3, .Fri => 4, .Sat => 5, .Sun => 6 }
+}
+
+priv fn date_name(all: Vec<str>, n: u64, names: Language, key: str, at: u64) -> str fails { Fault } {
+    if n < all.len() { return all[n].clone() }
+    let what = if key.ends_with("months") { "months" } else { "days" }
+    fail bad_value(at, "this date needs ${if key.starts_with("short") { "the short names" } else { "the names" }} of the $what in the language of the page", "write them ${names.place}, as `$key`, or use a date in numbers, such as 'd/m/Y'")
 }
 
 /// Defaults for attributes. Classes are added up, and for the rest what was given wins.
