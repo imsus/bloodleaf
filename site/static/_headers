@@ -1,0 +1,12 @@
+# How long browsers may keep a file, for Cloudflare Pages. Without a rule, they ask each time, which is right for pages.
+# After a publish, someone can get an old script once more, so a page has to work with the one before it.
+/page.js
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+/search.js
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+/leaf.svg
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+/film.jpg
+  Cache-Control: public, max-age=86400
+/film.mp4
+  Cache-Control: public, max-age=86400
