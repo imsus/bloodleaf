@@ -17,6 +17,10 @@ document.querySelector('.bar-menu')?.addEventListener('toggle', (e) => {
   if (e.target.open && here) list.scrollTop = here.offsetTop - list.clientHeight / 2
 })
 
+// Counts how often the install command is copied, with the button or by hand. `owleeEvent` is only there where visits are counted.
+const countInstall = (text) => { if (text.includes('/install.sh')) window.owleeEvent?.('copy-install') }
+document.addEventListener('copy', () => countInstall(String(getSelection())))
+
 // A button on each code block that copies it. Without this script, the page only lacks the buttons.
 if (navigator.clipboard) {
   for (const pre of document.querySelectorAll('.docs main pre, .home pre:has(.language-sh)')) {
@@ -39,7 +43,7 @@ if (navigator.clipboard) {
       if (text !== 'Copy') timer = setTimeout(say, 1500, 'Copy')
     }
     button.addEventListener('click', () =>
-      navigator.clipboard.writeText(pre.textContent.trimEnd()).then(() => say('Copied'), () => say("Can't copy")))
+      navigator.clipboard.writeText(pre.textContent.trimEnd()).then(() => { say('Copied'); countInstall(pre.textContent) }, () => say("Can't copy")))
     box.append(pre, button)
   }
 }
