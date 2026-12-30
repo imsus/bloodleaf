@@ -65,6 +65,11 @@ url = "/feeds/"
 group = "The basics"
 
 [[extra.menu]]
+name = "Languages"
+url = "/languages/"
+group = "The basics"
+
+[[extra.menu]]
 name = "Templates"
 url = "/templates/"
 group = "Templates"

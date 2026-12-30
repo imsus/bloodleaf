@@ -1,6 +1,7 @@
 # Languages (0.13)
 
-The design. **Built so far:** steps 1 to 4.
+The design. **Built.** [The guide](../site/content/languages.md) shows how to use it, and
+[examples/languages](../examples/languages) is a small site to copy from.
 
 ## The idea
 
@@ -111,7 +112,7 @@ bit by bit.
 3. **Dates, notes, tags and feeds.** Names of months and days, words above notes, and tags and feeds of its own. **Built.**
 4. **`check` and `diff`.** `check` counts the pages that are translated. `diff` names a page that changed when its translations didn't, so
    that a new price doesn't stay old in another language. **Built.**
-5. **Documentation**, an example, and the skill for AI agents.
+5. **Documentation**, an example, and the skill for AI agents. **Built.**
 
 **Done when:** a site without `[languages]` comes out the same, byte for byte, and isn't slower.
 

@@ -70,17 +70,16 @@ bloodleaf check
 - `--drafts` includes your drafts.
 - `--json` prints the problems [for a script](#using-bloodleaf-in-a-script).
 
-[Since v0.13.0] When a site with several languages has no problems, `check` also says how much of it is translated:
+[Since v0.13.0] When a site with [several languages](languages.md) has no problems, `check` also says how much of it is translated:
 
 ```text
-No problems found in 28 pages.
-Bahasa Indonesia: 12 of 15 pages translated
-  not yet: content/blog/opening.md, content/jobs.md, content/press.md
-  only in this language: content/id/promo.md
+No problems found in 10 pages.
+Bahasa Indonesia: 4 of 5 pages translated
+  not yet: content/news/new-oven.md
 ```
 
-A page that is only in one language can be right, but look at its name. When it differs from the one in the main language,
-the two don't belong together. `--json` lists all of them, under `languages`.
+It also names pages that are "only in this language". That can be right, but look at the name of the file. When it differs from
+the one in the main language, Bloodleaf doesn't know that they are the same page. With `--json`, you get the full lists under `languages`.
 
 ## Reviewing a change {#diff}
 

@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; }
+body { max-width: 38rem; margin: 0 auto; padding: 1rem; font: 1rem/1.6 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-bottom: 2rem; }
+header nav { display: flex; gap: 1rem; }
+.name { font-weight: 700; }
+@media (min-width: 32rem) { .languages { margin-left: auto; } }
+.languages ul { display: flex; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+[aria-current] { font-weight: 700; text-decoration: none; }
+time { color: GrayText; }
+table { border-collapse: collapse; }
+th, td { padding: 0.25rem 2rem 0.25rem 0; }
+[data-note] { margin: 1.5rem 0; padding: 0.25rem 1rem; border-radius: 6px; background: light-dark(#eef2f0, #232a27); }

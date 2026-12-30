@@ -169,6 +169,15 @@ expect 0 build "$dir/example"
 grep -q '"headline":"Winter birds"' "$dir/example/public/blog/winter-birds/index.html"
 [ ! -e "$dir/example/public/blog/spring-plans" ] || { echo "a draft was published"; exit 1; }
 
+# So is the one in two languages. The guide shows what these two commands say about it.
+cp -R "$(dirname "$0")/../examples/languages" "$dir/languages"
+expect 0 check "$dir/languages"
+grep -q '^Bahasa Indonesia: 4 of 5 pages translated$' "$dir/out" || { cat "$dir/out"; exit 1; }
+grep -q '^  not yet: content/news/new-oven.md$' "$dir/out"
+expect 0 build "$dir/languages"
+grep -q '>17 Agustus 2026<' "$dir/languages/public/id/news/teras-kedua/index.html"
+grep -q '<a href="/news/second-terrace/" lang="en"' "$dir/languages/public/id/news/teras-kedua/index.html"
+
 # A new site also has its pages as Markdown.
 grep -q '^# ' "$dir/fresh/public/about/index.md"
 [ ! -e "$dir/fresh/public/index.md" ] || { echo "a page without text must have no copy"; exit 1; }

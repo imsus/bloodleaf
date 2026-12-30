@@ -1,0 +1,10 @@
+@extends('layouts.base')
+
+@section('main')
+@foreach(page.pages ?? [] as post)
+<x-post-link :post="post" />
+@endforeach
+@foreach(page.tags as tag)
+<a href="{{ tag.url }}">{{ tag.title }}</a>
+@endforeach
+@endsection

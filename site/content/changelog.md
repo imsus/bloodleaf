@@ -13,6 +13,12 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 
 Not released yet
 
+- **Several languages:** give each language a folder, such as `content/id/`, and a name in `site.toml`. All of them use the same
+  templates. Each has its own title, menu, tags and feeds. [How to add a language](languages.md).
+- **`<x-languages>`** makes a menu with the translations of a page, and `<x-head>` tells search engines about them.
+- **Words that can't be forgotten:** put the words in your templates under `[words]`. The build stops when one has no translation.
+- **`check` counts the pages that are translated,** and `diff` names a page that changed when its translation didn't.
+- **Names of months and days** can be in your own language, also in a site with only one. [How to write them](methods.md#dates).
 - **`check` and `build` are a bit faster on large sites.** With 5,000 posts, `check` takes about 0.36 s instead of 0.41, and a build
   after an edit 0.54 s instead of 0.58. The finished site is the same.
 - **Notes in a new site** have a background in the colour of their kind, instead of a stripe at the side.

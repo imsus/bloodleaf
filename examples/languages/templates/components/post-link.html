@@ -1,0 +1,5 @@
+@props(['post'])
+<p>
+  <a href="{{ post.url }}">{{ post.title }}</a>
+  @isset(post.date)<time datetime="{{ post.date }}">{{ post.date.date('j F Y') }}</time>@endisset
+</p>

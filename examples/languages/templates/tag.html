@@ -1,0 +1,7 @@
+@extends('layouts.base')
+
+@section('main')
+@foreach(page.pages as post)
+<x-post-link :post="post" />
+@endforeach
+@endsection

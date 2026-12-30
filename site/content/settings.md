@@ -141,6 +141,8 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 | `language` | The language of the site. `en`, unless you set it |
 | `address` | [Since v0.1.1] The full address of the site |
 | `[extra]` | Your own settings |
+| `[languages]` | [Since v0.13.0] The other languages of the site. See [Languages](languages.md) |
+| `[words]` | [Since v0.13.0] Words in your templates that can be translated. See [Translating your templates](languages.md#translating-your-templates) |
 | `tags.per_page` | [Since v0.3.0] How many pages the page of a tag lists. See [Splitting the pages of tags](tags.md#splitting-the-pages-of-tags) |
 | `markdown.copies` | [Since v0.2.0] `true` also publishes each page as Markdown |
 | `markdown.highlight` | [Since v0.4.0] `true` prepares code blocks for colours |

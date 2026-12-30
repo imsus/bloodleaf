@@ -1,0 +1,50 @@
+title = "Heron Café"
+language = "en"
+address = "https://example.com"
+
+[words]
+main = "Main menu"
+news = "Latest news"
+all_news = "All news"
+languages = "Languages"
+
+[extra]
+description = "Coffee and toast by the pond."
+
+[[extra.menu]]
+name = "Menu"
+url = "/menu/"
+
+[[extra.menu]]
+name = "News"
+url = "/news/"
+
+[languages.en]
+name = "English"
+
+[languages.id]
+name = "Bahasa Indonesia"
+title = "Kafe Bangau"
+
+[languages.id.words]
+main = "Menu utama"
+news = "Kabar terbaru"
+all_news = "Semua kabar"
+languages = "Bahasa"
+
+[languages.id.dates]
+months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+
+[languages.id.markdown.notes]
+tip = "Kiat"
+
+[languages.id.extra]
+description = "Kopi dan roti bakar di tepi kolam."
+
+[[languages.id.extra.menu]]
+name = "Menu"
+url = "/id/menu/"
+
+[[languages.id.extra.menu]]
+name = "Kabar"
+url = "/id/news/"

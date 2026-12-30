@@ -12,7 +12,7 @@ echo 'namespace bloodleaf'
 echo
 echo 'priv struct Manual { name: str, about: str, text: str }'
 echo
-pages='start settings agents migrate pages markdown files lists tags feeds templates layouts components data methods review promises evidence deploy github cloudflare netlify vercel gitlab server commands errors'
+pages='start settings agents migrate pages markdown files lists tags feeds languages templates layouts components data methods review promises evidence deploy github cloudflare netlify vercel gitlab server commands errors'
 echo "priv const MANUAL: [Manual; $(echo $pages skill | wc -w | tr -d ' ')] = ["
 for p in $pages; do
   about=$(sed -n 's/^description = "\(.*\)"$/\1/p' "site/content/$p.md" | head -1 | text)

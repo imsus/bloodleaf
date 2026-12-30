@@ -116,7 +116,7 @@ priv const STARTER_LAYOUT: str = """
 </head>
 <body>
   <header>
-    <a class="name" href="/">{{ site.title }}</a>
+    <a class="name" href="{{ site.url }}">{{ site.title }}</a>
     <nav aria-label="Main">
       @foreach(site.extra.menu as item)
       <a href="{{ item.url }}"@if(item.url == page.url) aria-current="page"@endif>{{ item.name }}</a>

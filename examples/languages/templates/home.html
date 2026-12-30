@@ -1,0 +1,10 @@
+@extends('layouts.base')
+
+@section('main')
+<h2>{{ site.words.news }}</h2>
+{{-- `site.pages` only has the pages in the language of this page. --}}
+@foreach(site.pages.whereNotNull('date').take(3) as post)
+<x-post-link :post="post" />
+@endforeach
+<p><a href="{{ site.url }}news/">{{ site.words.all_news }}</a></p>
+@endsection

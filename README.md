@@ -26,7 +26,7 @@ bloodleaf dev
 
 **[Read the documentation](https://imsus.github.io/bloodleaf/)**: how to write pages, templates, all commands
 and every error code. It is made with Bloodleaf, from [site/](site). [examples/blog](examples/blog) is a small
-blog to copy from.
+blog to copy from, and [examples/languages](examples/languages) a site in two languages.
 
 The [roadmap](ROADMAP.md) says what comes when, and [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works.
 

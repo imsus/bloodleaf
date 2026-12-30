@@ -20,6 +20,7 @@ in the program and matches the installed version:
 | Work on a list of pages, or split one | `bloodleaf docs lists` |
 | Work on tags | `bloodleaf docs tags` |
 | Work on a feed | `bloodleaf docs feeds` |
+| Translate a page, or work on a site with `[languages]` | `bloodleaf docs languages` |
 | Change anything in `templates/` | `bloodleaf docs templates` |
 | Change a layout or a component | `bloodleaf docs layouts` |
 | Fill the `<head>`, or add page links or a table of contents | `bloodleaf docs components` |
@@ -66,5 +67,7 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 - With `diagrams = true` under `[markdown]`, a ```` ```mermaid ```` block becomes a drawing: flowchart, sequence, state, class or pie.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.
 - **An address** comes from the name of the file. When you rename a page, keep the old address in `aliases`.
+- **Languages:** with `[languages]` in `site.toml`, the translation of `content/menu.md` is `content/id/menu.md`, with the same file name.
+  When you change a page, change its translations too. `diff` names those you forgot. Words in templates go in `[words]`.
 - **Promises and evidence** are the owner's checks on what pages say. When one fails, correct the page. If the check
   itself seems out of date, ask the person first.

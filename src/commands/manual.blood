@@ -3,7 +3,7 @@ namespace bloodleaf
 
 priv struct Manual { name: str, about: str, text: str }
 
-priv const MANUAL: [Manual; 28] = [
+priv const MANUAL: [Manual; 29] = [
     Manual { name: "start", about: "Install Bloodleaf, make your first site and find your way around it.", text: MANUAL_START },
     Manual { name: "settings", about: "The settings of your whole site, in site.toml.", text: MANUAL_SETTINGS },
     Manual { name: "agents", about: "Let an AI agent work on your site, and check what it did.", text: MANUAL_AGENTS },
@@ -14,6 +14,7 @@ priv const MANUAL: [Manual; 28] = [
     Manual { name: "lists", about: "Show the posts of a blog or the pages of a folder, and split long lists.", text: MANUAL_LISTS },
     Manual { name: "tags", about: "Group pages by subject, and give each subject a page of its own.", text: MANUAL_TAGS },
     Manual { name: "feeds", about: "Let people follow your posts in a feed reader.", text: MANUAL_FEEDS },
+    Manual { name: "languages", about: "Publish your site in several languages, with one set of templates.", text: MANUAL_LANGUAGES },
     Manual { name: "templates", about: "The template language: showing values, conditions, loops and including other templates.", text: MANUAL_TEMPLATES },
     Manual { name: "layouts", about: "Share a design between pages, and make your own HTML tags.", text: MANUAL_LAYOUTS },
     Manual { name: "components", about: "Components for the head of a page, page links and a table of contents, and the CSS that goes with them.", text: MANUAL_COMPONENTS },
@@ -243,6 +244,8 @@ who writes pages, turn HTML on with `unsafe_html = true`. [HTML in Markdown](mar
 | `language` | The language of the site. `en`, unless you set it |
 | `address` | The full address of the site |
 | `[extra]` | Your own settings |
+| `[languages]` | The other languages of the site. See [Languages](languages.md) |
+| `[words]` | Words in your templates that can be translated. See [Translating your templates](languages.md#translating-your-templates) |
 | `tags.per_page` | How many pages the page of a tag lists. See [Splitting the pages of tags](tags.md#splitting-the-pages-of-tags) |
 | `markdown.copies` | `true` also publishes each page as Markdown |
 | `markdown.highlight` | `true` prepares code blocks for colours |
@@ -1269,6 +1272,187 @@ readers in America can see the day before.
 
 """
 
+priv const MANUAL_LANGUAGES: str = """
+# Languages
+
+## Introduction
+
+A site can have pages in more than one language. Each language has a folder of its own, and all of them use the
+same templates. Bloodleaf links the translations of a page to each other, and stops the build when a word on a page would be in the
+wrong language. For a site in one language, you only need [`language`](settings.md) in `site.toml`.
+
+The examples on this page come from
+[a small café](https://github.com/imsus/bloodleaf/tree/main/examples/languages) in English and Indonesian, which you can copy.
+
+## Adding a language
+
+Your site has a main language, which stays where it is. Give every other language a name in `site.toml`, and give the main one a name
+too, because your visitors see both in a menu:
+
+```toml
+title = "Heron Café"
+language = "en"
+
+[languages.en]
+name = "English"
+
+[languages.id]
+name = "Bahasa Indonesia"
+title = "Kafe Bangau"
+```
+
+`id` is the code of the language. Other examples are `nl`, `ja` and `pt-BR`. A language without a `title` uses the main one.
+
+Then create a folder with the same code in `content/`, and put its first page there:
+
+```text
+content/index.md       /
+content/menu.md        /menu/
+content/id/index.md    /id/
+content/id/menu.md     /id/menu/
+```
+
+## Translating a page
+
+To translate a page, copy it to the same place in the folder of the other language, and keep the name of the file. That name is how
+Bloodleaf knows that `content/menu.md` and `content/id/menu.md` are the same page.
+
+You can still translate the address. Set a `slug` in the settings of the page:
+
+```toml
+title = "Teras kedua"
+slug = "teras-kedua"
+```
+
+The page `content/id/news/second-terrace.md` is then at `/id/news/teras-kedua/`. Folders keep their name in every language.
+
+You don't have to translate everything. A page that is only there in one language works as usual. Lists, tags and the links to
+the previous and next page only have pages in the same language.
+
+## Linking the languages
+
+To let your visitors choose, put `<x-languages>` in your layout:
+
+```html
+<x-languages :page="page" label="Languages" class="languages" />
+```
+
+This makes a `<nav>` with a list of the languages that have this page, without a style. The current language has `aria-current`, and
+screen readers read the `label`. A page without a translation has no menu.
+
+To build the menu yourself, go through `page.translations`. Each one has a `name`, `language`, `title`, `url` and `address`:
+
+```html
+@foreach(page.translations as other)
+  <a href="{{ other.url }}" lang="{{ other.language }}">{{ other.name }}</a>
+@endforeach
+```
+
+### Telling search engines
+
+Search engines can show people the page in their own language. If your site has an [address](settings.md#the-address) and uses
+[`<x-head>`](components.md#head), the links they need are already there.
+
+## Translating your templates
+
+Your templates have words of their own, such as "Latest news". Put them under `[words]`, and their translations under the language:
+
+```toml
+[words]
+news = "Latest news"
+
+[languages.id.words]
+news = "Kabar terbaru"
+```
+
+A template then gets the word in the language of the page:
+
+```html
+<h2>{{ site.words.news }}</h2>
+```
+
+When a word has no translation, the build stops and names it. The [built-in components](components.md) have a few English words
+too, such as "Previous". You can pass them yours:
+
+```html
+<x-pagination :page="page" :previous="site.words.newer" :next="site.words.older" />
+```
+
+### Linking to the home page
+
+`site.url` is the home page in the language of the page, such as `/id/`. Use it where you would write `/`:
+
+```html
+<a href="{{ site.url }}">{{ site.title }}</a>
+```
+
+### Translating the menu and other settings
+
+[Your own settings](settings.md#your-own-settings) can be different in each language. What you leave out keeps its main value, and a
+list is replaced as a whole. This gives the Indonesian pages a menu of their own:
+
+```toml
+[[languages.id.extra.menu]]
+name = "Kabar"
+url = "/id/news/"
+```
+
+## Dates
+
+`{{ page.date.date('j F Y') }}` needs the names of the months. English is built in, and for another language you write them once:
+
+```toml
+[languages.id.dates]
+months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+```
+
+If you show days of the week or short names, add `days`, `short_months` or `short_days`. [Dates](methods.md#dates) shows all
+of them. The build tells you when a page needs a name that isn't there.
+
+## Notes
+
+The word above a [note](markdown.md#notes) also needs a translation, for each kind that you use:
+
+```toml
+[languages.id.markdown.notes]
+tip = "Kiat"
+```
+
+## Tags and feeds
+
+Each language has its own [tags](tags.md). An Indonesian page with the tag "Taman" is listed at `/id/tags/taman/`, and
+`site.tags` only has the tags of the language you are in.
+
+A [feed](feeds.md) belongs to a list, so the list in each language can have one. Set `feed` in `content/id/news/index.md`, and
+the feed is at `/id/news/feed.xml`, with the title and the language that go with it.
+
+## Seeing what is left to translate
+
+`check` counts the translated pages, and names the ones that you haven't done yet:
+
+```text
+No problems found in 10 pages.
+Bahasa Indonesia: 4 of 5 pages translated
+  not yet: content/news/new-oven.md
+```
+
+After you change a page, `diff` names the languages in which it is still the same. For example, this appears when you change a
+price only in English:
+
+```text
+Look at these first
+  changed, but not in Bahasa Indonesia: /menu/
+```
+
+## What Bloodleaf doesn't do
+
+- It doesn't show the main language in place of a missing translation.
+- It doesn't send visitors to a language by the settings of their browser. Some hosts can do that.
+- There is one [page for addresses that lead nowhere](pages.md#the-page-for-missing-addresses), `content/404.md`, for all languages together.
+
+
+"""
+
 priv const MANUAL_TEMPLATES: str = """
 # Templates
 
@@ -1777,13 +1961,14 @@ priv const MANUAL_COMPONENTS: str = """
 ## Introduction
 
 Some parts of a page are the same on almost every site, and are easy to get slightly wrong. Bloodleaf brings a component for
-three of them. You use them like [your own components](layouts.md#components), without making a file first:
+some of them. You use them like [your own components](layouts.md#components), without making a file first:
 
 | Component | Makes |
 | --- | --- |
 | [`<x-head>`](#head) | The title, the description and the preview of a link |
 | [`<x-pagination>`](#pagination) | Links between the parts of a long list |
 | [`<x-contents>`](#contents) | A list of the headings on a page |
+| [`<x-languages>`](languages.md#linking-the-languages) | A menu with the translations of a page |
 
 They bring the right HTML and no style, so they look like the rest of your site.
 
@@ -2577,12 +2762,12 @@ content/pricing.md:7
 **Look at these first** has what is most likely a mistake: pages that are gone, and lost titles and headings. It also
 shows when someone removed a [promise](promises.md) or [evidence](evidence.md).
 
-In a site with several languages, it also names pages that changed while their translation stayed the same, so
+In a site with [several languages](languages.md), it also names pages that changed while their translation stayed the same, so
 that an old price doesn't stay behind:
 
 ```text
 Look at these first
-  changed, but not in Bahasa Indonesia: /pricing/
+  changed, but not in Bahasa Indonesia: /menu/
 ```
 
 This is about changes in the page itself, and only in your main language. When you change a template or correct a
@@ -3459,17 +3644,16 @@ bloodleaf check
 - `--drafts` includes your drafts.
 - `--json` prints the problems [for a script](#using-bloodleaf-in-a-script).
 
-When a site with several languages has no problems, `check` also says how much of it is translated:
+When a site with [several languages](languages.md) has no problems, `check` also says how much of it is translated:
 
 ```text
-No problems found in 28 pages.
-Bahasa Indonesia: 12 of 15 pages translated
-  not yet: content/blog/opening.md, content/jobs.md, content/press.md
-  only in this language: content/id/promo.md
+No problems found in 10 pages.
+Bahasa Indonesia: 4 of 5 pages translated
+  not yet: content/news/new-oven.md
 ```
 
-A page that is only in one language can be right, but look at its name. When it differs from the one in the main language,
-the two don't belong together. `--json` lists all of them, under `languages`.
+It also names pages that are "only in this language". That can be right, but look at the name of the file. When it differs from
+the one in the main language, Bloodleaf doesn't know that they are the same page. With `--json`, you get the full lists under `languages`.
 
 ## Reviewing a change {#diff}
 
@@ -3744,6 +3928,7 @@ in the program and matches the installed version:
 | Work on a list of pages, or split one | `bloodleaf docs lists` |
 | Work on tags | `bloodleaf docs tags` |
 | Work on a feed | `bloodleaf docs feeds` |
+| Translate a page, or work on a site with `[languages]` | `bloodleaf docs languages` |
 | Change anything in `templates/` | `bloodleaf docs templates` |
 | Change a layout or a component | `bloodleaf docs layouts` |
 | Fill the `<head>`, or add page links or a table of contents | `bloodleaf docs components` |
@@ -3790,6 +3975,8 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 - With `diagrams = true` under `[markdown]`, a ```` ```mermaid ```` block becomes a drawing: flowchart, sequence, state, class or pie.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.
 - **An address** comes from the name of the file. When you rename a page, keep the old address in `aliases`.
+- **Languages:** with `[languages]` in `site.toml`, the translation of `content/menu.md` is `content/id/menu.md`, with the same file name.
+  When you change a page, change its translations too. `diff` names those you forgot. Words in templates go in `[words]`.
 - **Promises and evidence** are the owner's checks on what pages say. When one fails, correct the page. If the check
   itself seems out of date, ask the person first.
 

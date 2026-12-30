@@ -8,13 +8,14 @@ description = "Components for the head of a page, page links and a table of cont
 ## Introduction
 
 [Since v0.12.0] Some parts of a page are the same on almost every site, and are easy to get slightly wrong. Bloodleaf brings a component for
-three of them. You use them like [your own components](layouts.md#components), without making a file first:
+some of them. You use them like [your own components](layouts.md#components), without making a file first:
 
 | Component | Makes |
 | --- | --- |
 | [`<x-head>`](#head) | The title, the description and the preview of a link |
 | [`<x-pagination>`](#pagination) | Links between the parts of a long list |
 | [`<x-contents>`](#contents) | A list of the headings on a page |
+| [`<x-languages>`](languages.md#linking-the-languages) | [Since v0.13.0] A menu with the translations of a page |
 
 They bring the right HTML and no style, so they look like the rest of your site.
 
@@ -132,3 +133,4 @@ Components only work in templates. For the text of a page, Markdown has parts of
 
 [Since v0.8.0]: changelog.md#v0.8.0
 [Since v0.12.0]: changelog.md#v0.12.0
+[Since v0.13.0]: changelog.md#v0.13.0
