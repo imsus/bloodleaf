@@ -48,6 +48,17 @@ content/pricing.md:7
 **Look at these first** has what is most likely a mistake: pages that are gone, and lost titles and headings. It also
 shows when someone removed a [promise](promises.md) or [evidence](evidence.md).
 
+[Since v0.13.0] In a site with several languages, it also names pages that changed while their translation stayed the same, so
+that an old price doesn't stay behind:
+
+```text
+Look at these first
+  changed, but not in Bahasa Indonesia: /pricing/
+```
+
+This is about changes in the page itself, and only in your main language. When you change a template or correct a
+translation, there is nothing to translate.
+
 After that come the changes, each with the file and the line that caused it. The same change on many pages is shown once, with
 the number of pages.
 
@@ -91,3 +102,4 @@ bloodleaf trace templates/post.html
 ```
 
 [Since v0.2.0]: changelog.md#v0.2.0
+[Since v0.13.0]: changelog.md#v0.13.0

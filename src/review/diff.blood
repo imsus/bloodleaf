@@ -16,6 +16,18 @@ priv struct Version {
     promises: Vec<Promise> = [],
     /// By the address of the page.
     evidence: Vec<(str, Vec<Evidence>)> = [],
+    /// Each translation of a page in the main language.
+    translated: Vec<Translated> = [],
+}
+
+priv struct Translated {
+    /// Of the page in the main language.
+    url: str,
+    file: str,
+    /// The code and the name of the other language, and the file there.
+    language: str,
+    name: str,
+    other: str,
 }
 
 @derive(std.Eq, std.Show, std.Json)
@@ -55,6 +67,10 @@ pub struct Move { pub from: str, pub to: str }
 @derive(std.Eq, std.Show, std.Json)
 pub struct Forward { pub from: str, pub to: str }
 
+/// Pages that say something else now in the main language, and still the same in another.
+@derive(std.Eq, std.Show, std.Json)
+pub struct Behind { pub language: str, pub name: str, pub urls: Vec<str> }
+
 @derive(std.Eq, std.Show, std.Json)
 pub struct Shift { pub list: str, pub urls: Vec<str> }
 
@@ -77,6 +93,7 @@ pub struct Changes {
     pub shifted: Vec<Shift>,
     pub promises: Vec<PromiseChange>,
     pub evidence: Vec<EvidenceChange>,
+    pub behind: Vec<Behind> = [],
 }
 
 priv fn compare(old: Version, new: Version) -> Changes {
@@ -109,10 +126,27 @@ priv fn compare(old: Version, new: Version) -> Changes {
         find_lost(mut out.lost, before, o, url)
     }
     find_causes(mut out.edits, sources, old, new, touched)
+    find_behind(mut out, new, touched)
     out.edits.sort_by({ (a: Edit, b: Edit) -> Ordering =>
         if a.urls.len() != b.urls.len() { b.urls.len().cmp(a.urls.len()) } else { "${a.urls[0]}\n${a.before}\n${a.after}".cmp("${b.urls[0]}\n${b.before}\n${b.after}") }
     })
     out
+}
+
+/// Translations that stayed the same when their page in the main language changed. The other way around says
+/// nothing: a translator who corrects a sentence has no work for anyone else.
+priv fn find_behind(mut out: Changes, new: Version, touched: Set<str>) {
+    if new.translated.is_empty() { return }
+    // A template changes all languages at once, so only what a page itself changed counts.
+    let guilty: Set<str> = Set.new()
+    for e in out.edits { for c in e.causes { guilty.insert(c.file.clone()) } }
+    for t in new.translated {
+        if !guilty.contains(t.file) || touched.contains(t.other) || out.added.contains(t.url) { continue }
+        let known = false
+        for i in 0..out.behind.len() { if out.behind[i].language == t.language { out.behind[i].urls.push(t.url.clone()); known = true } }
+        if !known { out.behind.push(Behind { language: t.language.clone(), name: t.name.clone(), urls: [t.url.clone()] }) }
+    }
+    out.behind.sort_by({ (a: Behind, b: Behind) -> Ordering => a.language.cmp(b.language) })
 }
 
 /// Pages that are new, that are gone, and that send people on now.
@@ -558,7 +592,7 @@ pub fn Changes.to_text(c: Changes) -> str {
     let with = "${c.base} (${c.commit})"
     if c.changed == 0 && c.shifted.is_empty() && c.added.is_empty() && c.forwards.is_empty() && c.removed.is_empty() && c.moved is .None && c.promises.is_empty() && c.evidence.is_empty() { return "The finished site is the same as in $with.\n" }
     let out = "Compared with $with: ${c.changed} changed, ${c.added.len()} added, ${c.removed.len()} removed\n"
-    if !c.removed.is_empty() || !c.lost.is_empty() || c.moved is .Some(_) || !c.promises.is_empty() || !c.evidence.is_empty() { out.push("\nLook at these first\n") }
+    if !c.removed.is_empty() || !c.lost.is_empty() || c.moved is .Some(_) || !c.promises.is_empty() || !c.evidence.is_empty() || !c.behind.is_empty() { out.push("\nLook at these first\n") }
     for e in c.evidence {
         out.push("  evidence ${if e.gone { "is gone" } else { "changed" }} on ${e.url}: \"${one_line(e.claim)}\"\n")
         for l in e.removed { out.push("    - $l\n") }
@@ -576,6 +610,7 @@ pub fn Changes.to_text(c: Changes) -> str {
         out.push("\n")
     }
     for l in c.lost { out.push("  no ${l.what} any more: ${some(l.urls)}\n") }
+    for b in c.behind { out.push("  changed, but not in ${b.name}: ${some(b.urls)}\n") }
     // One place per cause. A template that prints a date differs on every page, so a few edits do.
     let shown: Set<str> = Set.new()
     for e in c.edits {

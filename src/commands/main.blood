@@ -104,7 +104,11 @@ pub fn run(command: Command) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdi
         }
         .Check { dir, json, drafts } => {
             let (site, _) = planned(dir, drafts)
-            report(move site.problems, "No problems found in ${counted(site.pages.len(), "page")}.\n", json)
+            let languages = if site.config is .Some(c) { coverage(site.pages, c) } else { [] }
+            if json && site.problems.is_empty() && !languages.is_empty() { return print("${std.json.encode(GoodReport { languages })}\n", 0) }
+            let well = "No problems found in ${counted(site.pages.len(), "page")}.\n"
+            for l in languages { well.push(l.to_text()) }
+            report(move site.problems, well, json)
         }
         .Dev { dir, port, drafts } => dev(dir, port, drafts)
         .Preview { dir, out, port } => preview(out ?? under(dir, "public"), folder_of(dir), port)
@@ -133,6 +137,10 @@ pub fn run(command: Command) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdi
         }
     }
 }
+
+/// What `check --json` prints about a site in several languages that has no problems. The rest is as in `Report`.
+@derive(std.Json)
+pub struct GoodReport { pub schema: u32 = 1, pub problems: Vec<Problem> = [], pub languages: Vec<Coverage> }
 
 /// A path that can be pasted into a shell.
 priv fn for_shell(path: str) -> str {

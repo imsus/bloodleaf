@@ -120,3 +120,21 @@ test "the skill only sends agents to pages and commands that exist" {
     for m in MANUAL { if m.name == "skill" { continue }; assert SKILL.contains("`bloodleaf docs ${m.name}`") && !m.text.contains("Since v") && m.text.starts_with("# ") }
     for command in ["build", "check", "diff", "dev"] { assert SKILL.contains("`bloodleaf $command`") || SKILL.contains("`$command`") }
 }
+
+test "check counts the pages that are translated" {
+    provide { Machine, std.sys.MemFs, std.sys.Stdio.Capture } {
+        small_site()?
+        std.sys.Fs.make_dir_all("site/content/id")?
+        std.sys.write_text("site/site.toml", "title = \"S\"\n[languages]\nen = { name = \"English\" }\nid = { name = \"Bahasa Indonesia\" }\n")?
+        for (file, more) in [("index", ""), ("about", ""), ("new", ""), ("404", ""), ("id/index", ""), ("id/abuot", ""), ("id/new", "draft = true\n")] {
+            std.sys.write_text("site/content/$file.md", "+++\ntitle = \"T\"\n$more+++\n")?
+        }
+        let r = ran("check site")?
+        std.test.assert_eq("text", r.out, "No problems found in 6 pages.\nBahasa Indonesia: 1 of 3 pages translated\n  not yet: content/about.md, content/new.md\n  only in this language: content/id/abuot.md\n")
+        assert r.status == 0 && ran("check site --drafts")?.out.contains("Bahasa Indonesia: 2 of 3 pages translated\n  not yet: content/about.md\n")
+        assert ran("check site --json")?.out.ends_with("{\"schema\":1,\"problems\":[],\"languages\":[{\"language\":\"id\",\"name\":\"Bahasa Indonesia\",\"pages\":3,\"translated\":1,\"missing\":[\"content/about.md\",\"content/new.md\"],\"alone\":[\"content/id/abuot.md\"]}]}\n")
+        // Problems come first.
+        std.sys.write_text("site/content/about.md", "")?
+        assert ran("check site")?.status == 1
+    }
+}

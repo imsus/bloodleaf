@@ -91,6 +91,7 @@ priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs
     if site.config is .Some(c) { v.folder = c.folder() }
     v.promises = site.promises.clone()
     for p in site.pages { if !p.evidence.is_empty() { v.evidence.push((p.url.clone(), p.evidence.clone())) } }
+    if site.config is .Some(c) { v.translated = translated_in(site.pages, c) }
     let start = under(dir, "x").len - 1
     let sources: Set<str> = Set.new()
     for o in outputs {
@@ -109,6 +110,19 @@ priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs
     }
     for f in sources.items_view() { v.texts.insert(f[start..f.len].clone(), std.text.from_utf8_lossy(std.sys.Fs.read(f)?)) }
     []
+}
+
+priv fn translated_in(pages: Vec<Page>, config: Config) -> Vec<Translated> {
+    let out: Vec<Translated> = []
+    let all = translations(pages, config)
+    for i in 0..pages.len() {
+        if pages[i].language > 0 { continue }
+        for j in all[i] {
+            let n = pages[j].language
+            if n > 0 { out.push(Translated { url: pages[i].url.clone(), file: "content/${pages[i].path}", language: config.code_of(n), name: config.name_of(n), other: "content/${pages[j].path}" }) }
+        }
+    }
+    out
 }
 
 /// The same hashes as in Git, so nothing in `static/` has to be read from there.

@@ -1,6 +1,6 @@
 # Languages (0.13)
 
-The design. **Built so far:** steps 1, 2 and 3.
+The design. **Built so far:** steps 1 to 4.
 
 ## The idea
 
@@ -93,13 +93,24 @@ tip = "Kiat"
 
 One thing is left: a note inside `markdown()` in a template gets the English word when its language has none.
 
+## Keeping up
+
+`check` counts the pages of the main language that have a translation, and names the others. It also names pages that are only
+there in another language, because a wrong file name looks like that. None of this is a problem: a site can be translated
+bit by bit.
+
+`diff` names a page when a reader sees something new that came from its own file, and the file of a translation is the same as before.
+- **A template counts for nothing**, because it changes every language.
+- **Only the main language counts.** Otherwise every correction by a translator would ask for work on the main page.
+- **Any change in the translation is enough.** Nobody can tell from outside whether it is the right one.
+
 ## Steps
 
 1. **Settings, folders and `site` for each language.** **Built.**
 2. **Translations.** `page.translations`, `<x-languages>` for a menu, and links between translations in `<x-head>`. **Built.**
 3. **Dates, notes, tags and feeds.** Names of months and days, words above notes, and tags and feeds of its own. **Built.**
 4. **`check` and `diff`.** `check` counts the pages that are translated. `diff` names a page that changed when its translations didn't, so
-   that a new price doesn't stay old in another language.
+   that a new price doesn't stay old in another language. **Built.**
 5. **Documentation**, an example, and the skill for AI agents.
 
 **Done when:** a site without `[languages]` comes out the same, byte for byte, and isn't slower.

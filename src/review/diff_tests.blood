@@ -200,3 +200,49 @@ test "an edit isn't reported again through the Markdown copy" {
         assert c.changed == 1 && c.added.is_empty() && c.edits.len() == 1
     }
 }
+
+/// The shop in two languages, with the prices, the page about setup and a blog post translated.
+priv fn shop_in_two(files: Vec<(str, str)>) -> Changes needs { std.sys.Fs } fails { std.sys.IoError } {
+    let versions: Vec<Version> = []
+    for dir in ["a", "b"] {
+        shop(dir)?
+        put("$dir/site.toml", "title = \"S\"\n[languages]\nen = { name = \"English\" }\nid = { name = \"Bahasa Indonesia\" }\n")?
+        put("$dir/content/id/pricing.md", "+++\ntitle = \"Harga\"\nslug = \"harga\"\n+++\nPaket besar $$20 sebulan.\n")?
+        put("$dir/content/id/docs/setup.md", "+++\ntitle = \"Pemasangan\"\n+++\nHalo\n")?
+        put("$dir/content/id/blog/p1.md", "+++\ntitle = \"Tulisan 1\"\ntemplate = \"post\"\n+++\nTeks\n")?
+        if dir == "b" { for f in files { if f.1.is_empty() { std.sys.Fs.remove("b/${f.0}")? } else { put("b/${f.0}", f.1)? } } }
+        let v = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
+        assert version_of(dir, false, mut v)?.is_empty()
+        hash_sources(dir, .Sha1, mut v)?
+        versions.push(move v)
+    }
+    compare(versions[0], versions[1])
+}
+
+priv const NEW_PRICE: (str, str) = ("content/pricing.md", "+++\ntitle = \"Pricing\"\n+++\nHello.\n\nOur big plan for whole teams costs $$25 a month if you pay for a year.\n")
+
+test "a page that changed names the languages where it didn't" {
+    provide { std.sys.MemFs } {
+        let c = shop_in_two([NEW_PRICE, ("templates/post.html", POST)])?
+        assert c.behind == [Behind { language: "id", name: "Bahasa Indonesia", urls: ["/pricing/"] }]
+        assert c.to_text().contains("\nLook at these first\n  changed, but not in Bahasa Indonesia: /pricing/\n\n")
+        assert std.json.decode<Changes>(std.json.encode(c))? == c
+    }
+}
+
+test "a translation that keeps up, or that nobody has to follow, says nothing" {
+    provide { std.sys.MemFs } {
+        let translated = ("content/id/pricing.md", "+++\ntitle = \"Harga\"\nslug = \"harga\"\n+++\nPaket besar $$25 sebulan.\n")
+        for files in [
+            // Both, only the translation, a template, and a page without a translation.
+            [NEW_PRICE, translated.clone()].to_vec(),
+            [translated].to_vec(),
+            [("templates/post.html", POST)].to_vec(),
+            [("content/blog/p2.md", "+++\ntitle = \"Post 2\"\ntemplate = \"post\"\n+++\nOther\n")].to_vec(),
+            // Nothing that a reader sees, a page that is gone, and a translation that is gone.
+            [("content/docs/setup.md", "+++\n# note\ntitle = \"Setup\"\n+++\nHi\n")].to_vec(),
+            [("content/blog/p1.md", "")].to_vec(),
+            [NEW_PRICE, ("content/id/pricing.md", "")].to_vec(),
+        ] { assert shop_in_two(files)?.behind.is_empty() }
+    }
+}

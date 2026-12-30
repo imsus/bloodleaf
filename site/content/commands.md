@@ -70,6 +70,18 @@ bloodleaf check
 - `--drafts` includes your drafts.
 - `--json` prints the problems [for a script](#using-bloodleaf-in-a-script).
 
+[Since v0.13.0] When a site with several languages has no problems, `check` also says how much of it is translated:
+
+```text
+No problems found in 28 pages.
+Bahasa Indonesia: 12 of 15 pages translated
+  not yet: content/blog/opening.md, content/jobs.md, content/press.md
+  only in this language: content/id/promo.md
+```
+
+A page that is only in one language can be right, but look at its name. When it differs from the one in the main language,
+the two don't belong together. `--json` lists all of them, under `languages`.
+
 ## Reviewing a change {#diff}
 
 `diff` compares the finished site with your last commit, or with the branch, tag or commit that you name.
@@ -172,3 +184,4 @@ meaning or goes away, `schema` goes up.
 [Since v0.2.0]: changelog.md#v0.2.0
 [Since v0.7.0]: changelog.md#v0.7.0
 [Since v0.9.0]: changelog.md#v0.9.0
+[Since v0.13.0]: changelog.md#v0.13.0

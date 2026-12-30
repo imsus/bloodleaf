@@ -2577,6 +2577,17 @@ content/pricing.md:7
 **Look at these first** has what is most likely a mistake: pages that are gone, and lost titles and headings. It also
 shows when someone removed a [promise](promises.md) or [evidence](evidence.md).
 
+In a site with several languages, it also names pages that changed while their translation stayed the same, so
+that an old price doesn't stay behind:
+
+```text
+Look at these first
+  changed, but not in Bahasa Indonesia: /pricing/
+```
+
+This is about changes in the page itself, and only in your main language. When you change a template or correct a
+translation, there is nothing to translate.
+
 After that come the changes, each with the file and the line that caused it. The same change on many pages is shown once, with
 the number of pages.
 
@@ -3447,6 +3458,18 @@ bloodleaf check
 
 - `--drafts` includes your drafts.
 - `--json` prints the problems [for a script](#using-bloodleaf-in-a-script).
+
+When a site with several languages has no problems, `check` also says how much of it is translated:
+
+```text
+No problems found in 28 pages.
+Bahasa Indonesia: 12 of 15 pages translated
+  not yet: content/blog/opening.md, content/jobs.md, content/press.md
+  only in this language: content/id/promo.md
+```
+
+A page that is only in one language can be right, but look at its name. When it differs from the one in the main language,
+the two don't belong together. `--json` lists all of them, under `languages`.
 
 ## Reviewing a change {#diff}
 

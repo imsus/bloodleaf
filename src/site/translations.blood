@@ -37,3 +37,46 @@ priv fn translation_values(mut s: template.Store, all: Vec<u64>, pages: Vec<Page
     }
     s.list(refs)
 }
+
+/// How much of a site is there in one of its other languages.
+@derive(std.Eq, std.Show, std.Json)
+pub struct Coverage {
+    pub language: str,
+    pub name: str,
+    /// Pages of the main language, and how many of them have a translation.
+    pub pages: u64,
+    pub translated: u64,
+    /// The files of the others.
+    pub missing: Vec<str>,
+    /// Files without a page in the main language. The name of one can be a mistake.
+    pub alone: Vec<str>,
+}
+
+/// One for each language besides the main one.
+pub fn coverage(pages: Vec<Page>, config: Config) -> Vec<Coverage> {
+    let out: Vec<Coverage> = []
+    if config.languages.is_empty() { return out }
+    let all = translations(pages, config)
+    for l in config.languages { out.push(Coverage { language: l.code.clone(), name: l.name.clone(), pages: 0, translated: 0, missing: [], alone: [] }) }
+    for i in 0..pages.len() {
+        let p = pages[i]
+        if is_not_found(p.path) { continue }
+        let file = "content/${p.path}"
+        if p.language > 0 {
+            if !all[i].any({ j => pages[j].language == 0 }) { out[p.language - 1].alone.push(file) }
+            continue
+        }
+        for n in 0..out.len() {
+            out[n].pages += 1
+            if all[i].any({ j => pages[j].language == n + 1 }) { out[n].translated += 1 } else { out[n].missing.push(file.clone()) }
+        }
+    }
+    out
+}
+
+pub fn Coverage.to_text(c: Coverage) -> str {
+    let out = "${c.name}: ${c.translated} of ${counted(c.pages, "page")} translated\n"
+    if !c.missing.is_empty() { out.push("  not yet: ${some(c.missing)}\n") }
+    if !c.alone.is_empty() { out.push("  only in this language: ${some(c.alone)}\n") }
+    out
+}
