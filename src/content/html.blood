@@ -41,7 +41,7 @@ priv fn pieces(page: str) -> Vec<str> {
 priv fn starts_tag(b: [u8], at: u64) -> bool {
     if b[at] != '<' || at + 1 >= b.len { return false }
     let next = b[at + 1]
-    next == '/' || next == '!' || (next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z')
+    next == '/' || next == '!' || std.text.is_ascii_alpha(next)
 }
 
 /// Where the next tag starts, or the end of the page.
@@ -83,20 +83,17 @@ priv fn code_end(page: str, at: u64, name: str) -> u64 {
     i
 }
 
-priv fn is_space(c: u8) -> bool { c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == 12 }
+priv fn is_space(c: u8) -> bool { std.text.is_ascii_space(c) }
 
 priv fn one_line(text: str) -> str {
-    let b: [u8] = text
     let out = ""
-    let at = 0u64
-    while at < b.len {
-        while at < b.len && is_space(b[at]) { at += 1 }
-        let start = at
-        while at < b.len && !is_space(b[at]) { at += 1 }
-        if start < at {
-            if !out.is_empty() { out.push(" ") }
-            out.push(text[start..at])
-        }
+    let (start, end) = text.next_word(0)
+    while start < text.len {
+        if !out.is_empty() { out.push(" ") }
+        out.push(text[start..end])
+        let next = text.next_word(end)
+        start = next.0
+        end = next.1
     }
     out
 }

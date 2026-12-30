@@ -43,6 +43,10 @@ test "what YAML writes in other ways" {
         ("title: Hi\nextra:\n  <<: {a: 1}", "yaml-unsupported@4:7"), ("title: Hi\nextra:\n  l:\n    - &x 1", "yaml-unsupported@4:3"),
     ]
     for c in cases { std.test.assert_eq(c.0, in_yaml(c.0), c.1) }
+    // More digits than a number can have. They stay as they are.
+    let .Some(long) = parse("a.md", "---\ntitle: Hi\nextra:\n  a: 99999999999999999999\n---\n").page else { assert false; return }
+    let .Some(extra) = long.extra else { assert false; return }
+    assert spelled(extra).contains("99999999999999999999")
     // The byte-order mark and the line ends of Windows.
     assert codes(parse("a.md", "\u{FEFF}---\r\ntitle: Hi\r\ndate:\r\ndraft: no\r\n---\r\nText\r\n").problems) == "wrong-type@4:8"
 }

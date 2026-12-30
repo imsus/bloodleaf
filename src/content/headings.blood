@@ -120,7 +120,7 @@ priv fn check_names(names: Vec<HeadingName>, html: str) -> Vec<HeadingName> {
         let same = 0u64
         let earlier = false
         for n in 0..names.len() { if names[n].name == names[i].name { same += 1; if n < i { earlier = true } } }
-        if earlier || count(html, " id=\"${names[i].name}\"") > same { out.push(names[i].clone()) }
+        if earlier || std.text.count(html, " id=\"${names[i].name}\"") > same { out.push(names[i].clone()) }
     }
     out
 }

@@ -105,11 +105,11 @@ priv fn in_a_name(line: str, start: u64, end: u64) -> bool {
     let i = start
     while i > 0 && !ends_yaml_word(b[i - 1]) {
         i -= 1
-        if is_letter(b[i]) || b[i] >= 128 { return true }
+        if std.text.is_ascii_alpha(b[i]) || b[i] >= 128 { return true }
     }
     i = end
     while i < b.len && !ends_yaml_word(b[i]) {
-        if is_letter(b[i]) || b[i] >= 128 { return true }
+        if std.text.is_ascii_alpha(b[i]) || b[i] >= 128 { return true }
         i += 1
     }
     false
@@ -128,10 +128,10 @@ priv fn paint_html(mut p: Painter) {
     while i < b.len {
         if p.template_part(i) is .Some(next) { i = next; continue }
         let c = b[i]
-        if c == '@' && i + 1 < b.len && is_letter(b[i + 1]) && (in_tag || i == 0 || !is_word_byte(b[i - 1])) {
+        if c == '@' && i + 1 < b.len && std.text.is_ascii_alpha(b[i + 1]) && (in_tag || i == 0 || !is_word_byte(b[i - 1])) {
             p.paint(i, .None)
             i += 1
-            while i < b.len && is_letter(b[i]) { i += 1 }
+            while i < b.len && std.text.is_ascii_alpha(b[i]) { i += 1 }
             p.paint(i, .Keyword)
             i = after_brackets(b, i)
         } else if in_tag {
@@ -143,7 +143,7 @@ priv fn paint_html(mut p: Painter) {
                 // A value without quotes.
                 if i < b.len && b[i] != '"' && b[i] != '\'' {
                     p.paint(i, .None)
-                    while i < b.len && !is_space(b[i]) && b[i] != '>' && !starts_with_at(code, i, "{{") { i += 1 }
+                    while i < b.len && !is_space(b[i]) && b[i] != '>' && !std.text.matches_at(code, i, "{{") { i += 1 }
                     p.paint(i, .String)
                 }
             } else if is_word_byte(c) || c == ':' {
@@ -151,16 +151,16 @@ priv fn paint_html(mut p: Painter) {
                 while i < b.len && (is_word_byte(b[i]) || b[i] == '-' || b[i] == ':' || b[i] == '.') { i += 1 }
                 p.paint(i, .Name)
             } else { i += 1 }
-        } else if raw.is_empty() && starts_with_at(code, i, "<!--") {
+        } else if raw.is_empty() && std.text.matches_at(code, i, "<!--") {
             p.paint(i, .None)
             i = end_of(code, i + 4, "-->")
             p.paint(i, .Comment)
-        } else if c == '<' && (raw.is_empty() || starts_with_at(code, i, "</$raw")) {
+        } else if c == '<' && (raw.is_empty() || std.text.matches_at(code, i, "</$raw")) {
             let name = i + 1
             while name < b.len && (b[name] == '/' || b[name] == '!' || b[name] == '?') { name += 1 }
             let end = name
             while end < b.len && (is_word_byte(b[end]) || b[end] == '-' || b[end] == ':') { end += 1 }
-            if end == name || !is_letter(b[name]) { i += 1; continue }
+            if end == name || !std.text.is_ascii_alpha(b[name]) { i += 1; continue }
             p.paint(name, .None)
             p.paint(end, .Keyword)
             let tag = code[name..end].lower()
@@ -178,7 +178,7 @@ priv fn Painter.quoted(mut p: Painter, code: str, from: u64, quote: u8) -> u64 {
     p.paint(from, .None)
     let i = from + 1
     while i < b.len && b[i] != quote {
-        if starts_with_at(p.code, i, "{{") || starts_with_at(p.code, i, "{!!") {
+        if std.text.matches_at(p.code, i, "{{") || std.text.matches_at(p.code, i, "{!!") {
             p.paint(i, .String)
             i = p.template_part(i) ?? i + 1
         } else { i += 1 }
@@ -190,7 +190,7 @@ priv fn Painter.quoted(mut p: Painter, code: str, from: u64, quote: u8) -> u64 {
 
 /// Paints `{{ ... }}`, `{!! ... !!}` or `{{-- ... --}}`, and answers with the place after it.
 priv fn Painter.template_part(mut p: Painter, i: u64) -> Option<u64> {
-    let (close, colour): (str, Colour) = if starts_with_at(p.code, i, "{{--") { ("--}}", .Comment) } else if starts_with_at(p.code, i, "{{") { ("}}", .Constant) } else if starts_with_at(p.code, i, "{!!") { ("!!}", .Constant) } else { return .None }
+    let (close, colour): (str, Colour) = if std.text.matches_at(p.code, i, "{{--") { ("--}}", .Comment) } else if std.text.matches_at(p.code, i, "{{") { ("}}", .Constant) } else if std.text.matches_at(p.code, i, "{!!") { ("!!}", .Constant) } else { return .None }
     let end = end_of(p.code, i + 2, close)
     p.paint(i, .None)
     p.paint(end, colour)
@@ -213,12 +213,3 @@ priv fn end_of(code: str, from: u64, close: str) -> u64 {
     try { std.text.find_from(code, close, from)? + close.len } catch { std.NotFound => code.len }
 }
 
-priv fn starts_with_at(text: str, at: u64, wanted: str) -> bool {
-    let b: [u8] = text
-    let w: [u8] = wanted
-    if at + w.len > b.len { return false }
-    for i in 0..w.len { if b[at + i] != w[i] { return false } }
-    true
-}
-
-priv fn is_letter(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') }

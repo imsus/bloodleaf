@@ -60,11 +60,11 @@ priv fn leftover_end(text: str, at: u64, heading: bool) -> Option<u64> {
     .None
 }
 
-priv fn place_of(text: str, wanted: str) -> Option<u64> { try { .Some(std.text.find(text, wanted)?) } catch { std.NotFound => .None } }
+priv fn place_of(text: str, wanted: str) -> Option<u64> { std.text.find_sub_in(text, 0, text.len, wanted) }
 
 priv fn starts_with_letter(text: str) -> bool {
     let b: [u8] = text
-    b.len > 0 && is_letter(b[0])
+    b.len > 0 && std.text.is_ascii_alpha(b[0])
 }
 
 /// `block` with spaces for everything that readers are meant to see as code, so that places stay the same.

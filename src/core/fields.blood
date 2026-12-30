@@ -212,7 +212,7 @@ priv fn read_date(text: str) -> Option<Written> {
     if c.len < 5 { return .None }
     let end = 5u64
     if c.len >= 8 && c[5] == ':' { end = 8 }
-    if end == 8 && c.len > 8 && c[8] == '.' { end = 9; while end < c.len && c[end] >= '0' && c[end] <= '9' { end += 1 } }
+    if end == 8 && c.len > 8 && c[8] == '.' { end = 9; while end < c.len && std.text.is_ascii_digit(c[end]) { end += 1 } }
     let zone = clock[end..c.len].trim().clone()
     if zone.is_empty() { zone = "Z" }
     if zone.len == 5 { zone = "${zone[0..3]}:${zone[3..5]}" }

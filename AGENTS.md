@@ -1,6 +1,6 @@
 # Working on Bloodleaf
 
-A static site generator in [Blood](https://blood-lang.org) 0.0.24. Blood changes with every release, so
+A static site generator in [Blood](https://blood-lang.org) 0.0.27. Blood changes with every release, so
 use exactly this version. For people and AI agents alike.
 
 ## Check your work
@@ -47,7 +47,7 @@ The examples and the times on the homepage come from `scripts/homepage.sh`, whic
 - **Don't build for later.** No options, layers or plugins that nothing uses yet.
 - Check what Blood can do by running it. Its docs and your memory can be out of date.
 
-## Traps in Blood 0.0.24
+## Traps in Blood 0.0.27
 
 - Cutting a `str` in the middle of a character stops the program.
 - "borrows … past its scope": add `.clone()` where the part is passed on.

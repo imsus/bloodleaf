@@ -227,6 +227,6 @@ priv fn merge(g: Globals, mut s: State, base: Ref, more: Term, at: u64) -> Ref f
 
 priv fn is_attribute_name(name: str) -> bool {
     let b: [u8] = name
-    for i in 0..b.len { if !is_letter(b[i]) && !is_digit(b[i]) && !(b[i] is '-' | ':' | '.' | '@') { return false } }
+    for i in 0..b.len { if !is_letter(b[i]) && !std.text.is_ascii_digit(b[i]) && !(b[i] is '-' | ':' | '.' | '@') { return false } }
     b.len > 0
 }

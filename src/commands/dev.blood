@@ -91,7 +91,7 @@ priv fn turned_away(req: http.Request) -> Option<http.Response> {
 priv fn fresh(move r: http.Response) -> http.Response { r.with_header("Cache-Control", "no-store") }
 
 priv fn file(folder: str, raw: str, req: http.Request) -> http.Response needs { std.sys.Fs } {
-    let options = http.FileOptions { cache_control: .Some("no-cache"), max_buffered_bytes: 1_073_741_824 }
+    let options = http.FileOptions { cache_control: .Some("no-cache"), max_buffered_bytes: 1_073_741_824, dotfiles: .Allow }
     http.serve_file(std.path.OsPath.from_str(folder), raw, req, options)
 }
 

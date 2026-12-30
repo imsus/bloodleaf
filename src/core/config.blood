@@ -173,7 +173,7 @@ priv fn is_language_code(code: str) -> bool {
         let b: [u8] = parts[i]
         if b.len < 2 || b.len > (if i == 0 { 3u64 } else { 8u64 }) { return false }
         for c in b {
-            let letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+            let letter = std.text.is_ascii_alpha(c)
             if !letter && (i == 0 || c < '0' || c > '9') { return false }
         }
     }

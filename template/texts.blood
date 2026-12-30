@@ -65,7 +65,7 @@ priv fn without_tags(text: str) -> str {
         out.push(text[from..i])
         let start = if next == '/' { i + 2 } else { i + 1 }
         let stop = start
-        while is_letter(byte_at(text, stop)) || is_digit(byte_at(text, stop)) { stop += 1 }
+        while is_letter(byte_at(text, stop)) || std.text.is_ascii_digit(byte_at(text, stop)) { stop += 1 }
         let name = text[start..stop].lower()
         if !is_in_line(name) { out.push(" ") }
         i = end

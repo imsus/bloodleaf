@@ -93,16 +93,6 @@ priv fn char_at(b: [u8], at: u64) -> u32 {
     c
 }
 
-priv fn hex(c: u32, least: u64) -> str {
-    let digits: str = "0123456789ABCDEF"
-    let out = ""
-    let rest = c.to_u64()
-    while rest > 0 || out.len < least {
-        let d = rest % 16
-        out = "${digits[d..d + 1]}$out"
-        rest = rest / 16
-    }
-    out
-}
+priv fn hex(c: u32, least: u64) -> str { std.text.fmt_hex_u64_upper(c.to_u64(), least) }
 
 priv fn escaped_in_toml(c: u32) -> str { if c > 0xFFFF { "\\U${hex(c, 8)}" } else { "\\u${hex(c, 4)}" } }

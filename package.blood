@@ -14,9 +14,9 @@ Package {
         Dep { name: "git", source: .Blood, caps: [.Env, .Fs] },
         Dep { name: "walk", source: .Blood, caps: [.Env, .Fs], allow_ffi: true }]
     grants: [
-        Grant { via: ["http", "schedule"], caps: [.Clock] }
-        Grant { via: ["http", "tls"], caps: [.Fs] }
-        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+        Grant { source: .Blood, via: ["http", "schedule"], caps: [.Clock] }
+        Grant { source: .Blood, via: ["http", "tls"], caps: [.Fs] }
+        Grant { source: .Blood, via: ["http", "tls.io"], caps: [.Fs, .Net] }
     ]
     test_deps: [Dep { name: "verify", source: .Blood }]
 }

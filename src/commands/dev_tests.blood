@@ -15,6 +15,7 @@ test "dev serves the pages from memory, with the reload script" {
         let memory = Memory.new()
         assert made_in("s") == "made"
         put("s/content/blog/caf\u{E9}.md", "+++\ntitle = \"C\"\n+++\n")?
+        put("s/static/.well-known/security.txt", "Contact: a")?
         rebuild("s", false, mut memory)
         assert body(http.call(.Get, "/__bloodleaf")) == "a-1"
         let home = http.call(.Get, "/")
@@ -24,6 +25,7 @@ test "dev serves the pages from memory, with the reload script" {
         assert http.call(.Get, "/blog/caf%C3%A9/?q=1").status == 200
         let moved = http.call(.Get, "/blog/hello")
         assert moved.status == 302 && moved.header("Location") == .Some("/blog/hello/")
+        assert body(http.call(.Get, "/.well-known/security.txt")) == "Contact: a"
         let lost = http.call(.Get, "/%3Cb%3E")
         assert lost.status == 404 && body(lost).contains("&lt;b&gt;") && body(lost).contains("location.reload")
         assert !std.sys.Fs.exists("s/public")?

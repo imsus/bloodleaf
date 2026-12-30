@@ -227,12 +227,12 @@ priv fn after_line(mut p: Parser, mut out: Vec<Node>, start: u64, at: u64) -> u6
 /// The directive at an `@`, or nothing when it is text, such as an address or a CSS rule.
 priv fn directive_at(p: Parser, at: u64, from: u64, mut out: Vec<Node>) -> str fails { Fault } {
     let end = at + 1
-    while is_letter(byte_at(p.c.src, end)) || is_digit(byte_at(p.c.src, end)) { end += 1 }
+    while is_letter(byte_at(p.c.src, end)) || std.text.is_ascii_digit(byte_at(p.c.src, end)) { end += 1 }
     let name = p.c.src[at + 1..end].clone()
     let known = false
     for w in BLOCK_WORDS { if w == name { known = true } }
     let before = if at > 0 { byte_at(p.c.src, at - 1) } else { 0 }
-    if is_letter(before) || is_digit(before) {
+    if is_letter(before) || std.text.is_ascii_digit(before) {
         // `me@section.com` is an address, but `yes@endif` ends a block.
         return if known && !(byte_at(p.c.src, end) is '.' | '-') { name } else { "" }
     }
@@ -385,7 +385,7 @@ priv fn props(mut p: Parser, at: u64) fails { Fault } {
 
 priv fn is_name(name: str) -> bool {
     let b: [u8] = name
-    for i in 0..b.len { if !is_letter(b[i]) && (i == 0 || !is_digit(b[i])) { return false } }
+    for i in 0..b.len { if !is_letter(b[i]) && (i == 0 || !std.text.is_ascii_digit(b[i])) { return false } }
     b.len > 0
 }
 
@@ -546,7 +546,7 @@ priv fn loop_name(mut c: Cursor) -> str fails { Fault } {
 /// `x-card` or `x-forms.input`
 priv fn tag_name(mut c: Cursor) -> str {
     let from = c.at
-    while is_letter(byte_at(c.src, c.at)) || is_digit(byte_at(c.src, c.at)) || byte_at(c.src, c.at) is '-' | '.' | ':' { c.at += 1 }
+    while is_letter(byte_at(c.src, c.at)) || std.text.is_ascii_digit(byte_at(c.src, c.at)) || byte_at(c.src, c.at) is '-' | '.' | ':' { c.at += 1 }
     c.src[from..c.at].clone()
 }
 
@@ -595,7 +595,7 @@ priv fn attributes(mut p: Parser) -> (Vec<Attribute>, bool) fails { Fault } {
         let bound = byte_at(p.c.src, at) == ':'
         if bound { p.c.at += 1 }
         let from = p.c.at
-        while byte_at(p.c.src, p.c.at) is '-' | '_' | ':' | '.' | '@' || is_letter(byte_at(p.c.src, p.c.at)) || is_digit(byte_at(p.c.src, p.c.at)) { p.c.at += 1 }
+        while byte_at(p.c.src, p.c.at) is '-' | '_' | ':' | '.' | '@' || is_letter(byte_at(p.c.src, p.c.at)) || std.text.is_ascii_digit(byte_at(p.c.src, p.c.at)) { p.c.at += 1 }
         let name = p.c.src[from..p.c.at].clone()
         if name.is_empty() {
             fail syntax(at, "expected an attribute, `>` or `/>`", if starts_at(p.c.src, at, "{{") { "give values as `:name=\"value\"`" } else { "" })

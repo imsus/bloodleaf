@@ -95,7 +95,7 @@ priv fn addresses_of(url: str, outputs: Vec<Output>, files: Map<str, u64>) -> Ve
 /// Hosts answer `/a` with `a`, `a/index.html` or `a.html`.
 priv fn published_at(files: Map<str, u64>, t: str) -> Option<u64> {
     let paths: Vec<str> = if t.is_empty() || t.ends_with("/") { ["${t}index.html"] } else { [t.clone(), "$t/index.html", "$t.html"] }
-    for path in paths { if files.get_view(path) is .Some(i) { return .Some(i.to_owned()) } }
+    for path in paths { if files.get_view(path) is .Some(i) { return .Some(i) } }
     .None
 }
 

@@ -158,4 +158,4 @@ priv fn toggle_as_read(t: Toggles, block: ToggleBlock) -> str {
     out
 }
 
-priv fn only_lines(text: str) -> str { "\n".repeat(count(text, "\n")) }
+priv fn only_lines(text: str) -> str { "\n".repeat(std.text.count(text, "\n")) }

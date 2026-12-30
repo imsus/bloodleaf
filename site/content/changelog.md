@@ -9,6 +9,13 @@ description = "What is new in each version of Bloodleaf."
 To get the newest version, [run the install command again](start.md#updating-bloodleaf). Where a version needs something from
 you, it says **When you update**. For news in a feed reader, follow [the releases on GitHub](https://github.com/imsus/bloodleaf/releases.atom).
 
+## 0.14.0 {#v0.14.0}
+
+Not released yet
+
+- **Arrows in diagrams have more room,** so they no longer touch the words next to them.
+- **Very long numbers in YAML** stay as you wrote them. Before, one with 20 digits or more became a number such as `1e20`.
+
 ## 0.13.0 {#v0.13.0}
 
 30 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.13.0)
