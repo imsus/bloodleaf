@@ -70,6 +70,11 @@ pub fn Fields.reject_unknown(f: Fields, known: [str], mut problems: Vec<Problem>
     f.reject_in(f.root, [], known, mut problems)
 }
 
+/// The same for `table`, which is at `path`.
+pub fn Fields.reject_unknown_in(f: Fields, table: toml.Value, path: Vec<str>, known: [str], mut problems: Vec<Problem>) {
+    f.reject_in(table, path, known, mut problems)
+}
+
 priv fn Fields.reject_in(f: Fields, table: toml.Value, above: Vec<str>, known: [str], mut problems: Vec<Problem>) {
     let .Table { entries } = table else { return }
     for e in entries {
@@ -225,6 +230,9 @@ pub fn Fields.table(f: Fields, path: [str], mut problems: Vec<Problem>) -> Optio
 
 /// Where the value of `path` was written.
 pub fn Fields.value_at(f: Fields, path: [str]) -> Option<Position> { f.place(path, true) }
+
+/// Where the last name in `path` was written.
+pub fn Fields.key_at(f: Fields, path: [str]) -> Option<Position> { f.place(path, false) }
 
 /// One table of a list such as `[[promise]]`, as if it were a file of its own.
 pub fn Fields.entry(f: Fields, name: str, table: toml.Value, wanted: u64) -> Fields {

@@ -13,7 +13,7 @@ priv const COMPONENTS: [Component; 3] = [
 /// `og:` is for apps that show a preview of a link. An image there needs a full address.
 priv const HEAD_TAGS: str = """
 @props(['page', 'title' => '', 'description' => '', 'image' => ''])
-@set(home = page.url == '/')
+@set(home = page.url == site.url)
 @set(about = description ? description : (page.extra.description ?? site.extra.description ?? ''))
 @set(picture = image ? image : (page.extra.image ?? site.extra.image ?? ''))
 <title>{{ title ? title : (home ? site.title : page.title + ' - ' + site.title) }}</title>

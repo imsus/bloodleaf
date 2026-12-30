@@ -5,6 +5,8 @@ pub struct Page {
     /// Inside `content/`, with `/` separators, such as `blog/hi.md`.
     pub path: str,
     pub url: str,
+    /// 0 is the main one, and 1 the first of `Config.languages`. Known once all files are read.
+    pub language: u64 = 0,
     pub title: str,
     /// `YYYY-MM-DD`
     pub date: Option<str>,

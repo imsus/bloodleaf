@@ -19,6 +19,21 @@ pub struct Config {
     /// What readers see above each kind of note, in the order of `note_words`.
     pub notes: Vec<str>,
     pub extra: Option<toml.Value>,
+    /// Words that templates show, in the main language. All of them are texts.
+    pub words: Option<toml.Value> = .None,
+    /// The others, sorted by code. The main language isn't one of them.
+    pub languages: Vec<Language> = [],
+}
+
+/// A language besides the main one. Its pages are in the folder of `content/` that has its code as a name.
+pub struct Language {
+    /// As in `<html lang="...">`, such as `id` or `pt-BR`.
+    pub code: str,
+    pub title: Option<str>,
+    pub extra: Option<toml.Value>,
+    /// The same names as in `Config.words`.
+    pub words: Option<toml.Value>,
+    pub at: Option<Position>,
 }
 
 /// The kinds of notes in Markdown, as on GitHub.
@@ -30,10 +45,13 @@ pub fn note_words() -> Vec<str> { ["Note", "Tip", "Important", "Warning", "Cauti
 /// `.None` means `text` isn't valid TOML. Other problems still give a usable value.
 pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<Config> {
     let f = Fields.parse(file, text, bom_len(text), text.len, mut problems)?
-    f.reject_unknown(["title", "language", "address", "markdown.unsafe_html", "markdown.copies", "markdown.highlight", "markdown.diagrams", "markdown.notes.note", "markdown.notes.tip", "markdown.notes.important", "markdown.notes.warning", "markdown.notes.caution", "tags.per_page", "extra"], mut problems)
+    f.reject_unknown(["title", "language", "address", "markdown.unsafe_html", "markdown.copies", "markdown.highlight", "markdown.diagrams", "markdown.notes.note", "markdown.notes.tip", "markdown.notes.important", "markdown.notes.warning", "markdown.notes.caution", "tags.per_page", "extra", "words", "languages"], mut problems)
+    let words = words_in(f, ["words"], mut problems)
     .Some(Config {
         title: f.required_text(["title"], mut problems),
         language: f.text(["language"], mut problems) ?? "en",
+        languages: languages_in(f, words, mut problems),
+        words,
         address: site_address(f, file, mut problems),
         unsafe_html: f.flag(["markdown", "unsafe_html"], mut problems),
         copies: f.flag(["markdown", "copies"], mut problems),
@@ -44,6 +62,103 @@ pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<
         extra: f.table(["extra"], mut problems),
     })
 }
+
+priv fn languages_in(f: Fields, words: Option<toml.Value>, mut problems: Vec<Problem>) -> Vec<Language> {
+    let out: Vec<Language> = []
+    let main = f.text(["language"], mut []) ?? "en"
+    let .Some(.Table { entries }) = f.table(["languages"], mut problems) else { return out }
+    for e in entries {
+        let path = ["languages", e.key.clone()].to_vec()
+        let name = "languages.${e.key}"
+        let at = f.key_at(path.view_of())
+        if !is_language_code(e.key) || e.key.lower() == main.lower() {
+            problems.push(Problem {
+                code: "language-code", file: f.file.clone(), at,
+                message: if is_language_code(e.key) { "`${e.key}` is the main language already" } else { "`${e.key}` isn't the code of a language" },
+                fix: .Some(if is_language_code(e.key) { "its settings go at the top of the file, and only other languages under `languages`" } else { "use a code such as id, nl or pt-BR" }),
+            })
+            continue
+        }
+        if e.value is .Table { .. } {
+            f.reject_unknown_in(e.value, path, ["$name.title", "$name.extra", "$name.words"].to_vec().view_of(), mut problems)
+        } else { f.wrong_type(path.view_of(), "a table", mut problems); continue }
+        let own = words_in(f, ["languages", e.key.clone(), "words"].to_vec().view_of(), mut problems)
+        compare_words(f, e.key, words, own, mut problems)
+        out.push(Language {
+            code: e.key.clone(),
+            title: f.text(["languages", e.key.clone(), "title"].to_vec().view_of(), mut problems),
+            extra: f.table(["languages", e.key.clone(), "extra"].to_vec().view_of(), mut problems),
+            words: own,
+            at,
+        })
+    }
+    out.sort_by({ (a: Language, b: Language) -> Ordering => a.code.cmp(b.code) })
+    out
+}
+
+/// `id`, `pt-BR` or `zh-Hant`: a language of two or three letters, and what makes it more exact.
+priv fn is_language_code(code: str) -> bool {
+    let parts = code.split("-")
+    for i in 0..parts.len() {
+        let b: [u8] = parts[i]
+        if b.len < 2 || b.len > (if i == 0 { 3u64 } else { 8u64 }) { return false }
+        for c in b {
+            let letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+            if !letter && (i == 0 || c < '0' || c > '9') { return false }
+        }
+    }
+    true
+}
+
+/// Names with a text each.
+priv fn words_in(f: Fields, path: [str], mut problems: Vec<Problem>) -> Option<toml.Value> {
+    let v = f.table(path, mut problems)?
+    if v is .Table { entries } {
+        for e in entries {
+            let to = path.to_vec()
+            to.push(e.key.clone())
+            if f.text(to.view_of(), mut problems) is .Some(word) && word.trim().is_empty() { f.wrong_type(to.view_of(), "a word that readers see", mut problems) }
+        }
+    }
+    .Some(v)
+}
+
+/// A word that is missing in one language would only be noticed by people who read that language.
+priv fn compare_words(f: Fields, code: str, main: Option<toml.Value>, own: Option<toml.Value>, mut problems: Vec<Problem>) {
+    let here = f.key_at(["languages", code.clone(), "words"].to_vec().view_of())
+    for name in names_in(main) {
+        if names_in(own).contains(name) { continue }
+        problems.push(Problem {
+            code: "word-missing", file: f.file.clone(), at: here, message: "`words.$name` has no translation in `$code`",
+            fix: .Some("add it under [languages.$code.words]"),
+        })
+    }
+    for name in names_in(own) {
+        if names_in(main).contains(name) { continue }
+        problems.push(Problem {
+            code: "word-missing", file: f.file.clone(), at: f.key_at(["languages", code.clone(), "words", name.clone()].to_vec().view_of()), message: "`$name` is only in `$code`, and not in the main language",
+            fix: .Some("add it under [words] too, or correct its name"),
+        })
+    }
+}
+
+priv fn names_in(table: Option<toml.Value>) -> Vec<str> {
+    let out: Vec<str> = []
+    if table is .Some(.Table { entries }) { for e in entries { out.push(e.key.clone()) } }
+    out
+}
+
+/// The code of a language: 0 is the main one, and 1 the first of `languages`.
+pub fn Config.code_of(c: Config, language: u64) -> str { if language == 0 { c.language.clone() } else { c.languages[language - 1].code.clone() } }
+
+/// The language of a file in `content/`, by its folder.
+pub fn Config.language_of(c: Config, path: str) -> u64 {
+    for i in 0..c.languages.len() { if path.starts_with("${c.languages[i].code}/") { return i + 1 } }
+    0
+}
+
+/// Where the pages of a language start.
+pub fn Config.home_of(c: Config, language: u64) -> str { if language == 0 { "/" } else { "/${c.code_of(language)}/" } }
 
 priv fn note_words_in(f: Fields, mut problems: Vec<Problem>) -> Vec<str> {
     let words = note_words()

@@ -11,7 +11,8 @@ priv struct Shared {
     /// `parts[i]` is `pages[i]`, or its parts when its list is split.
     parts: Vec<Vec<template.Ref>>,
     tag_parts: Vec<Vec<template.Ref>>,
-    site: template.Ref,
+    /// What `site` is for each language: first the main one, and then `Config.languages`.
+    sites: Vec<template.Ref>,
 }
 
 /// `pages` are the ones that are published. Listings are newest first, and pages without a date
@@ -46,8 +47,6 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>, move made: Vec<C
             parts[i] = split_list(mut g.store, refs[i], values, pages[i].url, listed, pages[i].per_page, config)
         }
     }
-    let all: Vec<template.Ref> = []
-    for i in order { if !is_not_found(pages[i].path) { all.push(refs[i]) } }
     let tag_list: Vec<template.Ref> = []
     let tag_refs: Vec<template.Ref> = []
     for t in tags {
@@ -64,15 +63,45 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>, move made: Vec<C
         tag_refs.push(whole)
         tag_parts.push(split_list(mut g.store, whole, values, t.url, listed, config.tags_per_page, config))
     }
-    let title = g.store.text(config.title.clone())
-    let language = g.store.text(config.language.clone())
     let address = if config.address is .Some(a) { g.store.text(a.clone()) } else { g.store.null() }
-    let extra = extra_value(mut g.store, config.extra)
-    let list = g.store.list(all)
     let all_tags = g.store.list(tag_list)
-    let site = g.store.dict(["title", "language", "address", "extra", "pages", "tags"], [title, language, address, extra, list, all_tags])
-    g.set("site", site)
-    Shared { globals: g, refs, tags: tag_refs, parts, tag_parts, site }
+    let main_title = g.store.text(config.title.clone())
+    let main_extra = extra_value(mut g.store, config.extra)
+    let sites: Vec<template.Ref> = []
+    for n in 0..=config.languages.len() {
+        let title = main_title
+        let extra = main_extra
+        let words = extra_value(mut g.store, config.words)
+        if n > 0 {
+            let l = config.languages[n - 1]
+            if l.title is .Some(t) { title = g.store.text(t.clone()) }
+            if l.extra is .Some(own) { extra = laid_over(mut g, main_extra, own) }
+            words = extra_value(mut g.store, l.words)
+        }
+        let language = g.store.text(config.code_of(n))
+        let url = g.store.text(config.home_of(n))
+        let own: Vec<template.Ref> = []
+        for i in order { if pages[i].language == n && !is_not_found(pages[i].path) { own.push(refs[i]) } }
+        let list = g.store.list(own)
+        sites.push(g.store.dict(["title", "language", "url", "address", "extra", "words", "pages", "tags"], [title, language, url, address, extra, words, list, all_tags]))
+    }
+    g.set("site", sites[0])
+    Shared { globals: g, refs, tags: tag_refs, parts, tag_parts, sites }
+}
+
+/// The settings of a language on top of the main ones. What it leaves out is the same value, so `trace` still
+/// finds where that is written.
+priv fn laid_over(mut g: template.Globals, base: template.Ref, own: toml.Value) -> template.Ref {
+    let .Table { entries } = own else { return toml_value(mut g.store, own) }
+    if !g.is_dict(base) { return toml_value(mut g.store, own) }
+    let keys: Vec<str> = []
+    let refs: Vec<template.Ref> = []
+    for e in g.entries(base) { keys.push(e.0.clone()); refs.push(e.1) }
+    for e in entries {
+        if find_text(keys, e.key) is .Some(i) { refs[i] = laid_over(mut g, refs[i], e.value) }
+        else { keys.push(e.key.clone()); refs.push(toml_value(mut g.store, e.value)) }
+    }
+    g.store.dict(keys, refs)
 }
 
 priv fn newest_first(a: Page, b: Page) -> Ordering {
@@ -98,7 +127,7 @@ priv fn newest_time_first(a: Page, b: Page) -> Ordering {
 /// An index page lists the pages in its folder and below, without other index pages.
 pub fn Page.is_in_list_of(p: Page, index: Page) -> bool {
     let name = without_ending(index.path) ?? return false
-    !p.is_index() && !is_not_found(p.path) && p.path.starts_with(name.strip_suffix("index") ?? name)
+    !p.is_index() && p.language == index.language && !is_not_found(p.path) && p.path.starts_with(name.strip_suffix("index") ?? name)
 }
 
 /// In the order of `PAGE_KEYS`, without the last two.

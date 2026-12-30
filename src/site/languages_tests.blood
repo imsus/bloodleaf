@@ -1,0 +1,126 @@
+namespace bloodleaf
+
+priv const TWO_LANGUAGES: str = """
+title = "Heron"
+address = "https://e.id"
+
+[extra]
+coffee = 3
+about = { short = "Pond", long = "By the pond" }
+
+[words]
+more = "Read more"
+
+[languages.id]
+title = "Bangau"
+
+[languages.id.extra]
+about = { short = "Kolam" }
+
+[languages.id.words]
+more = "Baca lagi"
+"""
+
+priv const LANGUAGE_PAGE: str = "{{ site.language }}|{{ site.title }}|{{ site.url }}|{{ site.words.more }}|{{ site.extra.coffee }}|{{ site.extra.about.short }}|{{ site.extra.about.long }}|@foreach(site.pages as p){{ p.url }} @endforeach|@foreach(page.pages as p){{ p.url }} @endforeach|{{ page.previous.url ?? '-' }}<x-word />"
+
+/// The example site, with a home page, a post and a page at `/id/tentang/` in Indonesian.
+priv fn translated(files: Vec<(str, str)>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("site/content/id/blog")?
+    std.sys.Fs.make_dir_all("site/templates/components")?
+    example([
+        ("site.toml", TWO_LANGUAGES),
+        ("templates/page.html", LANGUAGE_PAGE),
+        ("templates/components/word.html", "[{{ site.words.more }}]"),
+        ("content/about.md", "+++\ntitle = \"About\"\n+++\n"),
+        ("content/id/index.md", "+++\ntitle = \"Beranda\"\n+++\n"),
+        ("content/id/about.md", "+++\ntitle = \"Tentang\"\nslug = \"tentang\"\naliases = [\"/lama/\"]\n+++\n[blog](blog/a.md) [en](../about.md)\n"),
+        ("content/id/blog/a.md", "+++\ntitle = \"Satu\"\ndate = 2027-01-01\n+++\n"),
+    ])?
+    for f in files { std.sys.write_text("site/${f.0}", f.1)? }
+}
+
+test "each language has its own site, and what isn't translated stays" {
+    provide { std.sys.MemFs } {
+        translated([])?
+        std.test.assert_eq("build", built(false), "")
+        std.test.assert_eq("main", page_of("/")?, "en|Heron|/|Read more|3|Pond|By the pond|/blog/b/ /blog/a/ /about/ /blog/ / |/blog/b/ /blog/a/ /about/ |-[Read more]")
+        std.test.assert_eq("other", page_of("/id/")?, "id|Bangau|/id/|Baca lagi|3|Kolam|By the pond|/id/blog/a/ /id/tentang/ /id/ |/id/blog/a/ /id/tentang/ |-[Baca lagi]")
+        assert std.sys.Fs.read_text("site/public/lama/index.html")?.contains("<html lang=\"id\">")
+    }
+}
+
+test "links between languages work, and one to a missing translation stops the build" {
+    provide { std.sys.MemFs } {
+        translated([("templates/page.html", "{{ page.content }}")])?
+        std.test.assert_eq("build", built(false), "")
+        std.test.assert_eq("links", page_of("/id/tentang/")?, "<p><a href=\"/id/blog/a/\">blog</a> <a href=\"/about/\">en</a></p>\n")
+        std.sys.write_text("site/content/id/index.md", "+++\ntitle = \"B\"\n+++\n[b](blog/b.md)\n")?
+        assert built(false).contains("site/content/id/index.md:4:5: `blog/b.md` leads nowhere")
+    }
+}
+
+test "a page in another language never leads to one in the main language" {
+    provide { std.sys.MemFs } {
+        translated([("templates/page.html", "{{ page.previous.url ?? '-' }} {{ page.next.url ?? '-' }}")])?
+        std.sys.Fs.remove("site/content/id/index.md")?
+        std.test.assert_eq("build", built(false), "")
+        std.test.assert_eq("other", page_of("/id/tentang/")?, "/id/blog/a/ -")
+        std.test.assert_eq("main", page_of("/about/")?, "- -")
+    }
+}
+
+test "the built-in head knows the home page of each language" {
+    provide { std.sys.MemFs } {
+        translated([("templates/page.html", "<x-head :page=\"page\" />")])?
+        std.test.assert_eq("build", built(false), "")
+        assert page_of("/id/")?.contains("<title>Bangau</title>") && page_of("/id/tentang/")?.contains("<title>Tentang - Bangau</title>")
+        assert page_of("/")?.contains("<title>Heron</title>")
+    }
+}
+
+test "mistakes in languages" {
+    provide { std.sys.MemFs } {
+        for (settings, wanted) in [
+            ("[languages.indonesian]\n", "site/site.toml:2:2: `indonesian` isn't the code of a language [language-code]"),
+            ("[languages.en]\n", "`en` is the main language already [language-code]"),
+            ("[languages.nl]\n", "site/site.toml:2:2: there are no pages in site/content/nl [language-empty]"),
+            ("[languages.id]\ntitel = \"x\"\n", "site/site.toml:3:1: unknown key `languages.id.titel` [unknown-key]"),
+            ("languages = \"id\"\n", "`languages` must be a table [wrong-type]"),
+            ("[languages]\nid = 1\n", "`languages.id` must be a table [wrong-type]"),
+            ("[words]\nmore = \"More\"\n[languages.id]\n", "site/site.toml:4:2: `words.more` has no translation in `id` [word-missing]\n  fix: add it under [languages.id.words]"),
+            ("[languages.id.words]\nmore = \"Lagi\"\n", "site/site.toml:3:1: `more` is only in `id`, and not in the main language [word-missing]"),
+            ("[words]\nmore = 1\n", "`words.more` must be text in quotes [wrong-type]"),
+            ("[words]\nmore = \" \"\n", "`words.more` must be a word that readers see [wrong-type]"),
+        ] {
+            translated([("templates/page.html", ""), ("templates/components/word.html", ""), ("site.toml", "title = \"S\"\n$settings")])?
+            let out = built(false)
+            std.test.assert_eq(settings, if out.contains(wanted) { wanted } else { out }, wanted)
+        }
+    }
+}
+
+test "trace finds the setting of the right language" {
+    provide { std.sys.MemFs } {
+        translated([("templates/page.html", "<p>{{ site.words.more }}</p><p>{{ site.extra.about.short }}</p><p>{{ site.extra.about.long }}</p>")])?
+        for (page, text, line) in [("/id/", "Baca lagi", 18u64), ("/id/", "Kolam", 15), ("/id/", "By the pond", 6), ("/", "Read more", 9)] {
+            let problems: Vec<Problem> = []
+            let out = trace("site", page, .Some(text.clone()), false, mut problems)
+            let at: Vec<str> = []
+            for f in out.found { for s in f.sources { if s.file == "site/site.toml" { at.push("${s.line ?? 0}") } } }
+            std.test.assert_eq("$page $text", std.text.join(at, " "), "$line")
+        }
+    }
+}
+
+test "dev keeps pages when a language is added" {
+    provide { std.sys.MemFs } {
+        translated([("site.toml", "title = \"S\"\n"), ("templates/page.html", "{{ site.language }}{{ site.pages.count() }}"), ("templates/components/word.html", "")])?
+        let memory = Memory.new()
+        for (settings, wanted) in [("", "en8"), ("[languages.id]\n", "id3"), ("", "en8")] {
+            std.sys.write_text("site/site.toml", "title = \"S\"\n$settings")?
+            let built = build_again("site", false, mut memory)
+            assert built.problems.is_empty()
+            for o in built.outputs { if o.path == "id/index.html" && o.content is .Text { text } { std.test.assert_eq("page", text, wanted) } }
+        }
+    }
+}

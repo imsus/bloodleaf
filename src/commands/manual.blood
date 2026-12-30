@@ -3598,9 +3598,12 @@ These are about `site.toml`, and about the part at the top of a page.
 | `bad-address` | `address` isn't a whole address, such as `https://example.com` |
 | `config-missing` | There is no `site.toml` in this folder |
 | `empty-value` | A setting has no text in it |
+| `language-code` | This isn't the code of a language, such as `id` or `pt-BR`, or it is the main language of the site |
+| `language-empty` | There are no pages in the folder of this language |
 | `missing-key` | A setting that is required isn't there |
 | `toml-syntax` | This isn't correct TOML |
 | `unknown-key` | There is no setting with this name. Your own go under `[extra]` |
+| `word-missing` | A word in `[words]` has no translation, or is only in another language |
 | `wrong-type` | The value is of the wrong kind, such as text where `true` or `false` belongs, or a `date` that isn't like `2027-01-31` or `2027-01-31 10:00`, or a day or time that doesn't exist |
 
 ## Templates

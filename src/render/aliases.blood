@@ -28,7 +28,7 @@ priv fn add_aliases(mut out: Vec<Output>, site: Site, config: Config, mut proble
 priv fn sends_on(p: Page, config: Config) -> str {
     let title = xml(p.title)
     let to = web_address("", p.url)
-    let out = "<!doctype html>\n<html lang=\"${xml(config.language)}\">\n<head>\n<meta charset=\"utf-8\">\n<title>$title</title>\n"
+    let out = "<!doctype html>\n<html lang=\"${xml(config.code_of(p.language))}\">\n<head>\n<meta charset=\"utf-8\">\n<title>$title</title>\n"
     out.push("<link rel=\"canonical\" href=\"${web_address(config.address ?? "", p.url)}\">\n")
     // The folder of the site is added to links later, but that step doesn't know this address.
     out.push("<meta http-equiv=\"refresh\" content=\"0; url=${config.folder()}$to\">\n</head>\n<body><p><a href=\"$to\">$title</a></p></body>\n</html>\n")

@@ -68,6 +68,16 @@ priv fn load_pages(root: str, mut site: Site, mut memory: Memory) needs { std.sy
     let paths: Vec<str> = []
     walk(root, "", CONTENT, mut paths, mut site.problems)
     paths.sort()
+    if site.config is .Some(c) {
+        for i in 0..c.languages.len() {
+            if paths.any({ p => c.language_of(p) == i + 1 }) { continue }
+            let folder = std.path.join(root, c.languages[i].code)
+            site.problems.push(Problem {
+                code: "language-empty", file: under(site.dir, "site.toml"), at: c.languages[i].at, message: "there are no pages in $folder",
+                fix: .Some("add the first one, such as $folder/index.md. The name of the folder has to be the same as the code"),
+            })
+        }
+    }
     for path in paths {
         let file = std.path.join(root, path)
         if read(file, mut site.problems) is .Some(text) {
@@ -92,6 +102,8 @@ priv fn load_pages(root: str, mut site: Site, mut memory: Memory) needs { std.sy
             }
         }
     }
+    // Pages that were kept can come from a time with other languages.
+    if site.config is .Some(c) { for i in 0..site.pages.len() { site.pages[i].language = c.language_of(site.pages[i].path) } }
 }
 
 /// `templates/layouts/post.html` is called `layouts.post`.

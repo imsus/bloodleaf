@@ -26,6 +26,8 @@ pub struct Store {
     priv items: Vec<Data>,
     /// The page is printed with marks in it, for `Set.trace`.
     priv traced: bool,
+    /// Place of a name in the globals, and what this page sees there.
+    priv instead: Option<(u64, Ref)> = .None,
 }
 
 /// Data that all pages share. Build it once, then render many pages from it at the same time.
@@ -44,6 +46,13 @@ pub fn Globals.set(mut g: Globals, name: str, value: Ref) { g.names.push(name.cl
 
 /// The store for one page. It can refer to values in `g`.
 pub fn Globals.page_store(g: Globals) -> Store { Store { first: g.store.items.len(), items: [], traced: false } }
+
+/// The same, for a page where the global `name` is `value`.
+pub fn Globals.page_store_with(g: Globals, name: str, value: Ref) -> Store {
+    let s = g.page_store()
+    if find_key(g.names, name) is .Some(at) { s.instead = .Some((at, value)) }
+    s
+}
 
 priv fn put(mut s: Store, move data: Data) -> Ref {
     s.items.push(move data)

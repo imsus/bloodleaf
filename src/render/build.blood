@@ -66,7 +66,7 @@ priv fn print_pages(all: Vec<Job>, shared: Shared, mut site: Site, mut out: Vec<
             })
         } else {
             try {
-                let text = site.templates.render(job.template, shared.globals, shared.globals.page_store(), ["page"], [job.values])?
+                let text = site.templates.render(job.template, shared.globals, shared.globals.page_store_with("site", job.site), ["page"], [job.values])?
                 let inputs = site.templates.files(job.template)
                 for f in job.files { inputs.push(f.clone()) }
                 inputs.push(under(site.dir, "site.toml"))
@@ -91,6 +91,8 @@ priv struct Job {
     url: str,
     /// `page` in the template.
     values: template.Ref,
+    /// `site` in the template.
+    site: template.Ref,
     /// What problems call this page: its file, or the address when it has none.
     source: str,
     /// The files in `content/` that it is made from.
@@ -119,7 +121,7 @@ priv fn jobs(site: Site, shared: Shared) -> Vec<Job> {
         let file = std.path.join(under(site.dir, "content"), page.path)
         files.push(file.clone())
         add_jobs(mut out, Job {
-            template: (page.template ?? "page").clone(), url: page.url.clone(), values: shared.refs[i], source: file.clone(), files: [file],
+            template: (page.template ?? "page").clone(), url: page.url.clone(), values: shared.refs[i], site: shared.sites[page.language], source: file.clone(), files: [file],
             part: .None, not_found: is_not_found(page.path),
         }, shared.parts[i])
     }
@@ -128,7 +130,7 @@ priv fn jobs(site: Site, shared: Shared) -> Vec<Job> {
         let used: Vec<str> = []
         for n in tags[i].pages { used.push(files[n].clone()) }
         add_jobs(mut out, Job {
-            template: TAG_TEMPLATE, url: tags[i].url.clone(), values: shared.tags[i], source: tags[i].url.clone(), files: used, part: .None, not_found: false,
+            template: TAG_TEMPLATE, url: tags[i].url.clone(), values: shared.tags[i], site: shared.sites[0], source: tags[i].url.clone(), files: used, part: .None, not_found: false,
         }, shared.tag_parts[i])
     }
     out

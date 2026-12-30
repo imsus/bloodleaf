@@ -63,9 +63,12 @@ These are about `site.toml`, and about the part at the top of a page.
 | `bad-address` | [Since v0.1.1] `address` isn't a whole address, such as `https://example.com` |
 | `config-missing` | There is no `site.toml` in this folder |
 | `empty-value` | A setting has no text in it |
+| `language-code` | [Since v0.13.0] This isn't the code of a language, such as `id` or `pt-BR`, or it is the main language of the site |
+| `language-empty` | [Since v0.13.0] There are no pages in the folder of this language |
 | `missing-key` | A setting that is required isn't there |
 | `toml-syntax` | This isn't correct TOML |
 | `unknown-key` | There is no setting with this name. Your own go under `[extra]` |
+| `word-missing` | [Since v0.13.0] A word in `[words]` has no translation, or is only in another language |
 | `wrong-type` | The value is of the wrong kind, such as text where `true` or `false` belongs, or a `date` that isn't like `2027-01-31` or `2027-01-31 10:00`, or a day or time that doesn't exist |
 
 ## Templates
@@ -150,3 +153,4 @@ These are about [the commands](commands.md) `new`, `diff` and `trace`.
 [Since v0.5.0]: changelog.md#v0.5.0
 [Since v0.6.0]: changelog.md#v0.6.0
 [Since v0.12.0]: changelog.md#v0.12.0
+[Since v0.13.0]: changelog.md#v0.13.0

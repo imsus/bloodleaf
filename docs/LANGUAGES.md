@@ -1,0 +1,73 @@
+# Languages (0.13)
+
+The design. **Built so far:** step 1.
+
+## The idea
+
+One site in several languages, with one set of templates. A translator gets one folder, and mistakes that only people who read
+the other language would see are found by `check` and `diff`.
+
+```toml
+title = "Heron Café"
+language = "en"
+
+[words]
+read_more = "Read more"
+
+[languages.id]
+name = "Bahasa Indonesia"
+title = "Kafe Bangau"
+
+[languages.id.words]
+read_more = "Baca selengkapnya"
+```
+
+`content/menu.md` stays at `/menu/`, and `content/id/menu.md` is at `/id/menu/`.
+
+## Folders, and not `menu.id.md`
+
+Hugo and Zola can mark the language in the name of the file, and Astro and Starlight use folders. In Bloodleaf, the place of
+a file is its address already, so a folder needs no new rule. Links between files keep working, also on GitHub.
+
+The same path in two languages is the same page. `slug` changes the last part of an address, and the pages still belong together.
+Folders have the same name in every language: `/id/blog/`, and not `/id/tulisan/`.
+
+## What templates see
+
+`site` is the one of the page's language:
+
+| Name | In another language |
+| --- | --- |
+| `site.title` | Its own, or else the main one |
+| `site.language` | Its code, such as `id` |
+| `site.url` | Its home page, such as `/id/`. New, and `/` in the main language |
+| `site.words` | Its own. New |
+| `site.extra` | Its own settings on top of the main ones. A list is replaced as a whole |
+| `site.pages` | Its own pages |
+| `site.tags` | Its own tags (step 3) |
+
+**Words are strict, and `extra` isn't.** A word without a translation stops the build. Hugo shows the word of the main
+language instead, and then nobody notices. `extra` also holds things that are the same everywhere, such as a picture, so what is
+left out there keeps its main value.
+
+## Steps
+
+1. **Settings, folders and `site` for each language.** **Built.**
+2. **Translations.** `page.translations`, `<x-languages>` for a menu, and links between translations in `<x-head>`. Search engines
+   ignore those unless both pages have them, with full addresses, and each page also lists itself. The names of the languages come with this step.
+3. **Dates, notes, tags and feeds.** Names of months and days, words above notes, and tags and feeds of its own. Until then, tags of all
+   languages are in one list, and a feed names the main language.
+4. **`check` and `diff`.** `check` counts the pages that are translated. `diff` names a page that changed when its translations didn't, so
+   that a new price doesn't stay old in another language.
+5. **Documentation**, an example, and the skill for AI agents.
+
+**Done when:** a site without `[languages]` comes out the same, byte for byte, and isn't slower.
+
+## Not planned
+
+- **The main language in place of a missing page.** Readers get a language they didn't ask for, and search engines get the
+  same text twice. A page that isn't translated isn't in the menu for languages.
+- **Translating** by itself.
+- **Sending people on** by the language of their browser. That needs a host that does it.
+- **A domain for each language**, until someone needs it.
+- **A setting for right-to-left.** A template can use `site.extra` for it.

@@ -24,6 +24,8 @@ priv fn neighbours(pages: Vec<Page>, order: Vec<u64>) -> Vec<(Option<u64>, Optio
         if pages[i].is_index() || is_not_found(pages[i].path) { continue }
         let list = split_path(pages[i].path).0.clone()
         while !list.is_empty() && !folders.contains(list) { list = split_path(list).0.clone() }
+        // In another language, a page without a list of its own still isn't part of the main one.
+        list = "${pages[i].language}/$list"
         if last.get_cloned(list) is .Some(before) {
             out[i].0 = .Some(before)
             out[before].1 = .Some(i)

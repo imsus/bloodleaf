@@ -51,7 +51,9 @@ priv fn find_name(g: Globals, s: State, name: str) -> Option<Ref> {
         i -= 1
         if s.names[i] == name { return .Some(s.values[i]) }
     }
-    if find_key(g.names, name) is .Some(at) { .Some(g.values[at]) } else { .None }
+    let at = find_key(g.names, name)?
+    if s.page.instead is .Some(own) && own.0 == at { return .Some(own.1) }
+    .Some(g.values[at])
 }
 
 /// The value, or nothing when a name, member or entry in it doesn't exist.
