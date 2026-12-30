@@ -79,6 +79,18 @@ A link to a file looks like a link to a page:
 Download [our menu](/downloads/menu.pdf).
 ```
 
+## Replacing an image or a file {#replacing-a-file}
+
+When you put a new image over an old one with the same name, some visitors can still see the old one for a while. Browsers and
+hosts may keep a copy, and they look at the name, not at what is in the file. How long depends on
+[your host](deploy.md): on GitHub Pages it is up to 10 minutes.
+
+To show the new image to everyone at once, give it a new name, such as `cat-2.jpg` instead of `cat.jpg`, and change the links to
+it. If you forget a link in a page or a template, [the build stops](#when-a-file-is-missing) and says where it is.
+
+For a stylesheet or a script, this matters more, because a new page can meet an old stylesheet. So use a new name for a change
+that the old pages can't work with.
+
 ## When a file is missing
 
 [Since v0.1.1] A link to a file that isn't there stops the build, so visitors never see a broken image. You see where the

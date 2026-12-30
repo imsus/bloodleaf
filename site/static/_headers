@@ -1,11 +1,6 @@
-# How long browsers may keep a file, for Cloudflare Pages. Without a rule, they ask each time, which is right for pages.
-# After a publish, someone can get an old script once more, so a page has to work with the one before it.
-/page.js
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
-/search.js
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
-/leaf.svg
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+# How long browsers may keep a file, for Cloudflare Pages. Without a rule they ask each time, so a publish shows at once.
+# A rule here also makes Cloudflare itself keep the old file. So only add files that never change under the same name.
+# A new film needs a new name.
 /film.jpg
   Cache-Control: public, max-age=86400
 /film.mp4

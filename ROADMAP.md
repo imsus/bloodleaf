@@ -185,7 +185,8 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.12 | [Built-in components](docs/COMPONENTS.md): tags for the `<head>`, page links and contents, and notes, captions, toggles and diagrams in Markdown. They bring the right HTML, and no looks. Released |
 | 0.13 | [Several languages](docs/LANGUAGES.md): a folder for each, words that can't be forgotten, links between translations, and a `diff` that finds old ones. Released |
 | 0.14 | What [someone new](docs/FIRST_TRY.md) stumbles over |
-| Later | Breadcrumbs, collection schemas, MCP server, [versions in the links to CSS and pictures](#changed-css-and-pictures-later) |
+| 0.15 | [Versions in the links to CSS and pictures](#changed-css-and-pictures-015), so that nobody sees an old file |
+| Later | Breadcrumbs, collection schemas, MCP server |
 | Only if needed | Remembering pages between runs of `build`, extensions |
 
 ### Easier to read and check (0.11)
@@ -212,11 +213,23 @@ before: 0.11 s after an edit with 1,000 posts, and 141 MB for 5,000. Measure bot
 to `main` publishes it with the Bloodleaf from that same commit, so each feature that came after 0.1.0 has a
 badge with its version, such as "Since v0.2.0".
 
-### Changed CSS and pictures (later)
+### Changed CSS and pictures (0.15)
 
-After an update, a browser can show an old `style.css` for as long as the host allows. Looked at on 2026-12-28: Netlify
-and Cloudflare Pages let browsers ask each time, and GitHub Pages allows 10 minutes. So it isn't built until someone has
-a host that keeps files longer.
+Someone replaces `cat.jpg` with another picture and keeps the name. Browsers and hosts look at the name, so some visitors
+see the old picture. On 2026-12-28 we left this for later, because Netlify and Cloudflare Pages let browsers ask each time,
+and GitHub Pages allows 10 minutes. On 2026-12-30 it happened on our own website: a rule in `_headers` made Cloudflare keep an
+old script, also after its time was over. Until this is built, the guide says to
+[use a new name](site/content/files.md).
 
-Then, add the version to the link, as in `/style.css?v=3f9a1c`, and keep the name of the file. With a new name, `build`
-would remove the old file, and a page that a browser still has would lose its styling.
+**The plan:** `build` adds a version made from the content of the file to each link, as in `/img/cat.jpg?v=3f9a1c`. Another
+picture under the same name gets another link, so nobody sees the old one, and a file that didn't change keeps its link.
+
+- **The file keeps its name.** With a new name, `build` would remove the old file, and a page that a browser still has would
+  lose its styling.
+- **Where:** links to files in `static/`, in Markdown and in templates. The same input still gives the same bytes.
+- **`diff`** should say once that a picture changed, and not name each page that shows it.
+
+**To find out first:** addresses inside stylesheets and scripts, which Bloodleaf doesn't read now, `srcset`, addresses for other
+sites such as `og:image` and RSS, what `dev` has to remember, and what it costs in the benchmark.
+
+**Not planned:** making pictures smaller, or joining and shrinking CSS and scripts. Those need more than a link.
