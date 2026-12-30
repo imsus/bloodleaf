@@ -19,7 +19,7 @@ nowhere, it stops and tells you the file, the line and the fix.
 Bloodleaf is a single program for macOS and Linux. To install it, run this in a terminal:
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
 ```
 
 This downloads the newest version for your system, compares it with its published checksum, and puts it in `~/.local/bin`. It
@@ -38,13 +38,13 @@ To update, run the same command again. It replaces the old program with the newe
 By default, you get the newest version. To install a certain one, for example the same as your colleagues, name it:
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.13.0 sh
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.13.0 sh
 ```
 
 With `BLOODLEAF_DIR`, you can put the program in another folder:
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_DIR="$HOME/bin" sh
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_DIR="$HOME/bin" sh
 ```
 
 You can also download a version yourself from [the releases](https://github.com/imsus/bloodleaf/releases). On macOS, use `curl` for

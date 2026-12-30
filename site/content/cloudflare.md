@@ -44,7 +44,7 @@ repository. Use the `name` from `wrangler.jsonc` for the project too, because th
 As the **Build command**, fill in:
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build
 ```
 
 Leave the **Deploy command** as it is, and choose **Save and Deploy**.

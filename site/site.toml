@@ -1,5 +1,5 @@
 title = "Bloodleaf"
-address = "https://imsus.github.io/bloodleaf"
+address = "https://bloodleaf.imsus.dev"
 
 [markdown]
 copies = true
@@ -11,7 +11,7 @@ description = "A static site generator that shows what a change does to the fini
 # The picture in the preview of a link.
 image = "/film.jpg"
 source = "https://github.com/imsus/bloodleaf"
-install = "curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh"
+install = "curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh"
 
 # The menu, and the order of "Previous" and "Next".
 [[extra.menu]]

@@ -24,7 +24,7 @@ Create `vercel.json` next to `site.toml`:
 {
   "framework": null,
   "installCommand": "",
-  "buildCommand": "curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build",
+  "buildCommand": "curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build",
   "outputDirectory": "public",
   "trailingSlash": true
 }

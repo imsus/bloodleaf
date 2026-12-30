@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs Bloodleaf on macOS or Linux, or updates it:
 #
-#   curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
+#   curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
 #
 # BLOODLEAF_VERSION=0.9.0   installs that version, and not the newest
 # BLOODLEAF_DIR=/some/bin   puts the program there, and not in ~/.local/bin
@@ -24,7 +24,7 @@ find_target() {
     Darwin-arm64) target=macos-arm64 ;;
     Linux-x86_64 | Linux-amd64) target=linux-x86_64 ;;
     Linux-aarch64 | Linux-arm64) target=linux-arm64 ;;
-    *) stop "there is no Bloodleaf for $system on $machine yet. You can build it yourself: https://imsus.github.io/bloodleaf/start/" ;;
+    *) stop "there is no Bloodleaf for $system on $machine yet. You can build it yourself: https://bloodleaf.imsus.dev/start/" ;;
   esac
 }
 

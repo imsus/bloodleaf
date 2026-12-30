@@ -70,7 +70,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - run: curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
+      - run: curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
         env:
           BLOODLEAF_VERSION: 0.13.0
       - run: ~/.local/bin/bloodleaf build

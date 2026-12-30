@@ -3067,7 +3067,7 @@ If your host isn't in the list, look for these settings. Most hosts that build a
 The build command first installs Bloodleaf, and then builds the site. Name the version that you use yourself:
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build
 ```
 
 The host has to build on Linux with glibc 2.34 or newer, such as Ubuntu 22.04.
@@ -3139,7 +3139,7 @@ jobs:
       url: $${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - run: curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
+      - run: curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
         env:
           BLOODLEAF_VERSION: 0.13.0
       - run: ~/.local/bin/bloodleaf build
@@ -3246,7 +3246,7 @@ repository. Use the `name` from `wrangler.jsonc` for the project too, because th
 As the **Build command**, fill in:
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build
 ```
 
 Leave the **Deploy command** as it is, and choose **Save and Deploy**.
@@ -3324,7 +3324,7 @@ Create `netlify.toml` next to `site.toml`. It tells Netlify how to build your si
 
 ```toml
 [build]
-command = "curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh && ~/.local/bin/bloodleaf build"
+command = "curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh && ~/.local/bin/bloodleaf build"
 publish = "public"
 
 [build.environment]
@@ -3387,7 +3387,7 @@ Create `vercel.json` next to `site.toml`:
 {
   "framework": null,
   "installCommand": "",
-  "buildCommand": "curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build",
+  "buildCommand": "curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build",
   "outputDirectory": "public",
   "trailingSlash": true
 }
@@ -3458,7 +3458,7 @@ create-pages:
     BLOODLEAF_VERSION: "0.13.0"
   script:
     - apt-get update && apt-get install -y curl
-    - curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
+    - curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
     - ~/.local/bin/bloodleaf build
   pages: true
   rules:

@@ -1,6 +1,7 @@
 name: Site
 
-# Publishes site/ to GitHub Pages, built with the Bloodleaf from the same commit.
+# Publishes site/ to Cloudflare Pages, built with the Bloodleaf from the same commit. Cloudflare can't build it itself,
+# because it has no Blood. The two secrets are in the settings of the repository, and the token can only change Pages.
 on:
   push:
     branches: [main]
@@ -15,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -26,19 +27,10 @@ jobs:
       - run: blood pkg fetch
       - run: blood build bloodleaf.main -o bloodleaf
       - run: ./bloodleaf build site
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      # A run by hand on another branch gives a preview with its own address.
+      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
-          path: site/public
-  publish:
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
-    steps:
-      - id: publish
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.177.0"
+          command: pages deploy site/public --project-name=bloodleaf --branch=${{ github.ref_name }}

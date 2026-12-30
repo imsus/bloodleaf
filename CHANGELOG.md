@@ -1,21 +1,22 @@
 # Changes
 
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
-[the page on the website](https://imsus.github.io/bloodleaf/changelog/) from this file.
+[the page on the website](https://bloodleaf.imsus.dev/changelog/) from this file.
 
 ## Unreleased
 
 - **Arrows in diagrams have more room,** so they no longer touch the words next to them.
 - **Very long numbers in YAML** stay as you wrote them. Before, one with 20 digits or more became a number such as `1e20`.
+- **The website has a new address:** [bloodleaf.imsus.dev](https://bloodleaf.imsus.dev/). The command to install Bloodleaf has it too.
 
 ## 0.13.0 (2026-12-30)
 
 - **Several languages:** give each language a folder, such as `content/id/`, and a name in `site.toml`. All of them use the same
-  templates. Each has its own title, menu, tags and feeds. [How to add a language](https://imsus.github.io/bloodleaf/languages/).
+  templates. Each has its own title, menu, tags and feeds. [How to add a language](https://bloodleaf.imsus.dev/languages/).
 - **`<x-languages>`** makes a menu with the translations of a page, and `<x-head>` tells search engines about them.
 - **Words that can't be forgotten:** put the words in your templates under `[words]`. The build stops when one has no translation.
 - **`check` counts the pages that are translated,** and `diff` names a page that changed when its translation didn't.
-- **Names of months and days** can be in your own language, also in a site with only one. [How to write them](https://imsus.github.io/bloodleaf/methods/#dates).
+- **Names of months and days** can be in your own language, also in a site with only one. [How to write them](https://bloodleaf.imsus.dev/methods/#dates).
 - **`check` and `build` are a bit faster on large sites.** With 5,000 posts, `check` takes about 0.36 s instead of 0.41, and a build
   after an edit 0.54 s instead of 0.58. The finished site is the same.
 - **Notes in a new site** have a background in the colour of their kind, instead of a stripe at the side.
@@ -23,19 +24,19 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 ## 0.12.0 (2026-12-29)
 
 - **`<x-head>` writes the `<head>` of your pages:** the title, the description, and what search engines and previews of a link
-  need. [How to use it](https://imsus.github.io/bloodleaf/components/#head). A site with its own
+  need. [How to use it](https://bloodleaf.imsus.dev/components/#head). A site with its own
   `templates/components/head.html` keeps using that.
-- **`<x-pagination>` and `<x-contents>`** make the [links between the parts of a long list](https://imsus.github.io/bloodleaf/lists/#linking-the-parts)
-  and the [table of contents of a page](https://imsus.github.io/bloodleaf/components/#contents). They bring the right
+- **`<x-pagination>` and `<x-contents>`** make the [links between the parts of a long list](https://bloodleaf.imsus.dev/lists/#linking-the-parts)
+  and the [table of contents of a page](https://bloodleaf.imsus.dev/components/#contents). They bring the right
   HTML and no style, so they look like the rest of your site.
 - **New sites use them,** and have CSS for them, and for notes, captions, toggles and diagrams.
 - **Notes in Markdown:** a quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` becomes a note, as
-  on GitHub. Before, your readers saw `[!NOTE]` as text. [How to give them a style, and other words](https://imsus.github.io/bloodleaf/markdown/#notes).
+  on GitHub. Before, your readers saw `[!NOTE]` as text. [How to give them a style, and other words](https://bloodleaf.imsus.dev/markdown/#notes).
 - **Toggles in Markdown:** text between `<details>` and `</details>` opens with a click, as on GitHub. You no longer have to allow
-  all HTML for this. [How to write one](https://imsus.github.io/bloodleaf/markdown/#toggles).
-- **Captions:** an image in a paragraph of its own shows its title below it. [How to add one](https://imsus.github.io/bloodleaf/files/#adding-a-caption).
+  all HTML for this. [How to write one](https://bloodleaf.imsus.dev/markdown/#toggles).
+- **Captions:** an image in a paragraph of its own shows its title below it. [How to add one](https://bloodleaf.imsus.dev/files/#adding-a-caption).
 - **Diagrams in Markdown:** with `diagrams = true` under `[markdown]`, a code block in the language `mermaid` becomes a drawing, without a
-  script for your visitors. [Which kinds there are](https://imsus.github.io/bloodleaf/markdown/#diagrams).
+  script for your visitors. [Which kinds there are](https://bloodleaf.imsus.dev/markdown/#diagrams).
 - **`check` finds two more mistakes:** a kind of note that doesn't exist, and the tag of a component in Markdown, such as `<x-card>`.
   Your readers would see both as text.
 
@@ -44,10 +45,10 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 
 ## 0.11.0 (2026-12-29)
 
-- **A guide for each host:** [GitHub Pages](https://imsus.github.io/bloodleaf/github/),
-  [Cloudflare](https://imsus.github.io/bloodleaf/cloudflare/), [Netlify](https://imsus.github.io/bloodleaf/netlify/),
-  [Vercel](https://imsus.github.io/bloodleaf/vercel/), [GitLab Pages](https://imsus.github.io/bloodleaf/gitlab/) and
-  [your own server](https://imsus.github.io/bloodleaf/server/). Also with `bloodleaf docs`.
+- **A guide for each host:** [GitHub Pages](https://bloodleaf.imsus.dev/github/),
+  [Cloudflare](https://bloodleaf.imsus.dev/cloudflare/), [Netlify](https://bloodleaf.imsus.dev/netlify/),
+  [Vercel](https://bloodleaf.imsus.dev/vercel/), [GitLab Pages](https://bloodleaf.imsus.dev/gitlab/) and
+  [your own server](https://bloodleaf.imsus.dev/server/). Also with `bloodleaf docs`.
 - **`build` needs less memory:** about 141 MB instead of 171 for 5,000 posts. It held the HTML of every page twice.
 - **The code is easier to read and check.** It is in folders that follow a build, and your site comes out the same.
   [CONTRIBUTING.md](https://github.com/imsus/bloodleaf/blob/main/CONTRIBUTING.md) says where to start reading, how to report a
@@ -62,18 +63,18 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   like a word of the language, and `04` in `ubuntu-24.04` no longer looks like a number.
 - **An image inside a link** now has its full address in the Markdown copy of a page too, and a mistake in it is reported
   at the right place.
-- **Installing takes one command:** `curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh`. It finds the newest
+- **Installing takes one command:** `curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh`. It finds the newest
   version for your system and checks the download. Run it again to update.
 - **The documentation is new.** Every page starts with what something is for, and shows each step with an example. There is a
-  search, and each page lists its parts. New are the guides for [images and other files](https://imsus.github.io/bloodleaf/files/),
-  [putting your site online](https://imsus.github.io/bloodleaf/deploy/) with GitHub Pages, and
-  [moving from another generator](https://imsus.github.io/bloodleaf/migrate/).
-  [Every method](https://imsus.github.io/bloodleaf/methods/) for templates has an example. `bloodleaf docs` lists the new pages.
+  search, and each page lists its parts. New are the guides for [images and other files](https://bloodleaf.imsus.dev/files/),
+  [putting your site online](https://bloodleaf.imsus.dev/deploy/) with GitHub Pages, and
+  [moving from another generator](https://bloodleaf.imsus.dev/migrate/).
+  [Every method](https://bloodleaf.imsus.dev/methods/) for templates has an example. `bloodleaf docs` lists the new pages.
 
 ## 0.9.0 (2026-12-28)
 
 - **AI agents know how to work on your site.** `new` adds a skill for them. For a site you already have, see
-  [AI agents](https://imsus.github.io/bloodleaf/agents/).
+  [AI agents](https://bloodleaf.imsus.dev/agents/).
 - **The manual is in the program:** `bloodleaf docs templates` shows the page about templates, for the version you have.
 - **`diff` finds the right cause.** When more than one changed file could be behind a change, it now tries the site
   without each of them, instead of guessing. "Probably" is only there when that proves nothing. On a site with
@@ -81,7 +82,7 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 
 ## 0.8.0 (2026-12-28)
 
-Templates can do much more. [The documentation](https://imsus.github.io/bloodleaf/templates/) has examples.
+Templates can do much more. [The documentation](https://bloodleaf.imsus.dev/templates/) has examples.
 
 - **Templates can give a value a name:** `@set(posts = page.pages.take(5))`, or a block up to `@endset`.
 - **Lists can be filtered, sorted and grouped,** with the names of Laravel's collections: `where`, `whereIn`,
@@ -179,5 +180,5 @@ Apple silicon, and on Linux with Intel or ARM.
   read them.
 - Templates work like Laravel's Blade, with sections and components.
 
-[Install it](https://imsus.github.io/bloodleaf/start/), and see
+[Install it](https://bloodleaf.imsus.dev/start/), and see
 [what comes when](https://github.com/imsus/bloodleaf/blob/main/ROADMAP.md).

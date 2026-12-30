@@ -15,6 +15,7 @@ Not released yet
 
 - **Arrows in diagrams have more room,** so they no longer touch the words next to them.
 - **Very long numbers in YAML** stay as you wrote them. Before, one with 20 digits or more became a number such as `1e20`.
+- **The website has a new address:** [bloodleaf.imsus.dev](https://bloodleaf.imsus.dev/). The command to install Bloodleaf has it too.
 
 ## 0.13.0 {#v0.13.0}
 
@@ -78,7 +79,7 @@ Not released yet
   like a word of the language, and `04` in `ubuntu-24.04` no longer looks like a number.
 - **An image inside a link** now has its full address in the Markdown copy of a page too, and a mistake in it is reported
   at the right place.
-- **Installing takes one command:** `curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh`. It finds the newest
+- **Installing takes one command:** `curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh`. It finds the newest
   version for your system and checks the download. Run it again to update.
 - **The documentation is new.** Every page starts with what something is for, and shows each step with an example. There is a
   search, and each page lists its parts. New are the guides for [images and other files](files.md),

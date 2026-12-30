@@ -208,11 +208,9 @@ before: 0.11 s after an edit with 1,000 posts, and 141 MB for 5,000. Measure bot
 
 ### Homepage and docs site (0.2)
 
-**Built** with Bloodleaf itself, in [site/](site), for `imsus.github.io/bloodleaf`. Each push to `main` publishes
-it with the Bloodleaf from that same commit, so each feature that came after 0.1.0 has a
+**Built** with Bloodleaf itself, in [site/](site), for `bloodleaf.imsus.dev`, on Cloudflare Pages. Each push
+to `main` publishes it with the Bloodleaf from that same commit, so each feature that came after 0.1.0 has a
 badge with its version, such as "Since v0.2.0".
-
-Not decided: its own domain, and search.
 
 ### Changed CSS and pictures (later)
 

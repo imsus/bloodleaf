@@ -27,7 +27,7 @@ create-pages:
     BLOODLEAF_VERSION: "0.13.0"
   script:
     - apt-get update && apt-get install -y curl
-    - curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
+    - curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
     - ~/.local/bin/bloodleaf build
   pages: true
   rules:

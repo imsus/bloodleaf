@@ -66,7 +66,7 @@ If your host isn't in the list, look for these settings. Most hosts that build a
 The build command first installs Bloodleaf, and then builds the site. Name the version that you use yourself:
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.13.0 sh && ~/.local/bin/bloodleaf build
 ```
 
 The host has to build on Linux with glibc 2.34 or newer, such as Ubuntu 22.04.

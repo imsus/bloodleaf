@@ -31,4 +31,4 @@ awk '
   }
   # Links to our own pages become links to files, so that the build checks them.
   on { print }
-' CHANGELOG.md CHANGELOG.md | sed -E 's#https://imsus\.github\.io/bloodleaf/([a-z]+)/#\1.md#g'
+' CHANGELOG.md CHANGELOG.md | sed -E 's#https://bloodleaf\.imsus\.dev/([a-z]+)/#\1.md#g'

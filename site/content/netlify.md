@@ -33,7 +33,7 @@ Create `netlify.toml` next to `site.toml`. It tells Netlify how to build your si
 
 ```toml
 [build]
-command = "curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh && ~/.local/bin/bloodleaf build"
+command = "curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh && ~/.local/bin/bloodleaf build"
 publish = "public"
 
 [build.environment]

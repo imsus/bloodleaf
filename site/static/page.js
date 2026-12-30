@@ -111,3 +111,17 @@ if (film) {
   // The link goes to the film by itself. Who clicks on it wants to watch, so it also starts.
   document.querySelector('.watch')?.addEventListener('click', play)
 }
+
+// Counts visits, without cookies. Only on the real site, and not for a page that Chrome loads early until it is opened.
+if (location.hostname === 'bloodleaf.imsus.dev') {
+  const count = () => {
+    const script = document.createElement('script')
+    script.src = 'https://stats.imsus.dev/data.js'
+    script.dataset.site = 'pub_dSS2yOtkYKZysLR2UEoL'
+    // A link to a part of the same page isn't a new visit.
+    script.dataset.excludeHash = 'true'
+    document.head.append(script)
+  }
+  if (document.prerendering) document.addEventListener('prerenderingchange', count, { once: true })
+  else count()
+}

@@ -9,22 +9,22 @@ Bloodleaf turns Markdown files into a website of plain HTML files. It is one pro
   not an empty space on your site.
 - **A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
 
-[![A café on New Year's Eve, with nobody at the tables](site/static/film.jpg)](https://imsus.github.io/bloodleaf/#film)
+[![A café on New Year's Eve, with nobody at the tables](site/static/film.jpg)](https://bloodleaf.imsus.dev/#film)
 
-**[Watch the film](https://imsus.github.io/bloodleaf/#film)**: one small change on New Year's Eve, in 90 seconds with sound.
+**[Watch the film](https://bloodleaf.imsus.dev/#film)**: one small change on New Year's Eve, in 90 seconds with sound.
 
 Bloodleaf is young, and versions before 1.0 can change how it works. Its tests pass on macOS with Apple silicon, and on Linux with Intel or ARM.
 
 ## Start
 
 ```sh
-curl -fsSL https://imsus.github.io/bloodleaf/install.sh | sh
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
 bloodleaf new my-site
 cd my-site
 bloodleaf dev
 ```
 
-**[Read the documentation](https://imsus.github.io/bloodleaf/)**: how to write pages, templates, all commands
+**[Read the documentation](https://bloodleaf.imsus.dev/)**: how to write pages, templates, all commands
 and every error code. It is made with Bloodleaf, from [site/](site). [examples/blog](examples/blog) is a small
 blog to copy from, and [examples/languages](examples/languages) a site in two languages.
 
