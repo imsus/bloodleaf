@@ -11,7 +11,7 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 
 ## 0.13.0 {#v0.13.0}
 
-Not released yet
+30 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.13.0)
 
 - **Several languages:** give each language a folder, such as `content/id/`, and a name in `site.toml`. All of them use the same
   templates. Each has its own title, menu, tags and feeds. [How to add a language](languages.md).

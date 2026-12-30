@@ -3,7 +3,7 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://imsus.github.io/bloodleaf/changelog/) from this file.
 
-## Unreleased
+## 0.13.0 (2026-12-30)
 
 - **Several languages:** give each language a folder, such as `content/id/`, and a name in `site.toml`. All of them use the same
   templates. Each has its own title, menu, tags and feeds. [How to add a language](https://imsus.github.io/bloodleaf/languages/).
