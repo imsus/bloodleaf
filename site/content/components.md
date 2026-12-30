@@ -21,7 +21,7 @@ They bring the right HTML and no style, so they look like the rest of your site.
 ## Filling the head {#head}
 
 Search engines, and apps that show a preview of a link, read the `<head>` of a page. `<x-head>` writes those
-lines for you. You don't have to make a file for it. Put it in the `<head>` of your layout, and pass it the page:
+lines for you. Put it in the `<head>` of your layout, and pass it the page:
 
 ```html
 <head>

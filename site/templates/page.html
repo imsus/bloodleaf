@@ -23,7 +23,7 @@
       document.addEventListener('prerenderingchange', stay)
     }
   </script>
-  <main id="main"@if(page.url == '/changelog/') class="changes"@endif>
+  <main id="main" @class(['changes' => page.url == '/changelog/', 'entries' => page.url == '/methods/'])>
     {{-- Without room for the lists beside the text, they fold open from here, and this stays in view. --}}
     <div class="bar">
       <details class="bar-menu" name="bar">
@@ -37,9 +37,7 @@
       </details>
       @endif
     </div>
-    @isset(item.group)<p class="group">{{ item.group }}</p>@endisset
     <h1>{{ page.title }}</h1>
-    @isset(page.extra.description)<p class="intro">{{ page.extra.description }}</p>@endisset
     {{ page.content }}
     @isset(page.markdown)<p class="copy"><a href="{{ page.markdown }}" data-icon="markdown">This page as Markdown</a></p>@endisset
     <x-turn :here="page.url" />

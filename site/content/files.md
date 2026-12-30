@@ -91,10 +91,10 @@ content/blog/hello.md:7:28: `/img/cta.jpg` leads nowhere [link-missing]
 
 Capital letters count, because they do on most hosts. So `cat.JPG` and `cat.jpg` are two different files.
 
-## Sizes, captions and videos {#a-size-a-caption-or-a-video}
+## Sizes and videos {#a-size-a-caption-or-a-video}
 
-Markdown can't give an image a size or a caption, and it can't show a video. You can use HTML for these, once you
-[allow it](markdown.md#html) in `site.toml`. This image has both a size and a caption:
+Markdown can't give an image a size, and it can't show a video. You can use HTML for these, once you
+[allow it](markdown.md#html) in `site.toml`. An image in HTML also has its caption in HTML:
 
 ```html
 <figure>

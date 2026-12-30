@@ -40,8 +40,7 @@ publish = "public"
 BLOODLEAF_VERSION = "0.12.0"
 ```
 
-The version is in there on purpose. Your site then looks the same on Netlify as on your own computer, where
-`bloodleaf --version` shows which one you have.
+Fill in the version that `bloodleaf --version` shows, so that your site looks the same on Netlify as on your own computer.
 
 Commit the file and push it.
 

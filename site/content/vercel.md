@@ -33,8 +33,7 @@ Create `vercel.json` next to `site.toml`:
 With `framework` and `installCommand` like this, Vercel doesn't look for a JavaScript project. `trailingSlash` makes sure that every
 page has one address, which ends with a `/`.
 
-The version is in there on purpose. Your site then looks the same on Vercel as on your own computer, where
-`bloodleaf --version` shows which one you have.
+Fill in the version that `bloodleaf --version` shows, so that your site looks the same on Vercel as on your own computer.
 
 Commit the file and push it.
 

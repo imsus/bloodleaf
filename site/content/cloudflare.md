@@ -47,8 +47,9 @@ As the **Build command**, fill in:
 curl -fsSL https://imsus.github.io/bloodleaf/install.sh | BLOODLEAF_VERSION=0.12.0 sh && ~/.local/bin/bloodleaf build
 ```
 
-Leave the **Deploy command** as it is, and choose **Save and Deploy**. The version is in there on purpose. Your site then looks the same on Cloudflare as on your own computer, where
-`bloodleaf --version` shows which one you have.
+Leave the **Deploy command** as it is, and choose **Save and Deploy**.
+
+Fill in the version that `bloodleaf --version` shows, so that your site looks the same on Cloudflare as on your own computer.
 
 ## 3. Setting the address
 

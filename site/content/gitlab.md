@@ -34,8 +34,9 @@ create-pages:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 ```
 
-With `pages: true`, GitLab publishes what is in `public/`. The version is in there on purpose. Your site then looks the same on GitLab as on your own computer, where
-`bloodleaf --version` shows which one you have.
+With `pages: true`, GitLab publishes what is in `public/`.
+
+Fill in the version that `bloodleaf --version` shows, so that your site looks the same on GitLab as on your own computer.
 
 ## 2. Pushing your changes
 

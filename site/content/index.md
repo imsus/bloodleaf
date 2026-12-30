@@ -8,7 +8,7 @@ template = "home"
 You don't have to trust every edit, because Bloodleaf checks the finished site:
 
 - **A failed build changes nothing.** The new site is written beside the old one, and only then takes its place.
-- **Mistakes have an address.** You get the file, the line and often the fix, for every problem at once.
+- **You see where the mistake is.** You get the file, the line and often the fix, for every problem at once.
 - **Nothing hidden gets in.** HTML in Markdown is off until you allow it, and the build stops at
   [text that readers can't see](markdown.md#hidden-text).
 - **No more access than needed.** Bloodleaf is written in [Blood](https://blood-lang.org), where every package has to say what it

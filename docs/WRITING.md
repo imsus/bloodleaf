@@ -20,11 +20,12 @@ explain, change the feature and not the text. A feature without documentation is
 
 ## A page
 
-1. **Start with "Introduction"**: what this is, what it does for you, and when you need it. Two to five sentences, without
+1. **Describe it in one line** as `description`. Search and the preview of a link show it, but not the page itself.
+2. **Start with "Introduction"**: what this is, what it does for you, and when you need it. Two to five sentences, without
    exceptions. Someone who doesn't need this page can leave after it.
-2. **Then the most common use**, complete enough to work when copied.
-3. **Then options, one at a time**, from often needed to rarely needed. Special cases and limits come last.
-4. **Repeat a little.** People arrive from a search, in the middle of a page. A section makes sense without the one before
+3. **Then the most common use**, complete enough to work when copied.
+4. **Then options, one at a time**, from often needed to rarely needed. Special cases and limits come last.
+5. **Repeat a little.** People arrive from a search, in the middle of a page. A section makes sense without the one before
    it, or links to it.
 
 ## A section

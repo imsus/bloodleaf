@@ -8,7 +8,7 @@ const plain = (el) => el.textContent.replace(/\s+/g, ' ').trim()
 function read(html) {
   const found = []
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  for (const badge of doc.querySelectorAll('a[href$="/CHANGELOG.md"]')) badge.remove()
+  for (const badge of doc.querySelectorAll('a[href*="/changelog/#v"]')) badge.remove()
   for (const part of doc.querySelectorAll('section')) {
     const [title, about, ...rest] = part.children
     const page = plain(title)
@@ -124,7 +124,7 @@ if (link && window.HTMLDialogElement) {
     choose(0)
     list.scrollTop = 0
     note.textContent = !entries ? 'Loading…'
-      : !wanted ? 'Type a setting, an error code or any word.'
+      : !wanted ? ''
       : !hits.length ? `Nothing found for “${input.value.trim()}”. Try one word, such as “feed”.`
       : hits.length === 8 ? 'The best 8 results' : `${hits.length} ${hits.length === 1 ? 'result' : 'results'}`
   }

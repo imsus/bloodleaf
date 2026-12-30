@@ -10,6 +10,11 @@
   --accent: light-dark(#9c1233, #ff8fa6);
   --code: light-dark(#f4ecef, #251820);
   --leaf: #2a0f1a;
+  /* All sizes of text, next to the normal one and the headings. */
+  --tiny: 0.78rem;
+  --ui: 0.95625rem;
+  --large: 1.2rem;
+  --apart: 6rem;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", serif;
 }
@@ -38,16 +43,25 @@ a:focus-visible, pre:focus-visible, summary:focus-visible, button:focus-visible 
 .skip:focus { left: 1rem; top: 0.5rem; padding: 0.25rem 0.75rem; background: var(--back); }
 
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; }
-.name { display: flex; align-items: center; gap: 0.5rem; color: inherit; font: 600 1.3rem var(--serif); text-decoration: none; }
+.name { display: flex; align-items: center; gap: 0.5rem; color: inherit; font: 600 var(--large) var(--serif); text-decoration: none; }
 
 h1, h2 { font-family: var(--serif); font-weight: 600; line-height: 1.2; text-wrap: balance; }
 h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.6rem); }
 h2 { margin: 2.75rem 0 0.75rem; font-size: 1.55rem; }
+/* Close to its own text, and far from what is above it. */
+h3 { margin: 2.25rem 0 0.5rem; font-size: var(--large); line-height: 1.3; }
+h2 + h3 { margin-top: 1.25rem; }
+h3 + p { margin-top: 0; }
 
 code, pre { font: 0.9em/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-:not(pre) > code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--code); }
+:not(pre) > code { padding: 0.1em 0.2em; border-radius: 4px; background: var(--code); }
+/* A heading is large enough, and a note has the colour that the box would have. */
+:is(h2, h3) > code { padding: 0; background: none; font-size: 1.0625rem; font-weight: 600; }
+:is([data-note], blockquote) code { background: var(--back); }
 pre { margin: 1.25rem 0; padding: 1rem 1.15rem; border-radius: 8px; background: var(--code); overflow-x: auto; }
 pre code { font-size: 1em; }
+/* What a program says and what you type go on in the next line. In other code, the lines matter. */
+pre:has(> :is(.language-sh, .language-text)) { white-space: pre-wrap; }
 
 /* Colours in code. Each is easy to read on the background, in light and dark. */
 .code-comment { color: light-dark(#6b5f5d, #a89d9a); }
@@ -58,12 +72,16 @@ pre code { font-size: 1em; }
 
 table { margin: 1.25rem 0; border-collapse: collapse; }
 th, td { padding: 0.5rem 1.25rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-th { color: var(--quiet); font-size: 0.9rem; font-weight: 600; }
+th { color: var(--quiet); font-size: var(--ui); font-weight: 600; }
+/* The same width everywhere, and the same first column, so that tables on one page line up. */
+.docs main table { width: 100%; }
+.docs main th:first-child { width: 14.25rem; }
+.docs main :is(th, td):last-child { padding-right: 0; }
 /* The first column only holds names, so they need no box. */
 td:first-child code { padding: 0; background: none; white-space: nowrap; }
 
 nav ul { margin: 0; padding: 0; list-style: none; }
-nav p, .parts p { margin: 0 0 0.25rem; color: var(--quiet); font-size: 0.85rem; font-weight: 600; }
+nav p, .parts p { margin: 0 0 0.25rem; color: var(--quiet); font-size: var(--ui); font-weight: 600; }
 
 header nav { display: flex; gap: clamp(1rem, 4vw, 1.5rem); }
 header nav a { padding: 0.5rem 0; color: inherit; text-decoration: none; }
@@ -71,17 +89,17 @@ header nav a { padding: 0.5rem 0; color: inherit; text-decoration: none; }
 .docs { display: grid; grid-template-columns: 11rem minmax(0, 46rem) 13rem; justify-content: space-between; gap: 3rem; margin-top: 3rem; }
 .menu, .parts { position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; }
 /* A link has room around it for its background. The words stay in line with the logo. */
-.docs .menu { margin: 0 -0.65rem; font-size: 0.97rem; line-height: 1.4; scrollbar-width: thin; }
+.docs .menu { margin: 0 -0.65rem; font-size: var(--ui); line-height: 1.4; scrollbar-width: thin; }
 .docs .menu div + div { margin-top: 1.4rem; }
 .docs .menu p { margin: 0 0 0 -0.1rem; padding: 0.3rem 0.65rem; color: var(--text); }
 .menu a, .parts a, .bar a { color: var(--quiet); text-decoration: none; }
-.docs .menu ul a { display: block; padding: 0.35rem 0.65rem 0.35rem 2.05rem; border-radius: 6px; }
+.docs .menu ul a { display: block; padding: 0.35rem 0.65rem 0.35rem 2.08rem; border-radius: 6px; }
 .docs .menu a:focus-visible { outline-offset: -2px; }
 .docs .menu [aria-current] { background: color-mix(in srgb, var(--accent) 11%, var(--back)); color: var(--accent); font-weight: 600; }
 /* Marks the part you are reading, in browsers that can do that without a script. */
 .parts ul { scroll-target-group: auto; }
 .parts a:target-current { color: var(--accent); font-weight: 600; }
-.parts { padding-left: 1.25rem; border-left: 1px solid var(--line); font-size: 0.95rem; line-height: 1.4; }
+.parts { padding-left: 1.25rem; border-left: 1px solid var(--line); font-size: var(--ui); line-height: 1.4; }
 .parts p { color: var(--text); }
 .parts a { display: block; padding: 0.3rem 0; }
 
@@ -98,7 +116,7 @@ summary::after { width: 0.85em; height: 0.85em; opacity: 0.7; transition: transf
 
 /* The page you are on, and its parts. Each opens its list over the text. */
 .bar { display: none; position: sticky; top: 0; z-index: 1; align-items: center; gap: 0.75rem; margin-bottom: 1.75rem; border-bottom: 1px solid var(--line); background: var(--back); }
-.bar summary { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.95rem; }
+.bar summary { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: var(--ui); }
 .bar-menu { flex: 1; min-width: 0; }
 .bar-menu summary { font-weight: 600; }
 .here { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -108,9 +126,8 @@ summary::after { width: 0.85em; height: 0.85em; opacity: 0.7; transition: transf
 .bar nav { position: absolute; top: calc(100% + 0.5rem); right: 0; width: 18rem; max-height: calc(100dvh - 5rem); padding: 0.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--back); box-shadow: 0 12px 32px -8px rgb(42 15 26 / 0.25); overflow-y: auto; overscroll-behavior: contain; transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
 @starting-style { .bar [open] > nav { opacity: 0; transform: translateY(-6px); } }
 .bar nav a { display: block; padding: 0.5rem 0.65rem; border-radius: 6px; }
-.group { margin: 0 0 0.35rem; color: var(--accent); font-size: 0.9rem; font-weight: 600; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.intro { margin: -0.5rem 0 1.75rem; color: var(--quiet); font-size: 1.2rem; line-height: 1.5; text-wrap: pretty; }
+.intro { margin: -0.5rem 0 1.75rem; color: var(--quiet); font-size: var(--large); line-height: 1.5; text-wrap: pretty; }
 /* About 70 letters on a line. Code and tables keep the whole width. */
 .docs main > :is(p, ul, ol) { max-width: 38.5rem; }
 /* "Since v0.2.0": the only links that lead to a version. */
@@ -119,20 +136,22 @@ summary::after { width: 0.85em; height: 0.85em; opacity: 0.7; transition: transf
   padding: 0.15em 0.6em;
   border-radius: 1em;
   background: color-mix(in srgb, var(--accent) 12%, var(--back));
-  font-size: 0.8rem;
+  font-size: var(--tiny);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 }
+/* Where nearly everything has one, they are at the end of the line and quiet. */
+.docs main td a[href*="/changelog/#v"], .docs .entries p a[href*="/changelog/#v"] { float: right; margin: 0.35em 0 0 1.25rem; padding: 0; background: none; color: var(--quiet); font-weight: 400; }
 /* The date below a version, and what someone has to do when updating. */
 .changes h2 { margin-bottom: 0.25rem; }
-.changes h2 + p { margin-top: 0; color: var(--quiet); font-size: 0.95rem; }
+.changes h2 + p { margin-top: 0; color: var(--quiet); font-size: var(--ui); }
 .changes li + li { margin-top: 0.6rem; }
 .changes h2:target { color: var(--accent); }
-blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--code); }
-[data-note] { max-width: 38.5rem; margin: 1.5rem 0; padding: 0.75rem 1.15rem; border-left: 3px solid var(--kind, var(--quiet)); border-radius: 0 8px 8px 0; background: var(--code); }
+blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; border-radius: 8px; background: var(--code); }
+[data-note] { max-width: 38.5rem; margin: 1.5rem 0; padding: 0.75rem 1.15rem; border-radius: 8px; background: var(--code); }
 [data-note] > * { margin: 0.4rem 0 0; }
-[data-note] > :first-child { margin: 0; color: var(--kind, var(--quiet)); font-size: 0.9rem; }
+[data-note] > :first-child { margin: 0; color: var(--kind, var(--quiet)); font-size: var(--ui); }
 [data-note="tip"] { --kind: light-dark(#2f6a2b, #a5cf8d); }
 [data-note="important"] { --kind: var(--accent); }
 [data-note="warning"] { --kind: light-dark(#8a4b00, #f0b36a); }
@@ -144,35 +163,33 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .diagram { margin: 1.5rem 0; }
 .diagram svg { display: block; max-width: 100%; height: auto; }
 .diagram-box { fill: var(--accent); }
-.copy { margin-top: 3.5rem; font-size: 0.95rem; }
+.copy { margin-top: 3.5rem; font-size: var(--ui); }
 .turn { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem; }
 .turn a { padding: 0.8rem 1.15rem; border: 1px solid var(--line); border-radius: 8px; font-weight: 600; line-height: 1.4; text-decoration: none; }
-.turn span { display: block; color: var(--quiet); font-size: 0.9rem; font-weight: 400; }
+.turn span { display: block; color: var(--quiet); font-size: var(--ui); font-weight: 400; }
 .turn .on { grid-column: 2; text-align: right; }
 .turn .on b { flex-direction: row-reverse; }
 
 .lead, .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 3rem; }
 .lead { align-items: center; margin: 3rem 0 0; }
-.lead a code { padding: 0; background: none; }
 .lead h1 { font-size: clamp(2.4rem, 5.6vw, 3.75rem); line-height: 1.05; letter-spacing: -0.015em; }
-.lead > div > p { font-size: 1.15rem; text-wrap: pretty; }
-.lead pre { font-size: 0.78rem; white-space: pre-wrap; }
+.lead > div > p { font-size: var(--large); text-wrap: pretty; }
+.lead > div:first-child pre { flex: 1; min-width: 0; padding: 1rem 0.5rem 1rem 1rem; font-size: var(--tiny); white-space: pre; }
 /* The command is there to copy, so the button always shows. */
-.lead .code .copy-code { top: 0.65rem; opacity: 1 !important; }
+.lead .code { display: flex; align-items: center; padding-right: 0.5rem; border-radius: 8px; background: var(--code); }
+.lead .code .copy-code { position: relative; inset: auto; opacity: 1 !important; }
 /* The command needs the room. */
 .lead .code .copy-code::before { display: none; }
-.lead .code pre { padding-right: 4.35rem; }
 .lead .code code { padding-right: 0; }
-.actions .time { margin-left: -1rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.5rem; }
 .button { padding: 0.6rem 1.25rem; border-radius: 6px; background: #9c1233; color: #fff; font-weight: 600; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 120ms ease; }
 .button:active, .copy-code:active { transform: scale(0.97); }
-.lead > div > .fits, .lead > div > .more { margin-top: 1.25rem; color: var(--quiet); font-size: 1rem; }
+.lead > div > .fits { margin-top: 1.25rem; color: var(--quiet); font-size: var(--ui); }
 
 /* An example in one frame: what you write, what Bloodleaf says, and the page. */
-.window { border: 1px solid var(--line); border-radius: 12px; background: light-dark(#fff, #1d1318); box-shadow: 0 1px 2px rgb(42 15 26 / 0.05), 0 12px 32px -12px rgb(42 15 26 / 0.18); overflow: hidden; }
-.window p { margin: 0; font-size: 0.92rem; }
-.window pre { margin: 0; border-radius: 0; font-size: 0.85rem; white-space: pre-wrap; }
+.window { border: 1px solid var(--line); border-radius: 12px; background: light-dark(#fff, #1d1318); overflow: hidden; }
+.window p { margin: 0; font-size: var(--ui); }
+.window pre { margin: 0; border-radius: 0; font-size: var(--ui); white-space: pre-wrap; }
 .window .file { padding: 0.85rem 1.15rem 0; color: var(--quiet); }
 .edit { padding: 0.4rem 1.15rem 0.95rem; background: none; }
 .edit b { color: var(--accent); font-weight: 600; }
@@ -188,7 +205,7 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .browser { padding: 0.75rem; background: var(--code); }
 .browser > p { padding: 0 0.4rem 0.6rem; }
 /* Green when visitors get what you wrote. */
-.browser > p::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.55rem; border-radius: 50%; background: #c98a1b; }
+.browser > :is(.old, .new)::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.55rem; border-radius: 50%; background: #c98a1b; }
 .browser > .new::before { background: #3d9a50; }
 /* The page of the café, with a look of its own: an awning, and a heron by a pond. In the dark it is night there. */
 .browser { container-type: inline-size; }
@@ -197,8 +214,9 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .mini div::before { content: ""; position: absolute; inset: 0 0 auto; height: 0.95rem; background: radial-gradient(circle at 0.5rem 0, var(--red) 0.48rem, transparent 0.5rem) 0 0.4rem / 2rem 0.5rem repeat-x, radial-gradient(circle at 1.5rem 0, var(--cream) 0.48rem, transparent 0.5rem) 0 0.4rem / 2rem 0.5rem repeat-x, repeating-linear-gradient(90deg, var(--red) 0 1rem, var(--cream) 1rem 2rem) 0 0 / 100% 0.45rem no-repeat; }
 .mini div { display: flex; align-items: baseline; gap: 1.1rem; padding-bottom: 0.5rem; border-bottom: 1px solid light-dark(#eadfce, #2c343c); color: light-dark(#7a2438, #f0a9b6); font-size: 0.88rem; }
 .mini div span:first-child { margin-right: auto; color: light-dark(#5c1023, #f3e3c6); font: 600 1.15rem var(--serif); }
+.mini p { font-size: 0.92rem; }
 .mini b { display: block; margin-top: 0.8rem; font: 600 1.6rem/1.2 var(--serif); }
-.mini :is(b, p, small) { margin-right: 46%; }
+.mini :is(b, p, small) { margin-right: calc(42% + 1.67rem); }
 .mini small { display: block; margin-top: 0.6rem; color: light-dark(#6f5a4c, #b3a898); font-size: 0.88rem; }
 .mini mark { padding: 0.05em 0.25em; border-radius: 3px; background: light-dark(#c9efcf, #2c5a38); color: light-dark(#17401f, #dff5e2); }
 /* The sky with a sun or a moon, and the water. */
@@ -213,10 +231,10 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 
 /* "Break this site". The choice is a radio button, so it works without a script. */
 .try { min-width: 0; margin: 0; padding: 0; border: 0; }
-.try legend { padding: 0; font: 600 1.3rem var(--serif); }
-.try > p { margin: 0.15rem 0 0.9rem; color: var(--quiet); font-size: 1rem; }
+.try legend { padding: 0; font: 600 var(--large) var(--serif); }
+.try > p { margin: 0.15rem 0 0.9rem; color: var(--quiet); font-size: var(--ui); }
 .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px; border-bottom: 1px solid var(--line); background: var(--code); }
-.choices label { position: relative; padding: 0.45rem 0.25rem; border-radius: 8px; color: var(--quiet); font-size: 0.92rem; font-weight: 600; text-align: center; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; transition: transform 160ms var(--ease-out), color 120ms ease; }
+.choices label { position: relative; padding: 0.45rem 0.25rem; border-radius: 8px; color: var(--quiet); font-size: var(--ui); font-weight: 600; text-align: center; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; transition: transform 160ms var(--ease-out), color 120ms ease; }
 .choices label:active { transform: scale(0.97); }
 .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choices label:has(:checked) { background: light-dark(#fff, #3a2a32); color: var(--text); box-shadow: 0 1px 3px rgb(42 15 26 / 0.18); }
@@ -234,21 +252,20 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 /* With the keyboard you go through them quickly, so then nothing moves. */
 .try:has(:focus-visible) .panel :is(code, .mini) { transition: none !important; }
 
-.film { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; gap: 3rem; margin: 6rem 0; }
+.film { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; gap: 3rem; margin: var(--apart) 0; }
 .film h2 { margin-top: 0; }
-.film .fits { color: var(--quiet); font-size: 1rem; }
 .screen { position: relative; border-radius: 12px; background: var(--leaf); overflow: hidden; }
 .screen video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
 /* The picture with a button, until the film plays and after it ends. */
 .cover { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; padding: 0; border: 0; background: none center / cover; font: inherit; cursor: pointer; transition: opacity 200ms var(--ease-out); }
-.cover span { display: flex; align-items: center; gap: 0.7rem; padding: 0.8rem 1.5rem; border-radius: 99px; background: #9c1233; color: #fff; font-size: 1.15rem; font-weight: 600; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out), background-color 120ms ease; }
+.cover span { display: flex; align-items: center; gap: 0.7rem; padding: 0.8rem 1.5rem; border-radius: 99px; background: #9c1233; color: #fff; font-size: var(--large); font-weight: 600; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out), background-color 120ms ease; }
 .cover span::before { content: ""; width: 0.85em; height: 1em; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .cover:active span { transform: scale(0.97); }
 .cover:focus-visible { outline-offset: -5px; outline-color: #fff; }
 /* Starts at once with an internet that is quick enough. If not, the button says that it is on its way. */
 .cover.waits span { opacity: 0.7; transition-delay: 0ms, 300ms, 0ms; }
 .cover.gone { opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease-out), visibility 0s 200ms; }
-.pair { align-items: center; margin: 6rem 0; }
+.pair { align-items: center; margin: var(--apart) 0; }
 .pair h2, .film h2, .home .text h2, .home > h2 { font-size: clamp(1.6rem, 3.2vw, 2.05rem); }
 .pair h2 { margin-top: 0; }
 /* The bar is part of the cell, so the table stays a table. */
@@ -259,23 +276,28 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .speed td:last-child::before { content: ""; display: inline-block; width: calc(var(--part) * 0.72); height: 1.15em; margin-right: 0.6rem; border-radius: 0 4px 4px 0; background: light-dark(#dccdd4, #4a3841); vertical-align: -0.2em; transform-origin: left; }
 .speed tr:first-child td { font-weight: 600; }
 .speed tr:first-child td::before { background: #9c1233; }
-.replay { margin: 0.75rem 0 0; color: var(--quiet); font-size: 0.92rem; }
+.replay { margin: 0.75rem 0 0; color: var(--quiet); font-size: var(--ui); }
 .replay button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .replay button:active { opacity: 0.6; }
 
 /* A heading with its text on the left, and the code block after them on the right. */
 .home .text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-auto-flow: row dense; column-gap: 3rem; }
 .home .text > * { grid-column: 1; }
+/* As much room as between the parts above. */
+.home .text > h2:first-child { margin-top: 0; }
+.home .text > h2:not(:first-child), .home .text > h2 ~ :is(pre, .code), .home > h2 { margin-top: var(--apart); }
 /* Without a block on the right, the first heading takes the whole width. */
 .home .text > h2:first-child, .home .text > h2:first-child + p { grid-column: 1 / -1; }
 /* Margins in a grid add up. */
 .home .text > p { margin-top: 0; }
-.home .text > :is(pre, .code) { grid-column: 2; grid-row: span 2; align-self: center; margin: 2.5rem 0 0; }
-.home .text > ul { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: 1.75rem 3rem; margin: 0.75rem 0 2rem; padding: 0; list-style: none; }
+.home .text > p:has(+ :is(pre, .code):last-child) { margin-bottom: 0; }
+.home .text > :is(pre, .code) { grid-column: 2; grid-row: span 2; align-self: center; margin-bottom: 0; }
+.home .text > ul { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: 1.75rem 3rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
 .home .text > ul li { padding-top: 1rem; border-top: 1px solid var(--line); }
 .home .text > ul strong { display: block; }
 .next { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem 2rem; margin: 0; padding: 0; color: var(--quiet); list-style: none; }
-.next li { padding-top: 1rem; border-top: 1px solid var(--line); }
+.next li { isolation: isolate; padding-top: 1rem; border-top: 1px solid var(--line); }
+.next li::before { content: ""; position: absolute; inset: 0.4rem -0.75rem -0.6rem; z-index: -1; border-radius: 8px; transition: background-color 120ms ease; }
 .next a { display: block; font-weight: 600; }
 
 /* `page.js` puts the button there, so it is never there when it can't work. */
@@ -290,7 +312,7 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
   border-radius: 6px;
   background: var(--back);
   color: var(--text);
-  font: 600 0.8rem/1.4 system-ui, sans-serif;
+  font: 600 var(--tiny)/1.4 system-ui, sans-serif;
   cursor: pointer;
   transition: opacity 120ms ease, transform 160ms var(--ease-out);
 }
@@ -309,15 +331,17 @@ header nav a::after { inset: 0 -0.4rem; }
 .search::backdrop { background: rgb(23 15 19 / 0.5); }
 .search-top { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .search input { flex: 1; min-width: 0; padding: 0.9rem 1.15rem; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
-.search button { padding: 0.9rem 1.15rem; border: 0; background: none; color: var(--quiet); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.search button { padding: 0.9rem 1.15rem; border: 0; background: none; color: var(--quiet); font: inherit; font-size: var(--ui); cursor: pointer; }
 #results { overflow-y: auto; overscroll-behavior: contain; }
 #results a { display: block; padding: 0.6rem 1.15rem; color: inherit; line-height: 1.45; text-decoration: none; }
 #results a[aria-selected="true"] { background: var(--code); }
 #results code { padding: 0; background: none; }
-#results small { margin-left: 0.4rem; color: var(--quiet); font-size: 0.85rem; }
-#results span { display: -webkit-box; overflow: hidden; color: var(--quiet); font-size: 0.95rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#results small { margin-left: 0.4rem; color: var(--quiet); font-size: var(--ui); }
+#results span { display: -webkit-box; overflow: hidden; color: var(--quiet); font-size: var(--ui); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 #results mark { background: none; color: var(--accent); }
-.search p { margin: 0; padding: 0.7rem 1.15rem; color: var(--quiet); font-size: 0.9rem; }
+.search p:empty { display: none; }
+.search-top:has(~ p:empty) { border-bottom-color: transparent; }
+.search p { margin: 0; padding: 0.7rem 1.15rem; color: var(--quiet); font-size: var(--ui); }
 #results:not(:empty) + p { border-top: 1px solid var(--line); }
 /* The words a result leads to. */
 ::target-text { background: #ff8fa6; color: #2a0f1a; }
@@ -326,7 +350,7 @@ header nav a::after { inset: 0 -0.4rem; }
 .all .title { margin-top: 4rem; font-size: 2rem; }
 .all .title a { color: inherit; text-decoration: none; }
 
-footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet); font-size: 0.95rem; }
+footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet); font-size: var(--ui); }
 
 /* A finger has no hover, and a tap would leave it on. */
 @media (hover: hover) and (pointer: fine) {
@@ -335,6 +359,7 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   .menu a:not([aria-current]):hover, .bar nav a:not([aria-current]):hover, .docs main > details > summary:hover { background: var(--code); color: var(--text); }
   .bar-parts summary:hover { color: var(--text); }
   .turn a:hover { border-color: var(--accent); }
+  .next li:hover::before { background: var(--code); }
   .docs main a[href*="/changelog/#v"]:hover { text-decoration: underline; }
   .button:hover, .cover:hover span { background: #7d0d28; }
   .choices label:hover { color: var(--text); }
@@ -383,11 +408,11 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   .bar::before { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 100vh; background: rgb(23 15 19 / 0.45); opacity: 0; pointer-events: none; transition: opacity 160ms var(--ease-out); }
   .bar:has([open])::before { opacity: 1; pointer-events: auto; }
   .home .text, .home .text > ul { grid-template-columns: minmax(0, 1fr); }
-  .home .text > :is(pre, .code) { grid-column: 1; grid-row: auto; margin: 0.5rem 0 1rem; }
+  .home .text > h2 ~ :is(pre, .code) { grid-column: 1; grid-row: auto; margin: 1.25rem 0 0; }
   .lead, .pair, .film { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .film { gap: 1rem; }
   .lead { margin: 2rem 0 0; }
-  .film, .pair { margin: 4rem 0; }
+  :root { --apart: 4rem; }
 }
 
 /* A row becomes a small block, because two columns don't fit. */
@@ -395,7 +420,7 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   header { column-gap: 0.75rem; }
   /* The search fills the screen, above the keyboard. */
   .search { width: 100%; max-width: none; height: var(--visible, 100dvh); max-height: none; margin: 0; padding: env(safe-area-inset-top) 0 0; border: 0; border-radius: 0; }
-  header nav { gap: 0.9rem; font-size: 0.95rem; }
+  header nav { gap: 0.9rem; font-size: var(--ui); }
   /* No room for them next to the words. */
   header nav [data-icon]::before { display: none; }
   header nav a { padding: 0.6rem 0; }
@@ -405,10 +430,10 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   td { padding: 0.1rem 0; border: 0; }
   td:first-child { font-weight: 600; }
   td:first-child code { white-space: normal; }
-  .cover span { padding: 0.55rem 1.1rem; font-size: 1rem; }
+  .cover span { padding: 0.55rem 1.1rem; font-size: var(--ui); }
   .speed th, .speed td { padding: 0; }
   .speed td:last-child { width: auto; }
   /* Each on one line, also on the smallest phones. */
-  .choices label { padding-left: 0; padding-right: 0; font-size: clamp(0.78rem, 3.75vw, 0.92rem); }
+  .choices label { padding-left: 0; padding-right: 0; font-size: clamp(0.78rem, 3.75vw, var(--ui)); }
 }
 </style>

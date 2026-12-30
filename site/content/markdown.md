@@ -99,8 +99,8 @@ also looks right there. When you write another one, such as `[!DANGER]`, the bui
 A note is a `<div>` that starts with its kind in bold. Bloodleaf adds no style, so give it one in your stylesheet:
 
 ```css
-[data-note] { padding: 0 1rem; border-left: 4px solid gray; }
-[data-note="warning"] { border-color: orange; }
+[data-note] { padding: 0.5rem 1rem; border-radius: 6px; background: #eef2f6; }
+[data-note="warning"] { background: #fdf0dc; }
 ```
 
 The kinds are in small letters: `note`, `tip`, `important`, `warning` and `caution`.

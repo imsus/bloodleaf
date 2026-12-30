@@ -24,18 +24,19 @@ These are about the files in `content/`.
 
 | Code | Means |
 | --- | --- |
-| `bad-url` | The name of the file or its `slug` has a character that can't be in an address. Use letters, digits, `-`, `_` and `.` |
-| `bad-tag` | [Since v0.3.0] A tag is empty, or has a character that can't be in an address. Write `cpp` for C++ |
-| `bad-alias` | [Since v0.5.0] An address in `aliases` doesn't start with `/`, doesn't end with `/` or `.html`, or has a character that can't be in an address |
 | `alias-taken` | [Since v0.5.0] A page or file still uses an address in `aliases`. See [Moving pages](pages.md#old-addresses) |
-| `tag-spelling` | [Since v0.3.0] Two pages write the same tag in different ways, such as `Garden` and `garden` |
+| `bad-alias` | [Since v0.5.0] An address in `aliases` doesn't start with `/`, doesn't end with `/` or `.html`, or has a character that can't be in an address |
 | `bad-diagram` | [Since v0.12.0] A diagram has a mistake, or is of a kind that Bloodleaf can't draw. See [Diagrams](markdown.md#diagrams) |
 | `bad-note` | [Since v0.12.0] A quote starts with a kind of note that doesn't exist, or with text on the same line. See [Notes](markdown.md#notes) |
+| `bad-tag` | [Since v0.3.0] A tag is empty, or has a character that can't be in an address. Write `cpp` for C++ |
 | `bad-toggle` | [Since v0.12.0] A `<details>` in Markdown isn't complete, or has something else in it. See [Toggles](markdown.md#toggles) |
+| `bad-url` | The name of the file or its `slug` has a character that can't be in an address. Use letters, digits, `-`, `_` and `.` |
 | `comment-visible` | Readers would see this HTML comment as text |
 | `content-link` | A link in the file system, which isn't followed because it can lead out of the site |
 | `content-missing` | There is no `content/` folder |
 | `content-not-markdown` | Only `.md` and `.markdown` files belong in `content/`. Others go in `static/` |
+| `feed-no-address` | [Since v0.3.0] A feed needs full addresses, so `site.toml` needs an [`address`](settings.md#the-address) |
+| `feed-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have a `feed` |
 | `footnote-unsupported` | Markdown footnotes don't work yet |
 | `frontmatter-missing` | The page doesn't start with a part between two `+++` or two `---` lines |
 | `frontmatter-unclosed` | The second `+++` or `---` line is missing |
@@ -47,12 +48,11 @@ These are about the files in `content/`.
 | `link-missing` | [Since v0.1.1] A link leads to a page or file that isn't there, or to a draft |
 | `link-no-heading` | [Since v0.6.0] The part of a link after `#` names something that isn't on that page, so readers would land at its top. See [Linking to a heading](markdown.md#links-to-a-heading) |
 | `link-refused` | A kind of link that isn't allowed in Markdown, such as `tel:` or `javascript:` |
+| `per-page-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have `per_page` |
 | `slug-on-index` | An `index.md` takes its address from its folder, so it can't have a `slug` |
+| `tag-spelling` | [Since v0.3.0] Two pages write the same tag in different ways, such as `Garden` and `garden` |
 | `yaml-syntax` | [Since v0.4.0] The YAML between the `---` lines can't be read. See [Settings in YAML](migrate.md#settings-in-yaml) |
 | `yaml-unsupported` | [Since v0.4.0] YAML gives `&`, `*`, `!` and `<<` a special meaning that Bloodleaf doesn't support |
-| `per-page-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have `per_page` |
-| `feed-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have a `feed` |
-| `feed-no-address` | [Since v0.3.0] A feed needs full addresses, so `site.toml` needs an [`address`](settings.md#the-address) |
 
 ## Settings
 

@@ -90,9 +90,9 @@ X
   sed 's/page\.title/page.titel/' templates/page.html >t && mv t templates/page.html
   edit typo templates/page.html yes "$old" build
   rm content/visit.md
-  edit gone "content/visit.md, deleted" yes "$old" "diff main"
+  edit gone "content/visit.md, deleted" yes 'Not published yet. Visitors <strong>still see the old page</strong>.' "diff main"
   sed 's/€3/€4/' site.toml >t && mv t site.toml
-  edit price site.toml no 'All is well. Visitors <strong>see the new price</strong>.' "diff main"
+  edit price site.toml no 'After you publish, visitors <strong>see the new price</strong>.' "diff main"
   printf '</div>\n</div>\n</fieldset>\n@endverbatim\n'
 } >"$out/demo.html"
 
@@ -101,7 +101,7 @@ X
   echo "@verbatim"
   echo "<div class=\"window\"><p class=\"file\">templates/page.html</p>"
   echo "<pre class=\"edit\" tabindex=\"0\" aria-label=\"templates/page.html\"><code>$(html <templates/page.html | sed -E 's#\{\{[^}]*\}\}#<b>&</b>#g')</code></pre>"
-  browser new "The page it makes"
+  browser made "The page it makes"
   echo "</div>"
   echo "@endverbatim"
 } >"$out/template.html"

@@ -81,8 +81,7 @@ jobs:
         uses: actions/deploy-pages@v5
 ```
 
-The version is in there on purpose. Your site then looks the same on GitHub as on your own computer, where
-`bloodleaf --version` shows which one you have.
+Fill in the version that `bloodleaf --version` shows, so that your site looks the same on GitHub as on your own computer.
 
 If your main branch isn't called `main`, change that name too.
 

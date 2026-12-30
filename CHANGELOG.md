@@ -7,6 +7,7 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 
 - **`check` and `build` are a bit faster on large sites.** With 5,000 posts, `check` takes about 0.36 s instead of 0.41, and a build
   after an edit 0.54 s instead of 0.58. The finished site is the same.
+- **Notes in a new site** have a background in the colour of their kind, instead of a stripe at the side.
 
 ## 0.12.0 (2026-12-29)
 

@@ -5,7 +5,7 @@ title = "Installation"
 description = "Install Bloodleaf, make your first site and find your way around it."
 +++
 
-## Meet Bloodleaf
+## Introduction
 
 Bloodleaf is a static site generator. You write pages in Markdown and decide how they look with templates, and Bloodleaf
 turns them into plain HTML files that any host can serve. There is no database, and nothing to keep running on a server.
@@ -79,7 +79,7 @@ If you prefer to start from a finished example, copy
 
 A new site has these files and folders:
 
-```text
+```
 my-site/
 ├── content/        your pages, in Markdown
 │   ├── index.md
