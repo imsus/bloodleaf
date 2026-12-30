@@ -9,6 +9,21 @@ Bloodleaf turns Markdown files into a website of plain HTML files. It is one pro
   not an empty space on your site.
 - **A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
 
+Here someone changed a price in the template, and also deleted a page that the template still links to:
+
+```
+$ bloodleaf diff main
+Compared with main (d7f3f97): 5 changed, 0 added, 1 removed
+
+Look at these first
+  /visit/ is gone, but 5 pages still link to it: /, /posts/1/, /posts/2/ and 2 more
+
+templates/page.html:3
+  5 times: /, /posts/1/, /posts/2/ and 2 more
+    - Fresh coffee €3
+    + Fresh coffee €4
+```
+
 [![A café on New Year's Eve, with nobody at the tables](site/static/film.jpg)](https://bloodleaf.imsus.dev/#film)
 
 **[Watch the film](https://bloodleaf.imsus.dev/#film)**: one small change on New Year's Eve, in 90 seconds with sound.
