@@ -117,7 +117,7 @@ if (location.hostname === 'bloodleaf.imsus.dev') {
   const count = () => {
     const script = document.createElement('script')
     script.src = 'https://stats.imsus.dev/data.js'
-    script.dataset.site = 'pub_dSS2yOtkYKZysLR2UEoL'
+    script.dataset.site = 'pub_CYkGztwr5wCdjzDOFGpM'
     // A link to a part of the same page isn't a new visit.
     script.dataset.excludeHash = 'true'
     document.head.append(script)
