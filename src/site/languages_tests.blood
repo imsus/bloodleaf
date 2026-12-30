@@ -11,7 +11,11 @@ about = { short = "Pond", long = "By the pond" }
 [words]
 more = "Read more"
 
+[languages.en]
+name = "English"
+
 [languages.id]
+name = "Bahasa Indonesia"
 title = "Bangau"
 
 [languages.id.extra]
@@ -82,7 +86,12 @@ test "mistakes in languages" {
     provide { std.sys.MemFs } {
         for (settings, wanted) in [
             ("[languages.indonesian]\n", "site/site.toml:2:2: `indonesian` isn't the code of a language [language-code]"),
-            ("[languages.en]\n", "`en` is the main language already [language-code]"),
+            ("[languages.EN]\nname = \"E\"\n", "`EN` is written `en` at `language` [language-code]"),
+            ("[languages.en]\ntitle = \"E\"\n", "site/site.toml:3:1: `en` is the main language, so only its `name` goes here [unknown-key]"),
+            ("[languages.id]\n", "site/site.toml:2:2: the language `id` has no name, which readers see in a menu [missing-key]"),
+            ("[languages.id]\nname = \"I\"\n", "the language `en` has no name, which readers see in a menu [missing-key]"),
+            ("[languages.id]\nname = \" \"\n", "`languages.id.name` must be a name that readers see [wrong-type]"),
+            ("[languages.id]\nname = 1\n", "site/site.toml:3:8: `languages.id.name` must be text in quotes [wrong-type]"),
             ("[languages.nl]\n", "site/site.toml:2:2: there are no pages in site/content/nl [language-empty]"),
             ("[languages.id]\ntitel = \"x\"\n", "site/site.toml:3:1: unknown key `languages.id.titel` [unknown-key]"),
             ("languages = \"id\"\n", "`languages` must be a table [wrong-type]"),
@@ -101,8 +110,8 @@ test "mistakes in languages" {
 
 test "trace finds the setting of the right language" {
     provide { std.sys.MemFs } {
-        translated([("templates/page.html", "<p>{{ site.words.more }}</p><p>{{ site.extra.about.short }}</p><p>{{ site.extra.about.long }}</p>")])?
-        for (page, text, line) in [("/id/", "Baca lagi", 18u64), ("/id/", "Kolam", 15), ("/id/", "By the pond", 6), ("/", "Read more", 9)] {
+        translated([("templates/page.html", "<p>{{ site.words.more }}</p><p>{{ site.extra.about.short }}</p><p>{{ site.extra.about.long }}</p>@foreach(page.translations as t)<p>{{ t.name }}</p>@endforeach")])?
+        for (page, text, line) in [("/id/", "Baca lagi", 22u64), ("/id/", "Kolam", 19), ("/id/", "Bahasa Indonesia", 15), ("/", "English", 12), ("/id/", "By the pond", 6), ("/", "Read more", 9)] {
             let problems: Vec<Problem> = []
             let out = trace("site", page, .Some(text.clone()), false, mut problems)
             let at: Vec<str> = []
@@ -116,11 +125,50 @@ test "dev keeps pages when a language is added" {
     provide { std.sys.MemFs } {
         translated([("site.toml", "title = \"S\"\n"), ("templates/page.html", "{{ site.language }}{{ site.pages.count() }}"), ("templates/components/word.html", "")])?
         let memory = Memory.new()
-        for (settings, wanted) in [("", "en8"), ("[languages.id]\n", "id3"), ("", "en8")] {
+        for (settings, wanted) in [("", "en8"), ("[languages]\nen = { name = \"E\" }\nid = { name = \"I\" }\n", "id3"), ("", "en8")] {
             std.sys.write_text("site/site.toml", "title = \"S\"\n$settings")?
             let built = build_again("site", false, mut memory)
             assert built.problems.is_empty()
             for o in built.outputs { if o.path == "id/index.html" && o.content is .Text { text } { std.test.assert_eq("page", text, wanted) } }
         }
+    }
+}
+
+test "a page knows its translations, and a page without any has none" {
+    provide { std.sys.MemFs } {
+        translated([("content/id/hanya.md", "+++\ntitle = \"Hanya\"\n+++\n"), ("content/id/blog/b.md", "+++\ntitle = \"Draf\"\ndraft = true\n+++\n"), ("content/404.md", "+++\ntitle = \"No\"\n+++\n"), ("content/id/404.md", "+++\ntitle = \"Tak\"\n+++\n"),
+            ("templates/page.html", "@if(!page.translations)-@endif@foreach(page.translations as t)[{{ t.language }} {{ t.name }} {{ t.title }} {{ t.url }} {{ t.address }}]@endforeach")])?
+        std.test.assert_eq("build", built(false), "")
+        let both = "[en English About /about/ https://e.id/about/][id Bahasa Indonesia Tentang /id/tentang/ https://e.id/id/tentang/]"
+        std.test.assert_eq("main", page_of("/about/")?, both)
+        std.test.assert_eq("other", page_of("/id/tentang/")?, both)
+        for alone in ["/id/hanya/", "/blog/b/", "/id/404/"] { std.test.assert_eq(alone, page_of(alone)?, "-") }
+        assert built(true) == "" && page_of("/blog/b/")?.contains("Draf /id/blog/b/")
+    }
+}
+
+test "the menu for languages" {
+    provide { std.sys.MemFs } {
+        translated([("templates/page.html", "[<x-languages :page=\"page\" label=\"Bahasa\" class=\"a\" />]")])?
+        std.test.assert_eq("build", built(false), "")
+        let out = page_of("/id/tentang/")?
+        assert out.contains("<nav aria-label=\"Bahasa\" class=\"a\">") || out.contains("<nav class=\"a\" aria-label=\"Bahasa\">")
+        assert out.contains("<li><a href=\"/about/\" lang=\"en\" hreflang=\"en\">English</a></li>")
+        assert out.contains("<li><a href=\"/id/tentang/\" lang=\"id\" hreflang=\"id\" aria-current=\"page\">Bahasa Indonesia</a></li>")
+        assert !page_of("/blog/b/")?.contains("<")
+    }
+}
+
+test "search engines find the translations, but not from later parts of a list" {
+    provide { std.sys.MemFs } {
+        let list = "+++\ntitle = \"H\"\nper_page = 1\n+++\n"
+        translated([("templates/page.html", "<x-head :page=\"page\" />"), ("content/index.md", list.clone()), ("content/id/index.md", list)])?
+        std.test.assert_eq("build", built(false), "")
+        let tags = "<link rel=\"alternate\" hreflang=\"en\" href=\"https://e.id/\">\n<link rel=\"alternate\" hreflang=\"id\" href=\"https://e.id/id/\">\n"
+        assert page_of("/")?.contains(tags) && page_of("/id/")?.contains(tags)
+        assert !page_of("/page/2/")?.contains("hreflang") && !page_of("/blog/b/")?.contains("hreflang")
+        // They only count with full addresses.
+        std.sys.write_text("site/site.toml", TWO_LANGUAGES.replace("address = \"https://e.id\"\n", ""))?
+        assert built(false) == "" && !page_of("/")?.contains("hreflang")
     }
 }

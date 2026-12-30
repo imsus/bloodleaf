@@ -13,6 +13,8 @@ priv struct Shared {
     tag_parts: Vec<Vec<template.Ref>>,
     /// What `site` is for each language: first the main one, and then `Config.languages`.
     sites: Vec<template.Ref>,
+    /// The names of the languages, in the same order.
+    names: Vec<template.Ref>,
 }
 
 /// `pages` are the ones that are published. Listings are newest first, and pages without a date
@@ -30,6 +32,11 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>, move made: Vec<C
     let shorts: Vec<Short> = []
     for p in pages { refs.push(nothing); parts.push([]); shorts.push(short(mut g.store, p)) }
     let around = neighbours(pages, order)
+    let codes: Vec<template.Ref> = []
+    let names: Vec<template.Ref> = []
+    for n in 0..=config.languages.len() { codes.push(g.store.text(config.code_of(n))); names.push(g.store.text(config.name_of(n))) }
+    let others = translations(pages, config)
+    let alone = g.store.list([])
     // Index pages list other pages, so they come after them.
     for is_index in [false, true] {
         for i in 0..pages.len() {
@@ -42,6 +49,7 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>, move made: Vec<C
             let values = page_values(mut g.store, pages[i], own, shorts[i], config, listed)
             if around[i].0 is .Some(j) { values.push(shorts[j].all) } else { values.push(nothing) }
             if around[i].1 is .Some(j) { values.push(shorts[j].all) } else { values.push(nothing) }
+            values.push(if others[i].is_empty() { alone } else { translation_values(mut g.store, others[i], pages, shorts, codes, names, config) })
             // Other pages see the whole list.
             refs[i] = g.store.dict(PAGE_KEYS.to_vec(), values.clone())
             parts[i] = split_list(mut g.store, refs[i], values, pages[i].url, listed, pages[i].per_page, config)
@@ -78,15 +86,14 @@ priv fn share(config: Config, pages: Vec<Page>, tags: Vec<Tag>, move made: Vec<C
             if l.extra is .Some(own) { extra = laid_over(mut g, main_extra, own) }
             words = extra_value(mut g.store, l.words)
         }
-        let language = g.store.text(config.code_of(n))
         let url = g.store.text(config.home_of(n))
         let own: Vec<template.Ref> = []
         for i in order { if pages[i].language == n && !is_not_found(pages[i].path) { own.push(refs[i]) } }
         let list = g.store.list(own)
-        sites.push(g.store.dict(["title", "language", "url", "address", "extra", "words", "pages", "tags"], [title, language, url, address, extra, words, list, all_tags]))
+        sites.push(g.store.dict(["title", "language", "url", "address", "extra", "words", "pages", "tags"], [title, codes[n], url, address, extra, words, list, all_tags]))
     }
     g.set("site", sites[0])
-    Shared { globals: g, refs, tags: tag_refs, parts, tag_parts, sites }
+    Shared { globals: g, refs, tags: tag_refs, parts, tag_parts, sites, names }
 }
 
 /// The settings of a language on top of the main ones. What it leaves out is the same value, so `trace` still
@@ -130,7 +137,7 @@ pub fn Page.is_in_list_of(p: Page, index: Page) -> bool {
     !p.is_index() && p.language == index.language && !is_not_found(p.path) && p.path.starts_with(name.strip_suffix("index") ?? name)
 }
 
-/// In the order of `PAGE_KEYS`, without the last two.
+/// In the order of `PAGE_KEYS`, without the last three.
 priv fn page_values(mut s: template.Store, p: Page, move made: Content, own: Short, config: Config, listed: Vec<template.Ref>) -> Vec<template.Ref> {
     let address = if config.address is .Some(a) { s.text("$a${p.url}") } else { s.null() }
     let markdown = if copy_url(p, config) is .Some(u) { s.text(u) } else { s.null() }
@@ -153,18 +160,19 @@ priv fn page_values(mut s: template.Store, p: Page, move made: Content, own: Sho
     [own.title, own.url, address, markdown, path, own.date, draft, tags, content, headings, extra, pages, pager, feed]
 }
 
-priv const PAGE_KEYS: [str; 16] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "headings", "extra", "pages", "pager", "feed", "previous", "next"]
+priv const PAGE_KEYS: [str; 17] = ["title", "url", "address", "markdown", "path", "date", "draft", "tags", "content", "headings", "extra", "pages", "pager", "feed", "previous", "next", "translations"]
 
 /// The page of a tag has the same names as any page, so that layouts work for both.
 priv fn tag_values(mut s: template.Store, t: Tag, config: Config, title: template.Ref, url: template.Ref, pages: template.Ref) -> Vec<template.Ref> {
     let address = if config.address is .Some(a) { s.text("$a${t.url}") } else { s.null() }
     let nothing = s.null()
     let draft = s.bool(false)
-    let tags = s.list([])
+    let none = s.list([])
+    let tags = none
     let content = s.html("")
     let headings = s.list([])
     let extra = s.dict([], [])
-    [title, url, address, nothing, nothing, nothing, draft, tags, content, headings, extra, pages, nothing, nothing, nothing, nothing]
+    [title, url, address, nothing, nothing, nothing, draft, tags, content, headings, extra, pages, nothing, nothing, nothing, nothing, none]
 }
 
 priv fn extra_value(mut s: template.Store, extra: Option<toml.Value>) -> template.Ref {

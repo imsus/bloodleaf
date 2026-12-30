@@ -23,12 +23,16 @@ pub struct Config {
     pub words: Option<toml.Value> = .None,
     /// The others, sorted by code. The main language isn't one of them.
     pub languages: Vec<Language> = [],
+    /// What the main language calls itself. Only there when the site has others.
+    pub language_name: str = "",
 }
 
 /// A language besides the main one. Its pages are in the folder of `content/` that has its code as a name.
 pub struct Language {
     /// As in `<html lang="...">`, such as `id` or `pt-BR`.
     pub code: str,
+    /// What it calls itself, such as `Bahasa Indonesia`.
+    pub name: str,
     pub title: Option<str>,
     pub extra: Option<toml.Value>,
     /// The same names as in `Config.words`.
@@ -50,6 +54,7 @@ pub fn Config.parse(file: str, text: str, mut problems: Vec<Problem>) -> Option<
     .Some(Config {
         title: f.required_text(["title"], mut problems),
         language: f.text(["language"], mut problems) ?? "en",
+        language_name: main_name(f, mut problems),
         languages: languages_in(f, words, mut problems),
         words,
         address: site_address(f, file, mut problems),
@@ -71,21 +76,23 @@ priv fn languages_in(f: Fields, words: Option<toml.Value>, mut problems: Vec<Pro
         let path = ["languages", e.key.clone()].to_vec()
         let name = "languages.${e.key}"
         let at = f.key_at(path.view_of())
+        if e.key == main { continue }
         if !is_language_code(e.key) || e.key.lower() == main.lower() {
             problems.push(Problem {
                 code: "language-code", file: f.file.clone(), at,
-                message: if is_language_code(e.key) { "`${e.key}` is the main language already" } else { "`${e.key}` isn't the code of a language" },
-                fix: .Some(if is_language_code(e.key) { "its settings go at the top of the file, and only other languages under `languages`" } else { "use a code such as id, nl or pt-BR" }),
+                message: if is_language_code(e.key) { "`${e.key}` is written `$main` at `language`" } else { "`${e.key}` isn't the code of a language" },
+                fix: .Some(if is_language_code(e.key) { "write it the same way in both" } else { "use a code such as id, nl or pt-BR" }),
             })
             continue
         }
         if e.value is .Table { .. } {
-            f.reject_unknown_in(e.value, path, ["$name.title", "$name.extra", "$name.words"].to_vec().view_of(), mut problems)
+            f.reject_unknown_in(e.value, path, ["$name.name", "$name.title", "$name.extra", "$name.words"].to_vec().view_of(), mut problems)
         } else { f.wrong_type(path.view_of(), "a table", mut problems); continue }
         let own = words_in(f, ["languages", e.key.clone(), "words"].to_vec().view_of(), mut problems)
         compare_words(f, e.key, words, own, mut problems)
         out.push(Language {
             code: e.key.clone(),
+            name: language_name(f, e.key, mut problems),
             title: f.text(["languages", e.key.clone(), "title"].to_vec().view_of(), mut problems),
             extra: f.table(["languages", e.key.clone(), "extra"].to_vec().view_of(), mut problems),
             words: own,
@@ -94,6 +101,42 @@ priv fn languages_in(f: Fields, words: Option<toml.Value>, mut problems: Vec<Pro
     }
     out.sort_by({ (a: Language, b: Language) -> Ordering => a.code.cmp(b.code) })
     out
+}
+
+/// All else about the main language is at the top of the file.
+priv fn main_name(f: Fields, mut problems: Vec<Problem>) -> str {
+    let main = f.text(["language"], mut []) ?? "en"
+    let .Some(.Table { entries }) = f.find(["languages"]) else { return "" }
+    let path = ["languages", main.clone()].to_vec()
+    if f.find(path.view_of()) is .Some(own) {
+        if !(own is .Table { .. }) { f.wrong_type(path.view_of(), "a table", mut problems); return "" }
+        if own is .Table { entries: settings } {
+            for e in settings {
+                if e.key == "name" { continue }
+                let to = path.clone()
+                to.push(e.key.clone())
+                problems.push(Problem {
+                    code: "unknown-key", file: f.file.clone(), at: f.key_at(to.view_of()), message: "`$main` is the main language, so only its `name` goes here",
+                    fix: .Some("move `${e.key}` to where the main settings are, at the top of the file"),
+                })
+            }
+        }
+    }
+    // Only a menu for languages needs it.
+    if !entries.any({ e => e.key != main }) { return "" }
+    language_name(f, main, mut problems)
+}
+
+priv fn language_name(f: Fields, code: str, mut problems: Vec<Problem>) -> str {
+    let path = ["languages", code.clone(), "name"].to_vec()
+    let name = f.text(path.view_of(), mut problems) ?? ""
+    if f.find(path.view_of()) is .None {
+        problems.push(Problem {
+            code: "missing-key", file: f.file.clone(), at: f.key_at(["languages", code.clone()].to_vec().view_of()), message: "the language `$code` has no name, which readers see in a menu",
+            fix: .Some("add its own word for itself under [languages.$code], such as: name = \"Bahasa Indonesia\""),
+        })
+    } else if name.trim().is_empty() && f.find(path.view_of()) is .Some(.Str { .. }) { f.wrong_type(path.view_of(), "a name that readers see", mut problems) }
+    name
 }
 
 /// `id`, `pt-BR` or `zh-Hant`: a language of two or three letters, and what makes it more exact.
@@ -156,6 +199,8 @@ pub fn Config.language_of(c: Config, path: str) -> u64 {
     for i in 0..c.languages.len() { if path.starts_with("${c.languages[i].code}/") { return i + 1 } }
     0
 }
+
+pub fn Config.name_of(c: Config, language: u64) -> str { if language == 0 { c.language_name.clone() } else { c.languages[language - 1].name.clone() } }
 
 /// Where the pages of a language start.
 pub fn Config.home_of(c: Config, language: u64) -> str { if language == 0 { "/" } else { "/${c.code_of(language)}/" } }

@@ -1,11 +1,13 @@
 # Languages (0.13)
 
-The design. **Built so far:** step 1.
+The design. **Built so far:** steps 1 and 2.
 
 ## The idea
 
 One site in several languages, with one set of templates. A translator gets one folder, and mistakes that only people who read
 the other language would see are found by `check` and `diff`.
+
+The main settings are at the top, as in a site with one language. Under `[languages.en]`, the main language only has its name.
 
 ```toml
 title = "Heron Café"
@@ -13,6 +15,9 @@ language = "en"
 
 [words]
 read_more = "Read more"
+
+[languages.en]
+name = "English"
 
 [languages.id]
 name = "Bahasa Indonesia"
@@ -50,11 +55,25 @@ Folders have the same name in every language: `/id/blog/`, and not `/id/tulisan/
 language instead, and then nobody notices. `extra` also holds things that are the same everywhere, such as a picture, so what is
 left out there keeps its main value.
 
+## Translations of a page
+
+`page.translations` lists the page in every language that has it, the main language first, and the page itself too. Each has
+`language`, `name`, `title`, `url` and `address`. For a page that is only there in one language, the list is empty.
+
+```html
+<x-languages :page="page" />
+```
+
+This is a menu with the names of the languages, each in its own language, and `aria-current` on the one of this page. A page
+without translations has no menu. `label` changes "Languages", which screen readers say.
+
+`<x-head>` adds a link to each translation for search engines. Those only count with a full address, so a site without
+`address` gets none. Later parts of a long list get none either, because they have no fixed partner in another language.
+
 ## Steps
 
 1. **Settings, folders and `site` for each language.** **Built.**
-2. **Translations.** `page.translations`, `<x-languages>` for a menu, and links between translations in `<x-head>`. Search engines
-   ignore those unless both pages have them, with full addresses, and each page also lists itself. The names of the languages come with this step.
+2. **Translations.** `page.translations`, `<x-languages>` for a menu, and links between translations in `<x-head>`. **Built.**
 3. **Dates, notes, tags and feeds.** Names of months and days, words above notes, and tags and feeds of its own. Until then, tags of all
    languages are in one list, and a feed names the main language.
 4. **`check` and `diff`.** `check` counts the pages that are translated. `diff` names a page that changed when its translations didn't, so
@@ -67,6 +86,7 @@ left out there keeps its main value.
 
 - **The main language in place of a missing page.** Readers get a language they didn't ask for, and search engines get the
   same text twice. A page that isn't translated isn't in the menu for languages.
+- **A page for all other languages** (`x-default`), because search engines don't need it.
 - **Translating** by itself.
 - **Sending people on** by the language of their browser. That needs a host that does it.
 - **A domain for each language**, until someone needs it.

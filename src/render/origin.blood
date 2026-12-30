@@ -81,10 +81,13 @@ priv fn origin_of(site: Site, config: Config, shared: Shared, r: template.Ref) -
             if path_to(shared.globals, e.1, r, own) is .Some(path) { return .Some(Origin { file: config_file, page: .None, path }) }
         }
     }
+    for n in 0..shared.names.len() {
+        if shared.names[n] == r { return .Some(Origin { file: config_file, page: .None, path: ["languages", config.code_of(n), "name"] }) }
+    }
     for i in 0..site.pages.len() {
         for e in shared.globals.entries(shared.refs[i]) {
             // Other pages have their own turn.
-            if e.0 == "pages" || e.0 == "previous" || e.0 == "next" { continue }
+            if e.0 == "pages" || e.0 == "previous" || e.0 == "next" || e.0 == "translations" { continue }
             let path = path_to(shared.globals, e.1, r, [e.0.clone()]) ?? continue
             match e.0 {
                 "address" => { return .Some(Origin { file: config_file, page: .None, path }) }

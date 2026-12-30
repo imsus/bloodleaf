@@ -87,6 +87,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | `site.blood` | What templates see: `site`, `page` and listings | none |
 | `tags.blood` | Groups pages by their tags | none |
 | `pager.blood` | Splits long lists over several pages | none |
+| `translations.blood` | Finds the same page in other languages. `site.blood` calls it | none |
 | `neighbours.blood` | Finds the pages before and after a page in its list. `site.blood` calls it | none |
 
 ### render

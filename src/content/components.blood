@@ -4,9 +4,10 @@ namespace bloodleaf
 
 priv struct Component { name: str, source: str }
 
-priv const COMPONENTS: [Component; 3] = [
+priv const COMPONENTS: [Component; 4] = [
     Component { name: "contents", source: CONTENTS },
     Component { name: "head", source: HEAD_TAGS },
+    Component { name: "languages", source: LANGUAGE_MENU },
     Component { name: "pagination", source: PAGINATION },
 ]
 
@@ -19,7 +20,8 @@ priv const HEAD_TAGS: str = """
 <title>{{ title ? title : (home ? site.title : page.title + ' - ' + site.title) }}</title>
 @if(about)<meta name="description" content="{{ about }}">@endif
 @isset(page.address)<link rel="canonical" href="{{ page.address }}">@endisset
-@isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
+@if(page.address && page.translations && (page.pager.number ?? 1) == 1)@foreach(page.translations as other)<link rel="alternate" hreflang="{{ other.language }}" href="{{ other.address }}">
+@endforeach@endif@isset(page.markdown)<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">@endisset
 @isset(page.feed)<link rel="alternate" type="application/rss+xml" title="{{ page.title }}" href="{{ page.feed }}">@endisset
 <meta property="og:title" content="{{ title ? title : (home ? site.title : page.title) }}">
 <meta property="og:site_name" content="{{ site.title }}">
@@ -33,6 +35,20 @@ priv const HEAD_TAGS: str = """
 """
 
 /// One flat list, because lists inside lists go wrong when a page skips a level.
+/// A page that is only there in one language has no menu.
+priv const LANGUAGE_MENU: str = """
+@props(['page', 'label' => 'Languages'])
+@if(page.translations)
+<nav {{ attributes.merge(['aria-label' => label]) }}>
+  <ul>
+    @foreach(page.translations as other)
+    <li><a href="{{ other.url }}" lang="{{ other.language }}" hreflang="{{ other.language }}"@if(other.language == site.language) aria-current="page"@endif>{{ other.name }}</a></li>
+    @endforeach
+  </ul>
+</nav>
+@endif
+"""
+
 priv const CONTENTS: str = """
 @props(['page', 'label' => 'On this page', 'from' => 2, 'to' => 3])
 @set(shown = page.headings.where('level', '>=', from).where('level', '<=', to))

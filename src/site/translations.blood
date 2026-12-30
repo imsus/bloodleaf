@@ -1,0 +1,39 @@
+/// `page.translations`: the same page in each language that has it.
+namespace bloodleaf
+
+/// For each page the places in `pages` of all its translations, with itself, in the order of the languages.
+/// Nothing for a page that is only there in one language. The same path makes it the same page.
+priv fn translations(pages: Vec<Page>, config: Config) -> Vec<Vec<u64>> {
+    let out: Vec<Vec<u64>> = []
+    for _ in pages { out.push([]) }
+    if config.languages.is_empty() { return out }
+    let same: Map<str, Vec<u64>> = Map.new()
+    for language in 0..=config.languages.len() {
+        for i in 0..pages.len() {
+            if pages[i].language != language || is_not_found(pages[i].path) { continue }
+            let path = without_ending(pages[i].path) ?? continue
+            if language > 0 { path = path[config.code_of(language).len + 1..path.len].clone() }
+            let known = same.get_cloned(path) ?? []
+            known.push(i)
+            same.insert(path, known)
+        }
+    }
+    for i in 0..pages.len() {
+        let path = without_ending(pages[i].path) ?? continue
+        if pages[i].language > 0 { path = path[config.code_of(pages[i].language).len + 1..path.len].clone() }
+        let all = same.get_cloned(path) ?? continue
+        if all.len() > 1 { out[i] = all }
+    }
+    out
+}
+
+/// What a template sees of them. `codes` and `names` are those of the languages.
+priv fn translation_values(mut s: template.Store, all: Vec<u64>, pages: Vec<Page>, shorts: Vec<Short>, codes: Vec<template.Ref>, names: Vec<template.Ref>, config: Config) -> template.Ref {
+    let refs: Vec<template.Ref> = []
+    for i in all {
+        let n = pages[i].language
+        let address = if config.address is .Some(a) { s.text("$a${pages[i].url}") } else { s.null() }
+        refs.push(s.dict(["language", "name", "title", "url", "address"], [codes[n], names[n], shorts[i].title, shorts[i].url, address]))
+    }
+    s.list(refs)
+}

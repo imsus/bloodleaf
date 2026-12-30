@@ -60,6 +60,7 @@ An `index.md` can show [the pages in its folder](lists.md#listing-pages), and a 
 | `page.pages` | On an `index.md`: the pages in its folder and below, newest first, without other index pages |
 | `page.pager` | [Since v0.3.0] On a [split list](lists.md#long-lists): `number`, `count`, `previous`, `next`, and `pages` with the `number` and `url` of each part |
 | `page.previous`, `page.next` | [Since v0.6.0] The [pages before and after](templates.md#previous-and-next) this one, each with `title`, `url` and `date`, or nothing |
+| `page.translations` | [Since v0.13.0] The page in each language that has it, with `language`, `name`, `title`, `url` and `address`. Empty when there is only one |
 
 An `index.md`, the page of a tag and `404.md` have no previous or next page.
 
@@ -76,8 +77,10 @@ An `index.md`, the page of a tag and `404.md` have no previous or next page.
 | Name | Holds |
 | --- | --- |
 | `site.title`, `site.language` | From [`site.toml`](settings.md) |
+| `site.url` | [Since v0.13.0] The home page, such as `/`, or `/id/` in another language |
 | `site.address` | [Since v0.1.1] The full address of the site, or nothing |
 | `site.extra` | [Your own settings](settings.md#your-own-settings) |
+| `site.words` | [Since v0.13.0] The words from `[words]` in `site.toml`, in the language of the page |
 | `site.pages` | All pages, newest first |
 | `site.tags` | [Since v0.3.0] All tags in alphabetical order, each with `title`, `url` and `pages` |
 
@@ -95,3 +98,4 @@ The template `templates/tag.html` has the same names. `page.title` is the tag, a
 [Since v0.3.0]: changelog.md#v0.3.0
 [Since v0.6.0]: changelog.md#v0.6.0
 [Since v0.8.0]: changelog.md#v0.8.0
+[Since v0.13.0]: changelog.md#v0.13.0
