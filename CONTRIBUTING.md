@@ -21,8 +21,7 @@ A message that you didn't understand is a mistake too. Please report it, also wh
 
 ### Report a security hole
 
-Please don't open an issue for something that others could misuse, because everyone can read issues. Instead,
-[report it privately](https://github.com/imsus/bloodleaf/security/advisories/new): only you and the maintainers can see that.
+Please don't open an issue for it, because everyone can read issues. [SECURITY.md](SECURITY.md) says how to report it privately.
 
 ## Suggest an idea
 
