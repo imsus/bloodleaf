@@ -58,6 +58,40 @@ browser remembers this until you turn it on again.
 After you save, choose "Undo" in the bar to take back your last change. You can do that more than once, back to when you started `dev`. If the
 file has changed in another way since then, Bloodleaf leaves it alone, and says so.
 
+## Publishing your changes {#publishing}
+
+[Since v1.0.0] Most hosts publish your site when you push it to Git. Then you can do that from the page too. The bar has the button
+"What changed" when your site is in Git and its branch has a place to push to. If you followed one of our pages about
+[putting your site online](deploy.md), it has.
+
+"What changed" compares your files with what you pushed last. It shows the pages that are new, gone or different, with the old and the
+new words:
+
+![A panel with the title What changed. It lists a new page and two pages that changed, with the old word crossed out in red and the new words in green, and has the buttons Close and Publish](/editor-changes.webp "What changed, before you publish")
+
+Choose "Publish" to send it. Bloodleaf makes a commit with the changed files in `content/`, and pushes it with the Git and the sign-in that
+you already have. It never asks for a password.
+
+The bar then says "Sent", because your host still has to build the site. When the new text is on your website, it says
+"✓ Published". For this, `site.toml` needs [the address of your site](settings.md).
+
+### When you can't publish
+
+- **"Your site has a mistake"**: correct the problems in the list first. If it says that an image leads nowhere, but you do see
+  it on the page, the image isn't in Git yet. Commit it, and look again.
+- **"Not part of this"**: only `content/` is published here. Commit changes in templates, styles and images yourself. When you publish
+  after that, those commits go along.
+- **"Somebody else changed"**: run `git pull`, look at the result, and publish again. Bloodleaf never overwrites the work of others.
+- **"Git says"**: this is the answer of Git itself, such as when your sign-in has expired. Run `git push` in a terminal to solve it.
+- **"Your website doesn't show it yet"**: ten minutes have passed. Look at your host, because the build may have failed there.
+
+There is no button "What changed" when the site isn't in Git, or when you never pushed this branch. Run this once, and start `dev`
+again:
+
+```sh
+git push -u origin main
+```
+
 ## What you can't change here
 
 Text without a dashed line comes from somewhere else, such as a template, `site.toml` or another setting of the page. To find out
@@ -73,6 +107,7 @@ Bloodleaf saves nothing when it isn't sure of the result:
 ## Who can change your files
 
 Only a page that you opened yourself from `dev` can save a change, and only in the pages of this site. Other websites
-that you visit can't, and neither can other computers in your network.
+that you visit can't, and neither can other computers in your network. The same goes for publishing.
 
 [Since v0.14.0]: changelog.md#v0.14.0
+[Since v1.0.0]: changelog.md#v1.0.0

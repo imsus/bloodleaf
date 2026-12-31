@@ -11,34 +11,12 @@ pub fn changes_since(dir: str, rev: str, drafts: bool, mut problems: Vec<Problem
         let (head, _) = store.peel_to_commit(git.rev.rev_parse(repo, mut store, "HEAD")?)?
         // Where the two parted. Otherwise what others did on `rev` since then looks undone here.
         let commit = git.rev.merge_base(mut store, wanted, head)? ?? wanted
-        let tree = store.peel_to_tree(commit)?
-        if !repo.prefix.is_empty() {
-            let folder = try { store.read_tree_path(tree, repo.prefix[0..repo.prefix.len - 1])? } catch { git.Error.PathNotFound => { problems.push(no_site(dir, rev)); return none }, _ => ? }
-            tree = folder.oid
-        }
         let old = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
-        let blobs: Vec<(str, git.Oid)> = []
-        list_tree(mut store, tree, "", mut blobs)?
-        let ids: Map<str, str> = Map.new()
-        for b in blobs { ids.insert(b.0.clone(), b.1.to_hex()) }
-        if !ids.contains("site.toml") { problems.push(no_site(dir, rev)); return none }
-        // Loading works the same way as from disk, because it can't tell the difference.
-        let files: Vec<(str, Vec<u8>)> = []
-        for b in blobs { files.push((b.0.clone(), if b.0.starts_with("static/") { [] } else { store.read_blob(b.1)? })) }
-        let earlier = provide { std.sys.MemFs } {
-            for f in files {
-                let (folder, _) = split_path("old/${f.0}")
-                std.sys.Fs.make_dir_all(folder)?
-                write_file("old/${f.0}", f.1)?
-            }
-            version_of("old", drafts, mut old)?
-        }
-        // Only what was used counts. A draft or an unused template can't be the cause of anything.
-        for o in old.outputs { for f in o.inputs { if ids.get_cloned(f) is .Some(id) { old.hashes.insert(f.clone(), id) } } }
+        let .Some(earlier) = version_in(mut store, store.peel_to_tree(commit)?, repo.prefix, drafts, false, mut old)? else { problems.push(no_site(dir, rev)); return none }
         for p in earlier {
             let q = p.clone()
-            q.file = "$rev:${p.file.replace("old/", "")}"
-            q.message = p.message.replace("old/", "$rev:")
+            q.file = "$rev:${p.file}"
+            q.message = p.message.replace("$NOWHERE/", "$rev:")
             problems.push(q)
         }
         let new = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
@@ -56,6 +34,117 @@ pub fn changes_since(dir: str, rev: str, drafts: bool, mut problems: Vec<Problem
         }
         e => { problems.push(git_problem(dir, rev, e)); none }
     }
+}
+
+/// Where a version from Git is, in memory.
+priv const NOWHERE: str = "old"
+
+/// Builds the site in a tree of Git, in memory. Answers with its problems, or nothing when there is no site. `prefix` is the
+/// folder of the site in the repository. With `finished`, links, promises and evidence are checked too.
+priv fn version_in(mut store: git.object.Store, root: git.Oid, prefix: str, drafts: bool, finished: bool, mut v: Version) -> Option<Vec<Problem>> needs { std.sys.Fs } fails { git.Error, std.sys.IoError } {
+    let tree = root
+    if !prefix.is_empty() { tree = try { store.read_tree_path(root, prefix[0..prefix.len - 1])? } catch { git.Error.PathNotFound => return .None, _ => ? }.oid }
+    let blobs: Vec<(str, git.Oid)> = []
+    list_tree(mut store, tree, "", mut blobs)?
+    let ids: Map<str, str> = Map.new()
+    for b in blobs { ids.insert(b.0.clone(), b.1.to_hex()) }
+    if !ids.contains("site.toml") { return .None }
+    let dir = if prefix.is_empty() { NOWHERE.clone() } else { "$NOWHERE/${prefix[0..prefix.len - 1]}" }
+    // Loading works the same way as from disk, because it can't tell the difference.
+    let files: Vec<(str, Vec<u8>)> = []
+    for b in blobs { files.push(("$dir/${b.0}", if b.0.starts_with("static/") { [] } else { store.read_blob(b.1)? })) }
+    let problems = version_from(files, dir, drafts, false, mut v)?
+    if finished && problems.is_empty() {
+        // Evidence can be in any file of the repository, so those files have to be there as well.
+        for of_page in v.evidence { for e in of_page.1 {
+            let path = target(e.file, "/$prefix") ?? continue
+            let blob = try { store.read_tree_path(root, path)? } catch { git.Error.PathNotFound => continue, _ => ? }
+            files.push(("$NOWHERE/$path", store.read_blob(blob.oid)?))
+        } }
+        v = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
+        problems = version_from(files, dir, drafts, true, mut v)?
+    }
+    // Only what was used counts. A draft or an unused template can't be the cause of anything.
+    for o in v.outputs { for f in o.inputs { if ids.get_cloned(f) is .Some(id) { v.hashes.insert(f.clone(), id) } } }
+    let out: Vec<Problem> = []
+    for p in problems {
+        let q = p.clone()
+        if p.file.starts_with("$dir/") { q.file = p.file[dir.len + 1..p.file.len].clone() }
+        q.message = p.message.replace("$dir/", "$NOWHERE/")
+        out.push(q)
+    }
+    .Some(out)
+}
+
+priv fn version_from(files: Vec<(str, Vec<u8>)>, dir: str, drafts: bool, finished: bool, mut v: Version) -> Vec<Problem> fails { std.sys.IoError } {
+    provide { std.sys.MemFs } {
+        for f in files {
+            let (folder, _) = split_path(f.0)
+            std.sys.Fs.make_dir_all(folder)?
+            write_file(f.0, f.1)?
+        }
+        version_of(dir, drafts, mut v, finished)?
+    }
+}
+
+/// What a push would do to the finished site.
+pub struct Outcome {
+    /// Nothing when the version before can't be built, so there is nothing to compare with.
+    pub changes: Option<Changes>,
+    /// What is wrong with the new version. The host would refuse it.
+    pub problems: Vec<Problem>,
+    /// Where the change can be seen.
+    pub sign: Option<Sign>,
+}
+
+/// The address of a page that changes, without the address of the site, and its text. Nothing when the page goes away.
+pub struct Sign { pub url: str, pub text: Option<str> }
+
+/// Compares what is on `base` with `tree`, a tree in Git that no commit has yet.
+pub fn outcome_of(dir: str, base: str, tree: str) -> Outcome needs { std.sys.Fs } fails { git.Error, std.sys.IoError } {
+    let repo = git.open(dir)?
+    let store = git.object.Store.open(repo)?
+    let (there, _) = store.peel_to_commit(git.rev.rev_parse(repo, mut store, base)?)?
+    let (here, _) = store.peel_to_commit(git.rev.rev_parse(repo, mut store, "HEAD")?)?
+    let commit = git.rev.merge_base(mut store, there, here)? ?? there
+    let new = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
+    let .Some(problems) = version_in(mut store, git.rev.rev_parse(repo, mut store, tree)?, repo.prefix, false, true, mut new)? else {
+        return Outcome { changes: .None, problems: [no_site(dir, "Git")], sign: .None }
+    }
+    let old = Version { outputs: [], hashes: Map.new(), texts: Map.new() }
+    let before = version_in(mut store, store.peel_to_tree(commit)?, repo.prefix, false, false, mut old)?
+    if !problems.is_empty() || before != .Some([]) { return Outcome { changes: .None, problems, sign: .None } }
+    let changes = compare(old, new)
+    changes.base = base.clone()
+    changes.commit = commit.short_hex(7)
+    let sign = sign_of(changes, old, new)
+    Outcome { changes: .Some(changes), problems: [], sign }
+}
+
+/// A page where readers see other words. A change that only a program can see is no sign.
+priv fn sign_of(c: Changes, old: Version, new: Version) -> Option<Sign> {
+    for e in c.edits {
+        if e.kind != "text" { continue }
+        for u in e.urls {
+            let text = words_at(new, u) ?? continue
+            if words_at(old, u) != .Some(text.clone()) { return .Some(Sign { url: u.clone(), text: .Some(text) }) }
+        }
+    }
+    for u in c.added { if words_at(new, u) is .Some(text) { return .Some(Sign { url: u.clone(), text: .Some(text) }) } }
+    for r in c.removed { if r.url.ends_with("/") { return .Some(Sign { url: r.url.clone(), text: .None }) } }
+    .None
+}
+
+priv fn words_at(v: Version, url: str) -> Option<str> {
+    for o in v.outputs { if address(o.path) == url && o.is_page() && o.content is .Text { text } { return .Some(words_of(text)) } }
+    .None
+}
+
+/// What people read on a page, without e-mail addresses: some hosts hide those from robots.
+pub fn words_of(html: str) -> str {
+    let out: Vec<str> = []
+    for w in one_line(shown_text(html, .Shown).text).split(" ") { if !w.contains("@") && w != "[email" && !w.starts_with("protected]") { out.push(w.clone()) } }
+    std.text.join(out, " ")
 }
 
 priv fn no_site(dir: str, rev: str) -> Problem {
@@ -84,10 +173,11 @@ priv fn list_tree(mut store: git.object.Store, tree: git.Oid, inside: str, mut o
 }
 
 /// Builds the site in `dir` in memory. Answers with its problems.
-priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn version_of(dir: str, drafts: bool, mut v: Version, finished: bool = false) -> Vec<Problem> needs { std.sys.Fs } fails { std.sys.IoError } {
     // A version with broken links can still be compared, and `diff` says who links to a lost page.
     let (site, outputs) = printed(dir, drafts)
     if !site.problems.is_empty() { return site.problems.clone() }
+    let problems: Vec<Problem> = if finished { check_finished(site, outputs) } else { [] }
     if site.config is .Some(c) { v.folder = c.folder() }
     v.promises = site.promises.clone()
     for p in site.pages { if !p.evidence.is_empty() { v.evidence.push((p.url.clone(), p.evidence.clone())) } }
@@ -109,7 +199,7 @@ priv fn version_of(dir: str, drafts: bool, mut v: Version) -> Vec<Problem> needs
         v.outputs.push(copy)
     }
     for f in sources.items_view() { v.texts.insert(f[start..f.len].clone(), std.text.from_utf8_lossy(std.sys.Fs.read(f)?)) }
-    []
+    problems
 }
 
 priv fn translated_in(pages: Vec<Page>, config: Config) -> Vec<Translated> {

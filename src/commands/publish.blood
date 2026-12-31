@@ -1,0 +1,187 @@
+/// "What changed" and "Publish" in the editor. This runs `git` and `curl`, with the sign-in that somebody already has.
+///
+/// Most hosts build a site again when somebody pushes to it. So publishing is a commit with what changed in `content/`,
+/// and a push. What will be pushed is built first, from Git and not from the disk: a picture that isn't in Git yet is on
+/// this computer, and would be missing on the host.
+namespace bloodleaf
+
+priv const PUBLISH_PATH: str = "/__bloodleaf/publish"
+
+priv shareable service Publisher {
+    /// Whether this site is in Git, on a branch that has a place to push to.
+    fn can_publish() -> bool
+    fn look() -> Result<Look, Refusal>
+    /// Commits and pushes, when everything is still as in the `Look` with this key.
+    fn send(key: str) -> Option<Refusal>
+    /// Whether what was sent last is on the website. Nothing when that can't be seen.
+    fn is_there() -> Option<bool>
+}
+
+/// Something that didn't work, for a person.
+priv struct Refusal { status: u16, why: str }
+
+/// What "Publish" would do.
+@derive(std.Json)
+priv struct Look {
+    /// Stands for all that is in here.
+    key: str,
+    /// Such as `origin/main`, and the address of the site.
+    to: str,
+    address: str,
+    /// What changed in `content/` since the last commit.
+    files: Vec<FileChange>,
+    /// Changed files of the site that stay out.
+    left_out: Vec<str>,
+    /// Commits that aren't pushed yet, and go with it.
+    commits: u64,
+    problems: Vec<str>,
+    changes: Option<Changes>,
+}
+
+/// `how` is `A` for a new file, `D` for one that is gone, and `M` for the others.
+@derive(std.Json)
+priv struct FileChange { how: str, file: str }
+
+/// Where a push goes, such as `origin`, `refs/heads/main` and `origin/main`.
+priv struct PushPlace { remote: str, branch: str, name: str }
+
+priv layer GitPublisher(dir: str): Publisher needs { std.sys.Process, std.sys.Fs } {
+    /// Where to see what was sent, with the address of the site.
+    let sent: std.sync.Mutex<Option<Sign>> = std.sync.Mutex.new(.None)
+
+    fn can_publish() -> bool { try { push_place(dir)? is .Some(_) } catch { Stopped { .. } => false } }
+    fn look() -> Result<Look, Refusal> {
+        try {
+            .Ok(look_at(dir)?.0)
+        } catch { Stopped { why } => .Err(Refusal { status: 409, why }) }
+    }
+    fn send(key: str) -> Option<Refusal> {
+        try {
+            let (l, sign) = look_at(dir)?
+            if l.key != key { return .Some(Refusal { status: 409, why: "Something changed since you looked. Look again before you publish." }) }
+            if !l.problems.is_empty() { return .Some(Refusal { status: 422, why: "Not sent: the site has a mistake." }) }
+            push_all(dir, l)?
+            let full: Option<Sign> = if sign is .Some(s) && !l.address.is_empty() { .Some(Sign { url: "${l.address}${s.url}", text: s.text.clone() }) } else { .None }
+            sent.with({ mut s => s = full })
+            .None
+        } catch { Stopped { why } => .Some(Refusal { status: 409, why }) }
+    }
+    fn is_there() -> Option<bool> {
+        let s = sent.with({ mut s => s.clone() })?
+        .Some(try { is_shown(s)? } catch { std.sys.IoError { .. } => false })
+    }
+}
+
+/// Why nothing was sent.
+priv struct Stopped { why: str }
+
+priv fn publish_page(req: http.Request) -> http.Response needs { Publisher, Editor } {
+    if stranger(req) is .Some(answer) { return answer }
+    match std.text.from_utf8_slice(req.body_bytes()) ?? "" {
+        "look" => match Publisher.look() {
+            .Ok(l) => fresh(http.Response.text(200, std.json.encode(l)))
+            .Err(r) => not_changed(r.status, r.why)
+        }
+        "seen" => fresh(http.Response.text(200, match Publisher.is_there() { .Some(true) => "yes\n", .Some(false) => "no\n", .None => "unknown\n" }))
+        key => if Publisher.send(key) is .Some(r) { not_changed(r.status, r.why) } else { fresh(http.Response.text(200, "sent\n")) }
+    }
+}
+
+/// Runs Git without questions in the terminal: nobody looks there. `index` is another list of files than the real one.
+priv fn run_git(dir: str, words: [str], index: str = "", seconds: u64 = 60) -> std.sys.Output needs { std.sys.Process } fails { Stopped } {
+    let c = std.sys.command("env")
+    for a in ["GIT_TERMINAL_PROMPT=0", "SSH_ASKPASS_REQUIRE=force"] { std.sys.arg(mut c, a) }
+    if !index.is_empty() { std.sys.arg(mut c, "GIT_INDEX_FILE=$index") }
+    for a in ["git", "-C", dir.clone()] { std.sys.arg(mut c, a) }
+    for a in words { std.sys.arg(mut c, a) }
+    c.timeout_ns = seconds * 1_000_000_000
+    let out = try { std.sys.Process.run_status(c)? } catch { std.sys.IoError { kind, .. } => fail Stopped { why: "Git can't be used here: ${kind.message()}" } }
+    if out.timed_out { fail Stopped { why: "Git didn't answer within $seconds seconds. Try `git ${words[0]}` in a terminal, to see what it waits for." } }
+    out
+}
+
+/// What Git answers. It has to work.
+priv fn git_says(dir: str, words: [str], index: str = "", seconds: u64 = 60) -> str needs { std.sys.Process } fails { Stopped } {
+    let out = run_git(dir, words, index, seconds)?
+    if out.status is .Code { code } && code == 0 { return out.stdout.clone() }
+    let lines: Vec<str> = []
+    for l in (if out.stderr.trim().is_empty() { out.stdout } else { out.stderr }).split("\n") { if !l.trim().is_empty() && !l.starts_with("hint:") { lines.push(l.clone()) } }
+    let from = if lines.len() > 6 { lines.len() - 6 } else { 0 }
+    let last: Vec<str> = []
+    for i in from..lines.len() { last.push(lines[i].clone()) }
+    fail Stopped { why: "Git says:\n${std.text.join(last, "\n")}" }
+}
+
+priv fn push_place(dir: str) -> Option<PushPlace> needs { std.sys.Process } fails { Stopped } {
+    let head = run_git(dir, ["symbolic-ref", "-q", "HEAD"])?.stdout.trim().clone()
+    if head.is_empty() { return .None }
+    let words = git_says(dir, ["for-each-ref", "--format=%(upstream:remotename) %(upstream:remoteref) %(upstream:short)", head])?.trim().split(" ")
+    if words.len() != 3 || words[2].is_empty() { return .None }
+    .Some(PushPlace { remote: words[0].clone(), branch: words[1].clone(), name: words[2].clone() })
+}
+
+priv fn look_at(dir: str) -> (Look, Option<Sign>) needs { std.sys.Process, std.sys.Fs } fails { Stopped } {
+    let .Some(place) = push_place(dir)? else { fail Stopped { why: "This branch has no place to push to. Run `git push -u` once in a terminal." } }
+    let head = git_says(dir, ["rev-parse", "HEAD"])?.trim().clone()
+    let there = git_says(dir, ["rev-parse", place.name.clone()])?.trim().clone()
+    // In a list of files of our own, so what somebody is preparing for a commit stays as it is.
+    let index = git_says(dir, ["rev-parse", "--path-format=absolute", "--git-path", "bloodleaf-index"])?.trim().clone()
+    let _ = git_says(dir, ["read-tree", "HEAD"], index)?
+    let _ = git_says(dir, ["add", "-A", "--", "content"], index)?
+    let tree = git_says(dir, ["write-tree"], index)?.trim().clone()
+    let files: Vec<FileChange> = []
+    let parts = git_says(dir, ["diff-tree", "-r", "-z", "--name-status", "--relative", head.clone(), tree.clone()])?.split("\0")
+    let i = 0u64
+    while i + 1 < parts.len() { files.push(FileChange { how: parts[i].clone(), file: parts[i + 1].clone() }); i += 2 }
+    let commits = std.text.parse_u64(git_says(dir, ["rev-list", "--count", "$there..$head"])?.trim()) ?? 0
+    let ignored: Vec<Problem> = []
+    let address = if read(under(dir, "site.toml"), mut ignored) is .Some(text) && Config.parse("site.toml", text, mut ignored) is .Some(c) { c.address ?? "" } else { "" }
+    let l = Look { key: "$head $tree $there", to: place.name.clone(), address, files, left_out: left_out(dir)?, commits, problems: [], changes: .None }
+    if l.files.is_empty() && commits == 0 { return (l, .None) }
+    let o = try { outcome_of(dir, there, tree)? } catch {
+        std.sys.IoError { kind, .. } => fail Stopped { why: "The site can't be read: ${kind.message()}" }
+        e => fail Stopped { why: "This Git repository can't be read: ${std.text.show(e)}" }
+    }
+    for p in o.problems { l.problems.push(p.to_text()) }
+    l.changes = o.changes
+    (l, o.sign)
+}
+
+/// Files of the site outside `content/` that changed since the last commit.
+priv fn left_out(dir: str) -> Vec<str> needs { std.sys.Process } fails { Stopped } {
+    let prefix = git_says(dir, ["rev-parse", "--show-prefix"])?.trim().clone()
+    let out: Vec<str> = []
+    for l in git_says(dir, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", ".", ":(exclude)content", ":(exclude)public"])?.split("\0") {
+        if l.len > 3 + prefix.len { out.push(l[3 + prefix.len..l.len].clone()) }
+    }
+    out
+}
+
+/// Never forces. When somebody else changed the site, this stops before it makes a commit.
+priv fn push_all(dir: str, l: Look) needs { std.sys.Process } fails { Stopped } {
+    let .Some(place) = push_place(dir)? else { fail Stopped { why: "This branch has no place to push to." } }
+    let _ = git_says(dir, ["fetch", "-q", place.remote.clone()])?
+    if git_says(dir, ["rev-list", "--count", "HEAD..${place.name}"])?.trim() != "0" {
+        fail Stopped { why: "Not sent: somebody else changed ${place.name} since. Run `git pull` in a terminal, look at the result, and publish again." }
+    }
+    if !l.files.is_empty() {
+        let _ = git_says(dir, ["add", "-A", "--", "content"])?
+        // Hooks can take a while.
+        let _ = git_says(dir, ["commit", "-q", "-m", message_for(l.files), "--", "content"], "", 300)?
+    }
+    let _ = git_says(dir, ["push", "-q", place.remote.clone(), "HEAD:${place.branch}"], "", 300)?
+}
+
+priv fn message_for(files: Vec<FileChange>) -> str {
+    if files.len() > 1 { return "Change ${files.len()} files in content" }
+    "${match files[0].how { "A" => "Add", "D" => "Remove", _ => "Change" }} ${files[0].file}"
+}
+
+/// Asks the website for the page, and compares what people read.
+priv fn is_shown(s: Sign) -> bool needs { std.sys.Process } fails { std.sys.IoError } {
+    let c = std.sys.command("curl")
+    for a in ["-sL", "--max-time", "4", "--max-redirs", "3", "--proto", "=http,https", "-H", "Cache-Control: no-cache", "-w", "\n%{http_code}", "--url", s.url.clone()] { std.sys.arg(mut c, a) }
+    let out = std.sys.Process.run_status(c)?.stdout.clone()
+    let status = if out.len >= 3 { out[out.len - 3..out.len].clone() } else { "" }
+    if s.text is .Some(text) { status == "200" && words_of(out[0..out.len - 4]) == text } else { status == "404" || status == "410" }
+}

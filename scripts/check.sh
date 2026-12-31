@@ -39,10 +39,10 @@ for part in demo speed write template; do
   cmp -s "$logs/homepage/$part.html" "site/templates/components/$part.html" || { echo "the homepage is out of date: sh scripts/homepage.sh site/templates/components"; exit 1; }
 done
 
-# The documentation builds, and has exactly the error codes that the program can give.
+# The documentation builds, and has exactly the error codes that the program can give. `diff-tree` is a command of Git.
 ./bloodleaf check site
 kinds='alias|bad|build|comment|config|content|diff|empty|evidence|feed|file|footnote|frontmatter|heading|hidden|html|language|leftover|link|missing|new|not|output|per|preview|promise|slug|static|tag|template|templates|toml|trace|unknown|word|wrong|yaml'
-ls src/*/*.blood template/*.blood | grep -v _tests | xargs grep -ohE "\"($kinds)(-[a-z0-9]+)+\"" | tr -d '"' | sort -u >"$logs/codes"
+ls src/*/*.blood template/*.blood | grep -v _tests | xargs grep -ohE "\"($kinds)(-[a-z0-9]+)+\"" | tr -d '"' | grep -vx diff-tree | sort -u >"$logs/codes"
 grep -oE '^\| `[a-z0-9-]+`' site/content/errors.md | tr -d '|` ' | sort >"$logs/documented"
 diff "$logs/codes" "$logs/documented" || { echo "site/content/errors.md: < is missing, > doesn't exist"; exit 1; }
 

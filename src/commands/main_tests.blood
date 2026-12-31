@@ -5,7 +5,7 @@ priv struct Ran { status: u8, out: str, err: str }
 /// Only `dev` and `preview` use these, and the tests here never start those.
 priv bundle Machine = { std.os.Libc, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.SystemProcess, std.sys.Signals.Live, std.sys.Random.Live }
 
-priv fn ran(line: str) -> Ran needs { std.os.Libc, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals, std.sys.Random, std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl } fails { cli.Usage, std.Malformed } {
+priv fn ran(line: str) -> Ran needs { std.sys.Process, std.os.Libc, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals, std.sys.Random, std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl } fails { cli.Usage, std.Malformed } {
     let args: Vec<str> = []
     for word in line.split(" ") { args.push(word.clone()) }
     let command = cli.parse_versioned<Command>("bloodleaf", VERSION, args)?

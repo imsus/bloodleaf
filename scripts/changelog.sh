@@ -22,7 +22,8 @@ awk '
   BEGIN { split("January February March April May June July August September October November December", month, " ") }
   # The newest version decides which one comes next: 0.11.0 after 0.10.0.
   NR == FNR { if (!next_version && /^## [0-9]/) { split($2, n, "."); next_version = n[1] "." n[2] + 1 ".0" } next }
-  /^## Unreleased/ { on = 1; print "## " next_version " {#v" next_version "}\n\nNot released yet"; next }
+  # Unless it says so itself, as in "## Unreleased 1.0.0".
+  /^## Unreleased/ { on = 1; if ($3) next_version = $3; print "## " next_version " {#v" next_version "}\n\nNot released yet"; next }
   /^## / {
     on = 1
     day = $3; gsub(/[()]/, "", day); split(day, d, "-")

@@ -61,11 +61,15 @@ priv fn not_changed(status: u16, why: str) -> http.Response { fresh(http.Respons
 
 priv const CHANGED: str = "Not saved: the file has changed since you opened this."
 
+/// Turns away what didn't come from a page of this site that somebody opened.
+priv fn stranger(req: http.Request) -> Option<http.Response> needs { Editor } {
+    if other_name(req) is .Some(answer) { return .Some(answer) }
+    if (req.header("x-bloodleaf") ?? "") == Editor.secret() && (req.header("origin") ?? "") == "http://${req.header("host") ?? ""}" { return .None }
+    .Some(not_changed(403, "Only a page of this site can change it."))
+}
+
 priv fn change_page(req: http.Request) -> http.Response needs { std.sys.Fs, Editor } {
-    if other_name(req) is .Some(answer) { return answer }
-    if (req.header("x-bloodleaf") ?? "") != Editor.secret() || (req.header("origin") ?? "") != "http://${req.header("host") ?? ""}" {
-        return not_changed(403, "Only a page of this site can change it.")
-    }
+    if stranger(req) is .Some(answer) { return answer }
     let asked = std.json.decode<EditRequest>(std.text.from_utf8_slice(req.body_bytes()) ?? "") ?? return not_changed(400, "This can't be read.")
     try {
         let .Some(name) = asked.part else { return take_back()? }
@@ -101,9 +105,10 @@ priv fn take_back() -> http.Response needs { std.sys.Fs, Editor } fails { std.sy
 }
 
 /// The page with the editor, when somebody opens it in a tab. A script can't say that it is one.
-priv fn with_editor(html: str, req: http.Request) -> str needs { Editor, Live } {
+priv fn with_editor(html: str, req: http.Request) -> str needs { Editor, Live, Publisher } {
     if req.header("sec-fetch-dest") != .Some("document") { return html.clone() }
     let script = EDITOR.replace("SECRET", Editor.secret()).replace("VERSION", "\"${Live.version()}\"").replace("CAN_UNDO", if Editor.last_change() is .Some(_) { "true" } else { "false" })
+        .replace("CAN_PUBLISH", if Publisher.can_publish() { "true" } else { "false" })
     // Before all other scripts, but not before the doctype: without one first, browsers show a page in an old way.
     let b: [u8] = html
     let at = next_tag(b, 0)
@@ -119,33 +124,36 @@ priv fn with_editor(html: str, req: http.Request) -> str needs { Editor, Live } 
     "${html[0..at]}$script${html[at..html.len]}"
 }
 
-/// `SECRET`, `CAN_UNDO` and `VERSION` are replaced.
+/// `SECRET`, `CAN_UNDO`, `CAN_PUBLISH` and `VERSION` are replaced.
 priv const EDITOR: str = """
 <script>(() => {
 const at = document.currentScript; if (at) at.remove();
 const send = window.fetch.bind(window), root = document.documentElement, KEY = "SECRET";
 const NAME = "data-bloodleaf", CLICKS = "a,button,input,select,textarea,summary,label,audio,video,iframe";
-let undo = CAN_UNDO, seen = VERSION, now = null, bar, note, back, again, calm;
+let undo = CAN_UNDO, seen = VERSION, now = null, bar, note, back, again, look, calm;
 const make = (tag, set, ...kids) => { const e = document.createElement(tag); Object.assign(e, set); e.append(...kids); return e };
-const ask = async d => {
-  const r = await send("/__bloodleaf/edit", { method: "POST", headers: { "x-bloodleaf": KEY }, body: JSON.stringify({ part: null, was: null, text: null, ...d }) });
+const post = async (path, body) => {
+  const r = await send("/__bloodleaf/" + path, { method: "POST", headers: { "x-bloodleaf": KEY }, body });
   const text = await r.text();
   if (!r.ok) throw Object.assign(Error(text.trim()), { status: r.status });
   return text.trim();
 };
+const ask = d => post("edit", JSON.stringify({ part: null, was: null, text: null, ...d }));
 const store = (s, k, v) => { try { if (v === undefined) return s.getItem(k); if (v === null) s.removeItem(k); else s.setItem(k, v) } catch { return null } };
 let on = store(localStorage, "bloodleaf-edit") != "off";
 
 const CSS = "<style>:host{all:initial;color-scheme:light dark;-webkit-text-size-adjust:100%;text-size-adjust:100%}*{box-sizing:border-box}" +
-  ".box{--b:light-dark(#fff,#1d2225);--t:light-dark(#15191b,#f1f4f5);--s:light-dark(#5b666b,#a3aeb3);--l:light-dark(#c9d0d4,#4a5459);--bad:light-dark(#a3182c,#ff9aa5);inset:auto;margin:0;overflow:visible;background:var(--b);color:var(--t);border:1px solid var(--l);border-radius:10px;padding:0;font:14px/20px system-ui,sans-serif;text-align:left;box-shadow:0 4px 16px rgb(0 0 0/.16)}" +
+  ".box{--b:light-dark(#fff,#1d2225);--t:light-dark(#15191b,#f1f4f5);--s:light-dark(#5b666b,#a3aeb3);--l:light-dark(#c9d0d4,#4a5459);--bad:light-dark(#a3182c,#ff9aa5);--good:light-dark(#17603a,#8fd6a8);inset:auto;margin:0;overflow:visible;background:var(--b);color:var(--t);border:1px solid var(--l);border-radius:10px;padding:0;font:14px/20px system-ui,sans-serif;text-align:left;box-shadow:0 4px 16px rgb(0 0 0/.16)}" +
   ".edit{position:absolute}.edit:focus-within{border-color:var(--t)}" +
   ".code{display:grid;font:14px/22px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:4;padding:8px 0}.code>*{grid-area:1/1;margin:0;padding:0 12px 0 var(--g);border:0;font:inherit;letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;min-width:0}" +
   "textarea{display:block;width:100%;height:100%;background:none;color:transparent;caret-color:var(--t);outline:0;resize:none;overflow:hidden;border-radius:0}textarea::selection{background:light-dark(#b7d3ff,#36527d)}" +
   "pre div{position:relative;min-height:1lh}pre div::before{content:attr(data-n);position:absolute;right:calc(100% + 12px);color:var(--s);opacity:.75;white-space:nowrap;user-select:none}" +
-  ".m{color:var(--s)}.h,.b{color:light-dark(#8f1d2c,#ff9aa5)}.c{color:light-dark(#17603a,#8fd6a8)}.u{color:light-dark(#1d55a8,#8dbbff)}.k{color:light-dark(#7a4a00,#efbf6b)}" +
+  ".m{color:var(--s)}.h,.b{color:light-dark(#8f1d2c,#ff9aa5)}.c{color:var(--good)}.u{color:light-dark(#1d55a8,#8dbbff)}.k{color:light-dark(#7a4a00,#efbf6b)}" +
   ".date{display:block;margin:12px;font:16px/24px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:inherit;background:none;border:0;outline:0}" +
   ".foot{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:8px;border-top:1px solid var(--l);background:var(--b);border-radius:0 0 9px 9px}.from{color:var(--s);flex:1 1 0;min-width:0;padding-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
   ".bar{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);padding:4px}.bar.top{bottom:auto;top:16px}.bar.away{visibility:hidden}.bar:popover-open{display:flex;gap:4px;align-items:center}" +
+  ".all{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100vw - 32px))}.all:popover-open{display:flex;flex-direction:column;max-height:min(640px,calc(100dvh - 32px))}.list{padding:16px;overflow:auto;overscroll-behavior:contain;display:grid;gap:16px;align-content:start}.list>*{min-width:0}h2{font:600 16px/24px system-ui,sans-serif;margin:0}h2:focus{outline:0}.list div{display:grid;gap:4px}.list a{color:inherit;font-weight:500;overflow-wrap:anywhere}.quiet{color:var(--s)}" +
+  "del{color:var(--bad)}ins{color:var(--good);text-decoration:none}.list pre{margin:0;font:13px/20px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.done{color:var(--good)}.all .foot .bad{white-space:pre-wrap}" +
   "p{margin:0;overflow-wrap:anywhere}.bad{color:var(--bad);flex-basis:100%;padding:0 4px}.bar p{padding:0 4px 0 8px;max-width:36ch}p{transition:opacity 150ms ease}@starting-style{p:not(.from){opacity:0}}[hidden]{display:none!important}" +
   "button{font:500 14px/20px system-ui,sans-serif;min-height:32px;padding:5px 12px;border-radius:6px;border:1px solid transparent;background:none;color:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;flex:none;transition:transform 120ms cubic-bezier(.23,1,.32,1)}" +
   "button:not(:disabled):active{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}button.main{background:var(--t);color:var(--b)}button:focus-visible{outline:2px solid currentColor;outline-offset:2px}" +
@@ -358,7 +366,96 @@ const open = async (el, point, lost) => {
   if (!day) area.setSelectionRange(end, end);
 };
 
-const say = (text, f) => { note.textContent = text; note.hidden = !text; again.hidden = !f; again.onclick = f };
+/* "What changed" since the last push, and "Publish". */
+const some = (all, max) => all.slice(0, max).join(", ") + (all.length > max ? " and " + (all.length - max) + " more" : "");
+const line = (text, cls) => make("p", { className: cls || "" }, text);
+const group = (name, ...kids) => make("div", {}, line(name, "quiet"), ...kids);
+const link = u => make("a", { href: u }, u);
+const told = d => {
+  const out = [], c = d.changes, none = !d.files.length && !d.commits;
+  if (none) out.push(line("Nothing to publish. All of content/ is already in " + d.to + "."));
+  else if (d.problems.length) out.push(line("Your site has a mistake, so it can't be published yet."), ...d.problems.map(p => make("pre", {}, p)));
+  else if (!c) out.push(line("The site in " + d.to + " can't be built, so there is nothing to compare with."));
+  else {
+    if (c.removed.length) out.push(group("Gone", ...c.removed.slice(0, 8).map(r => line(r.url + (r.linked_from.length ? ", but still linked from " + some(r.linked_from, 3) : "")))));
+    if (c.removed.length > 8) out.push(line("and " + (c.removed.length - 8) + " more", "quiet"));
+    if (c.added.length) out.push(group("New", ...c.added.slice(0, 8).map(u => make("p", {}, link(u)))));
+    if (c.added.length > 8) out.push(line("and " + (c.added.length - 8) + " more", "quiet"));
+    const edits = c.edits.slice(0, 12).map(e => {
+      const plain = t => t.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim(), tags = plain(e.before) == plain(e.after);
+      /* Tags only when nothing else is different. */
+      const p = make("p", {}), words = (tag, t) => make(tag, {}, t.length > 200 ? t.slice(0, 200) + "..." : t);
+      if (e.kind == "file" || e.kind == "spacing") p.append(e.kind == "file" ? "The file is different" : "Only spaces or line breaks");
+      else {
+        const show = t => tags ? t : plain(t), was = show(e.before), is = show(e.after);
+        for (const x of [show(e.left), was && words("del", was), is && words("ins", is), show(e.right)]) if (x) p.append(x, " ");
+      }
+      return make("div", {}, make("p", {}, link(e.urls[0]), e.urls.length > 1 ? " and " + (e.urls.length - 1) + " more" : ""), p);
+    });
+    if (edits.length) out.push(group("Changed", edits[0]), ...edits.slice(1));
+    if (c.edits.length > 12) out.push(line("and " + (c.edits.length - 12) + " other changes", "quiet"));
+    if (!out.length) out.push(line("Readers see no difference."), line(some(d.files.map(f => f.file), 8), "quiet"));
+  }
+  if (!none && d.commits) out.push(line("This also sends " + (d.commits == 1 ? "1 commit" : d.commits + " commits") + " that you made before.", "quiet"));
+  if (d.left_out.length) out.push(line("Not part of this, because it isn't in content/: " + some(d.left_out, 5) + ". Commit it yourself.", "quiet"));
+  return out;
+};
+const changes = async () => {
+  if (now) return;
+  say("");
+  const outer = make("bloodleaf-box"), box = make("div", { className: "box all", popover: "manual" }), list = make("div", { className: "list" }), foot = make("div", { className: "foot" });
+  const head = make("h2", { tabIndex: -1 }, "What changed"), bad = make("p", { className: "bad", hidden: true }), to = line("", "from");
+  const stop = make("button", { type: "button" }, "Close"), go = make("button", { type: "button", className: "main", disabled: true }, "Publish");
+  let d = null, busy = false;
+  box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "What changed"); bad.setAttribute("role", "alert"); list.setAttribute("aria-live", "polite");
+  foot.append(bad, to, stop, go); box.append(list, foot); shadow(outer, CSS).append(box);
+  list.append(head);
+  /* The heading stays, because it has the focus. */
+  const show = (...all) => { while (head.nextSibling) head.nextSibling.remove(); list.append(...all) };
+  const key = e => { if (e.key == "Escape" && now == mine) { e.preventDefault(); e.stopPropagation(); close() } };
+  const close = () => { if (busy) return; outer.remove(); removeEventListener("keydown", key, true); if (now != mine) return; now = null; root.removeAttribute(NAME + "-open"); bar.classList.remove("away"); look.focus({ preventScroll: true }) };
+  const fresh = async () => {
+    bad.hidden = true; go.disabled = true; go.textContent = "Publish"; show(line("Looking at your site", "quiet"));
+    try {
+      d = JSON.parse(await post("publish", "look"));
+      show(...told(d)); to.textContent = "To " + d.to;
+      go.disabled = d.problems.length > 0 || !d.files.length && !d.commits;
+    } catch (x) { d = null; show(); bad.textContent = x.message; bad.hidden = false; go.textContent = "Look again"; go.disabled = false }
+  };
+  /* As an editor without a text. While it sends, it counts as changed, so that a click on the page doesn't close it. */
+  const mine = now = { el: look, box: outer, area: { value: "", focus() {} }, was: "" };
+  root.setAttribute(NAME + "-open", ""); bar.classList.add("away");
+  document.body.append(outer); box.showPopover(); head.focus({ preventScroll: true });
+  stop.onclick = close;
+  /* On the whole page: a button that can't be used now loses the focus. */
+  addEventListener("keydown", key, true);
+  go.onclick = async e => {
+    if (!e.isTrusted || busy) return;
+    if (!d) { fresh(); return }
+    busy = true; bad.hidden = true; mine.area.value = "sending"; go.disabled = stop.disabled = true; go.textContent = "Sending";
+    try { await post("publish", d.key) }
+    catch (x) { busy = false; mine.area.value = ""; d = null; stop.disabled = go.disabled = false; go.textContent = "Look again"; bad.textContent = x.message; bad.hidden = false; return }
+    busy = false; store(sessionStorage, "bloodleaf-sent", String(Date.now())); close(); arrive();
+  };
+  await fresh();
+};
+/* The host still has to build the site, so "Published" comes only when the new text is there. */
+const arrive = async () => {
+  const since = +store(sessionStorage, "bloodleaf-sent"), over = () => store(sessionStorage, "bloodleaf-sent", null);
+  if (!since) return;
+  say("Sent. Waiting for your website");
+  for (;;) {
+    let is = "no";
+    try { is = await post("publish", "seen") } catch {}
+    if (+store(sessionStorage, "bloodleaf-sent") != since) return;
+    if (is == "yes") { over(); say("✓ Published"); note.className = "done"; return }
+    if (is == "unknown") { over(); say("Sent. Your host does the rest."); return }
+    if (Date.now() - since > 600000) { over(); say("Sent, but your website doesn't show it yet. Look at your host."); return }
+    await new Promise(r => setTimeout(r, 4000));
+  }
+};
+
+const say = (text, f) => { note.textContent = text; note.className = ""; note.hidden = !text; again.hidden = !f; again.onclick = f };
 const spots = () => [...document.querySelectorAll("[" + NAME + "]")].filter(e => !e.closest(CLICKS));
 const draw = () => {
   root.toggleAttribute(NAME + "-on", on);
@@ -397,7 +494,7 @@ document.addEventListener("DOMContentLoaded", () => {
   flip.setAttribute("role", "switch"); flip.setAttribute("aria-checked", on);
   back = make("button", { type: "button", hidden: !on || !undo }, "Undo");
   again = make("button", { type: "button", hidden: true }, "Bring it back");
-  flip.onclick = () => { on = !on; store(localStorage, "bloodleaf-edit", on ? "on" : "off"); flip.setAttribute("aria-checked", on); back.hidden = !on || !undo; say(""); draw() };
+  flip.onclick = () => { on = !on; store(localStorage, "bloodleaf-edit", on ? "on" : "off"); flip.setAttribute("aria-checked", on); back.hidden = !on || !undo; look.hidden = !on || !CAN_PUBLISH; say(""); draw() };
   back.onclick = async e => {
     if (!e.isTrusted || back.disabled) return;
     say(""); back.disabled = true;
@@ -406,7 +503,10 @@ document.addEventListener("DOMContentLoaded", () => {
     try { await change({}) } catch (x) { say(x.message) }
     root.removeAttribute(NAME + "-open"); back.disabled = false;
   };
-  bar.append(note, again, back, flip); shadow(host, CSS).append(bar); document.body.append(host); bar.showPopover(); draw();
+  look = make("button", { type: "button", hidden: !on || !CAN_PUBLISH }, "What changed");
+  look.onclick = e => { if (e.isTrusted) changes() };
+  bar.append(note, again, back, look, flip); shadow(host, CSS).append(bar); document.body.append(host); bar.showPopover(); draw();
+  arrive();
   const last = store(sessionStorage, "bloodleaf-focus"); store(sessionStorage, "bloodleaf-focus", null);
   if (last && on) spots().find(e => e.getAttribute(NAME) == last)?.focus({ preventScroll: true });
 });

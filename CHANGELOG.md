@@ -3,6 +3,12 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://bloodleaf.imsus.dev/changelog/) from this file.
 
+## Unreleased 1.0.0
+
+- **Publish from the page itself.** The bar in `bloodleaf dev` has a new button, "What changed". It shows the pages that are different from
+  what you pushed last, with the old and the new words. "Publish" then commits your changes in `content/` and pushes them with your own Git. When
+  the new text is on your website, it says so. See [Publishing your changes](https://bloodleaf.imsus.dev/editor/#publishing).
+
 ## 0.16.0 (2026-12-31)
 
 - **Another image in dark mode.** Put `map.dark.png` next to `map.png`, and people who use dark mode see that one. You don't have to

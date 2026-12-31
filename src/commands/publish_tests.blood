@@ -1,0 +1,51 @@
+/// Tests for `publish.blood`. `scripts/smoke.sh` does the same with a real Git repository and a real push.
+namespace bloodleaf
+
+/// A site where one page changed. Only the key `now` is right.
+priv layer PublisherMemory: Publisher {
+    fn can_publish() -> bool { true }
+    fn look() -> Result<Look, Refusal> {
+        .Ok(Look { key: "now", to: "origin/main", address: "", files: [FileChange { how: "M", file: "content/a.md" }], left_out: [], commits: 0, problems: [], changes: .None })
+    }
+    fn send(key: str) -> Option<Refusal> { if key == "now" { .None } else { .Some(Refusal { status: 409, why: "Look again" }) } }
+    fn is_there() -> Option<bool> { .Some(false) }
+}
+
+test "only a page that somebody opened can publish, and only what it showed" {
+    provide { std.sys.MemFs, LiveMemory("a"), EditorMemory("key"), PublisherMemory, DevApp("s/static") } {
+        for bad in ["Host: localhost:4000\r\n", "Host: localhost:4000\r\nX-Bloodleaf: no\r\nOrigin: http://localhost:4000\r\n", "Host: localhost:4000\r\nX-Bloodleaf: key\r\nOrigin: https://evil.example\r\n"] {
+            assert http.call(.Post, PUBLISH_PATH, bad, "now").status == 403
+        }
+        assert body(http.call(.Post, PUBLISH_PATH, EDIT_HEADERS, "look")).contains("\"file\":\"content/a.md\"")
+        assert http.call(.Post, PUBLISH_PATH, EDIT_HEADERS, "old").status == 409
+        assert http.call(.Post, PUBLISH_PATH, EDIT_HEADERS, "now").status == 200
+        assert body(http.call(.Post, PUBLISH_PATH, EDIT_HEADERS, "seen")) == "no\n"
+    }
+}
+
+test "the button is only there when there is a place to push to" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), PublisherMemory, DevApp("s/static") } {
+        assert made_in("s") == "made"
+        rebuild("s", false, mut Memory.new())
+        assert opened_home().contains("hidden: !on || !true }, \"What changed\"")
+    }
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), NoPublisher, DevApp("s/static") } {
+        assert made_in("s") == "made"
+        rebuild("s", false, mut Memory.new())
+        assert opened_home().contains("hidden: !on || !false }, \"What changed\"")
+    }
+}
+
+/// The page as somebody sees it who opens it in a tab.
+priv fn opened_home() -> str needs { http.App } { body(http.call(.Get, "/", "Host: localhost:4000\r\nSec-Fetch-Dest: document\r\n")) }
+
+test "a commit says what changed" {
+    let a = FileChange { how: "A", file: "content/a.md" }
+    std.test.assert_eq("new", message_for([a.clone()]), "Add content/a.md")
+    std.test.assert_eq("gone", message_for([FileChange { how: "D", file: "content/a.md" }]), "Remove content/a.md")
+    std.test.assert_eq("two", message_for([a.clone(), a]), "Change 2 files in content")
+}
+
+test "a page is compared by what people read, without e-mail addresses" {
+    std.test.assert_eq("words", words_of("<h1>Hi</h1><script>x</script><p>Mail <a href=\"mailto:a@b.c\">a@b.c</a>  now</p>"), "Hi Mail now")
+}

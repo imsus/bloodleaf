@@ -140,6 +140,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | `main.blood` | Commands and exit status | everything, at the root only |
 | `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
 | `editor.blood` | The editor in `dev`: answers its requests, and holds its script | `Fs` |
+| `publish.blood` | "What changed" and "Publish" in the editor. The only file that runs `git` and `curl` | `Process`, `Fs` |
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `manual.blood` | The documentation and the agent skill as text, for `docs` and `new`. Made by `scripts/manual.sh`, never by hand | none |
 

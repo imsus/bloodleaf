@@ -261,6 +261,10 @@ The editor is a CMS that keeps everything in Git. Most hosts publish a site when
 **Limits:** no button for a site without Git, or without a place to push to. Changes outside `content/` stay out, and it says so. It never
 forces a push: when someone else changed the site, it stops.
 
+**Built:** as above. What will be sent is built first from Git, and not from the disk, because a picture that isn't in Git yet would be
+missing on the host. To see whether it is published, we ask the website with `curl`: the part of Blood for safe connections isn't ready for
+that yet. While it pushes, `dev` waits, so other pages load a moment later.
+
 ### Changed CSS and pictures (0.15)
 
 Someone replaces `cat.jpg` with another picture and keeps the name. Browsers and hosts look at the name, so some visitors

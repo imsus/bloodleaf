@@ -39,14 +39,16 @@ priv layer LiveMemory(started: str): Live {
 
 priv const VERSION_PATH: str = "/__bloodleaf"
 
-priv layer DevApp(files: str): http.App needs { std.sys.Fs, Live, Editor } {
+priv layer DevApp(files: str): http.App needs { std.sys.Fs, Live, Editor, Publisher } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, VERSION_PATH, 1)?
         b.add(.Post, EDIT_PATH, 2)?
+        b.add(.Post, PUBLISH_PATH, 3)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
         if req.route_id == 2 { return change_page(req) }
+        if req.route_id == 3 { return publish_page(req) }
         if turned_away(req) is .Some(answer) { return answer }
         if req.route_id == 1 { return fresh(http.Response.text(200, Live.version())) }
         let raw = std.text.from_utf8_slice(req.path()) ?? "/"
@@ -168,14 +170,14 @@ priv fn changed(mut w: watch.Watch) -> bool needs { std.os.Libc, std.sys.Fs, std
     seen + w.take_overflow(mut missed) > 0
 }
 
-pub fn dev(dir: str, port: u16, drafts: bool) -> u8 needs { std.sys.Random, std.os.Libc, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } {
+pub fn dev(dir: str, port: u16, drafts: bool) -> u8 needs { std.sys.Process, std.sys.Random, std.os.Libc, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } {
     if !exists(under(dir, "site.toml")) {
         let (site, _) = planned(dir, drafts)
         return report(move site.problems, "", false)
     }
     let key = ""
     for b in try { std.sys.Random.bytes(16)? } catch { _ => { std.sys.Stdio.eprintln("this computer gives no random numbers, and the editor needs one"); return 1 } } { key.push("${b.to_u64() + 100}") }
-    provide { LiveMemory("${std.sys.Clock.now()}"), EditorMemory(key), DevApp(under(dir, "static")) } {
+    provide { LiveMemory("${std.sys.Clock.now()}"), EditorMemory(key), GitPublisher(dir), DevApp(under(dir, "static")) } {
         try {
             let w = watch_site(dir)?
             defer watch.Watch.close(move w)

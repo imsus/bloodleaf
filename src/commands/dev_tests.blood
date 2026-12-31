@@ -1,5 +1,13 @@
 namespace bloodleaf
 
+/// A site without Git.
+priv layer NoPublisher: Publisher {
+    fn can_publish() -> bool { false }
+    fn look() -> Result<Look, Refusal> { .Err(Refusal { status: 409, why: "no Git" }) }
+    fn send(_key: str) -> Option<Refusal> { .Some(Refusal { status: 409, why: "no Git" }) }
+    fn is_there() -> Option<bool> { .None }
+}
+
 priv fn body(r: http.Response) -> str {
     match r.body { .Text(t) => t.clone(), .Bytes(b) => std.text.from_utf8_slice(b) ?? "", _ => "" }
 }
@@ -11,7 +19,7 @@ priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError }
 }
 
 test "dev serves the pages from memory, with the reload script" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), NoPublisher, DevApp("s/static") } {
         let memory = Memory.new()
         assert made_in("s") == "made"
         put("s/content/blog/caf\u{E9}.md", "+++\ntitle = \"C\"\n+++\n")?
@@ -38,7 +46,7 @@ test "dev serves the pages from memory, with the reload script" {
 }
 
 test "a broken page keeps the last good site and says what is wrong, until it is fixed" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), NoPublisher, DevApp("s/static") } {
         let memory = Memory.new()
         assert made_in("s") == "made"
         rebuild("s", false, mut memory)
@@ -55,7 +63,7 @@ test "a broken page keeps the last good site and says what is wrong, until it is
 }
 
 test "a site that is broken from the start still shows why" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), NoPublisher, DevApp("s/static") } {
         let memory = Memory.new()
         put("s/site.toml", "title = ")?
         rebuild("s", false, mut memory)
@@ -64,7 +72,7 @@ test "a site that is broken from the start still shows why" {
 }
 
 test "only this machine's own names are answered" {
-    provide { std.sys.MemFs, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
+    provide { std.sys.MemFs, LiveMemory("a"), EditorMemory("key"), NoPublisher, DevApp("s/static") } {
         for good in ["localhost:4000", "127.0.0.1:4000", "my.LOCALHOST"] { assert http.call(.Get, "/__bloodleaf", "Host: $good").status == 200 }
         for bad in ["evil.example", "localhost.evil.example", "127.0.0.1.evil.example:4000", "evillocalhost"] {
             assert http.call(.Get, "/__bloodleaf", "Host: $bad").status == 403
@@ -120,7 +128,7 @@ priv fn noticed(mut w: watch.Watch, ms: u64) -> bool needs { std.os.Libc, std.sy
 }
 
 test "a page is shown when a link on it leads nowhere yet" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), NoPublisher, DevApp("s/static") } {
         let memory = Memory.new()
         assert made_in("s") == "made"
         put("s/content/index.md", "+++\ntitle = \"Home\"\n+++\nNew [a](a.md)\n")?
@@ -141,7 +149,7 @@ priv fn change(part: str, was: str, text: str, headers: str = EDIT_HEADERS) -> h
 }
 
 test "a paragraph, a title and a date can be changed on the page, and back" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), NoPublisher, DevApp("s/static") } {
         let memory = Memory.new()
         memory.edits = true
         let old = "+++\ntitle = \"First\"\ndate = 2026-01-02\n+++\nHello.\n"
@@ -169,7 +177,7 @@ test "a paragraph, a title and a date can be changed on the page, and back" {
 }
 
 test "only a page that somebody opened can change a file, and only a file of a page" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), NoPublisher, DevApp("s/static") } {
         let memory = Memory.new()
         memory.edits = true
         assert made_in("s") == "made"

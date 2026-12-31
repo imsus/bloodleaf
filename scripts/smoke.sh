@@ -170,6 +170,39 @@ if command -v git >/dev/null; then
   printf '+++\ntitle = \n+++\n' >"$repo/docs/content/index.md"; g add -A; g commit -m broken
   expect 1 diff --dir "$repo/docs"
   grep -q "^HEAD:content/index.md:2:" "$dir/err" || { cat "$dir/err"; exit 1; }
+
+  # Publishing from the editor: a real push, to a repository next to it. `preview` plays the website.
+  work=$dir/publish
+  w() { git -C "$work" "$@" >/dev/null 2>&1; }
+  git init -q --bare -b main "$dir/host.git"; git clone -q "$dir/host.git" "$work" 2>/dev/null
+  w config user.name t; w config user.email t@example.com; w config commit.gpgsign false; w config core.hooksPath "$dir/no-hooks"
+  expect 0 new "$work/docs"
+  w add -A; w commit -m one; w push origin HEAD:main; w branch --set-upstream-to=origin/main
+  start dev "$work/docs"
+  until_has / "This is your new site"
+  key=$(curl -s -H "Sec-Fetch-Dest: document" "http://127.0.0.1:$port/" | sed -n 's/.*KEY = "\([0-9]*\)".*/\1/p')
+  ask() { # ask TEXT: the answer goes to $dir/out, and the status is printed
+    curl -s -o "$dir/out" -w '%{http_code}' -H "X-Bloodleaf: $key" -H "Origin: http://127.0.0.1:$port" --data-raw "$1" "http://127.0.0.1:$port/__bloodleaf/publish"
+  }
+  look() { ask look >/dev/null; sed 's/.*"key":"\([^"]*\)".*/\1/' "$dir/out"; }
+  says() { grep -qF "$1" "$dir/out" || { echo "publish never said: $1"; cat "$dir/out"; exit 1; }; }
+  old=$(look); says '"files":[]'
+  printf '\n![A cat](/cat.png)\n' >>"$work/docs/content/about.md"; printf x >"$work/docs/static/cat.png"
+  [ "$(ask "$old")" = 409 ] || { echo "published something that nobody saw"; exit 1; }
+  # The picture is on this computer, and not in Git.
+  new=$(look); says link-missing; says '"left_out":["static/cat.png"]'
+  [ "$(ask "$new")" = 422 ] || { echo "published a site with a mistake"; exit 1; }
+  w checkout docs/content/about.md; printf '\nWe moved.\n' >>"$work/docs/content/about.md"
+  new=$(look); says "We moved."
+  [ "$(ask "$new")" = 200 ] || { echo "not published"; cat "$dir/out"; exit 1; }
+  [ "$(git -C "$dir/host.git" show --format=%s --name-only main | tr '\n' ' ')" = "Change content/about.md  docs/content/about.md " ] || { echo "something else was pushed"; exit 1; }
+  # Somebody else was first. Nothing is forced, and there is no commit.
+  git clone -q "$dir/host.git" "$dir/other"; git -C "$dir/other" -c user.name=o -c user.email=o@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q --allow-empty -m other; git -C "$dir/other" push -q
+  printf '\nAgain.\n' >>"$work/docs/content/about.md"
+  [ "$(ask "$(look)")" = 409 ] || { echo "published over somebody else's work"; exit 1; }
+  says "somebody else changed origin/main"
+  [ "$(git -C "$work" log -1 --format=%s)" = "Change content/about.md" ] || { echo "a commit was left behind"; exit 1; }
+  stop INT
 fi
 
 
