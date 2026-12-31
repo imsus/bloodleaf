@@ -11,7 +11,7 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 
 ## 0.16.0 {#v0.16.0}
 
-Not released yet
+31 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.16.0)
 
 - **Another image in dark mode.** Put `map.dark.png` next to `map.png`, and people who use dark mode see that one. You don't have to
   change the page. See [Showing another image in dark mode](files.md#dark-mode).
