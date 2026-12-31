@@ -11,7 +11,7 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 
 ## 0.15.0 {#v0.15.0}
 
-Not released yet
+31 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.15.0)
 
 - **Visitors see a new image or stylesheet at once.** `bloodleaf build` adds a version to links to your files, such as
   `/cat.jpg?v=77af778b`, which changes when the file changes. So you can replace a file and keep its name. See

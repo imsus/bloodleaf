@@ -3,7 +3,7 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://bloodleaf.imsus.dev/changelog/) from this file.
 
-## Unreleased
+## 0.15.0 (2026-12-31)
 
 - **Visitors see a new image or stylesheet at once.** `bloodleaf build` adds a version to links to your files, such as
   `/cat.jpg?v=77af778b`, which changes when the file changes. So you can replace a file and keep its name. See
