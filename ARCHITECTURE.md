@@ -69,6 +69,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | `markdown.blood` | The only file that calls `md` | none |
 | `headings.blood` | Gives a heading the name in `{#name}`. `markdown.blood` calls it before and after `md`. Lists them for `page.headings` | none |
 | `notes.blood` | Turns a quote that starts with `[!NOTE]` into a note. `markdown.blood` calls it before and after `md` | none |
+| `dark.blood` | Finds pictures for dark mode, and adds them to images in Markdown | none |
 | `captions.blood`, `toggles.blood` | The same for an image with a title, and for `<details>` | none |
 | `highlight.blood` | Colours in code blocks. The only file that calls `syntax`, which Blood ships and which saves us a lexer for each language. HTML is our own | none |
 | `diagrams.blood` | Drawings for code blocks in the language `mermaid`. The only file that calls `mermaid`, which Blood ships. Reading diagrams and finding a place for each part is a program of its own, and the other way is a large script for each visitor. It makes Bloodleaf 0.6 MB bigger. `color` is only there because `mermaid` wants its colours in it | none |

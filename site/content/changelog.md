@@ -9,6 +9,13 @@ description = "What is new in each version of Bloodleaf."
 To get the newest version, [run the install command again](start.md#updating-bloodleaf). Where a version needs something from
 you, it says **When you update**. For news in a feed reader, follow [the releases on GitHub](https://github.com/imsus/bloodleaf/releases.atom).
 
+## 0.16.0 {#v0.16.0}
+
+Not released yet
+
+- **Another image in dark mode.** Put `map.dark.png` next to `map.png`, and people who use dark mode see that one. You don't have to
+  change the page. See [Showing another image in dark mode](files.md#dark-mode).
+
 ## 0.15.0 {#v0.15.0}
 
 31 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.15.0)

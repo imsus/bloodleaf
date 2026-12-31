@@ -71,6 +71,34 @@ leave an empty line above and below it:
 The image becomes a `<figure>` with a `<figcaption>`, which you can give a style in your CSS. In the middle of a sentence, or
 when the image is a link, the text only shows when someone points at the image. People on a phone don't see it then.
 
+### Showing another image in dark mode {#dark-mode}
+
+[Since v0.16.0] A light screenshot or a black drawing can look wrong on a dark page. To show another image there, put it next to the
+first one, with `.dark` before the ending:
+
+| File | Who sees it |
+| --- | --- |
+| `static/img/map.png` | Everyone |
+| `static/img/map.dark.png` | People who use dark mode, instead of the first one |
+
+In the page, you only write the first one:
+
+```md
+![The way to our shop](/img/map.png)
+```
+
+Bloodleaf finds the other image and adds both, and the browser shows the one that fits. This follows the setting of the device, and not a
+button on your site. Both images need the same size and the same ending.
+
+In a template or in HTML, you can write this yourself:
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/img/map.dark.png">
+  <img src="/img/map.png" alt="The way to our shop">
+</picture>
+```
+
 ## Linking to a download
 
 A link to a file looks like a link to a page:
@@ -182,3 +210,4 @@ body { background-image: url(img/paper.png); }
 [Since v0.1.1]: changelog.md#v0.1.1
 [Since v0.12.0]: changelog.md#v0.12.0
 [Since v0.15.0]: changelog.md#v0.15.0
+[Since v0.16.0]: changelog.md#v0.16.0

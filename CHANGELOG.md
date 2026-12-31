@@ -3,6 +3,11 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://bloodleaf.imsus.dev/changelog/) from this file.
 
+## Unreleased
+
+- **Another image in dark mode.** Put `map.dark.png` next to `map.png`, and people who use dark mode see that one. You don't have to
+  change the page. See [Showing another image in dark mode](https://bloodleaf.imsus.dev/files/#dark-mode).
+
 ## 0.15.0 (2026-12-31)
 
 - **Visitors see a new image or stylesheet at once.** `bloodleaf build` adds a version to links to your files, such as

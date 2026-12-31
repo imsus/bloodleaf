@@ -154,7 +154,7 @@ blockquote blockquote { margin: 0.75rem 0; background: var(--back); }
 li:has(> input[type="checkbox"]) { list-style: none; }
 li > input[type="checkbox"] { margin: 0 0.4rem 0 -1.3rem; }
 figure:has(> figcaption) { max-width: 38.5rem; margin: 1.25rem 0; }
-figure:has(> figcaption) img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+figure:has(> figcaption) img { display: block; max-width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; }
 figcaption { margin-top: 0.5rem; color: var(--quiet); font-size: var(--ui); }
 [data-note] { max-width: 38.5rem; margin: 1.5rem 0; padding: 0.75rem 1.15rem; border-radius: 8px; background: var(--code); }
 [data-note] > * { margin: 0.4rem 0 0; }

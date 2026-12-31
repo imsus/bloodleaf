@@ -11,7 +11,7 @@ pub struct Memory {
     pub edits: bool = false,
     /// The settings that the pages were read with.
     priv settings: str,
-    /// Where every page was published. `Page.content` has links to these.
+    /// Where every page was published, and which pictures have one for dark mode. `Page.content` has links to these.
     priv addresses: str,
     /// By their path in `content/`. A page with a problem isn't kept, so the problem is found again.
     priv pages: Map<str, Page>,
@@ -62,19 +62,22 @@ pub fn Memory.take(mut m: Memory, path: str, text: str) -> Option<Page> {
 }
 
 /// Turns the Markdown of the published pages into HTML, unless that is known.
-pub fn Memory.fill(mut m: Memory, mut pages: Vec<Page>, config: Config) {
+pub fn Memory.fill(mut m: Memory, mut pages: Vec<Page>, config: Config, files: Vec<str>) {
     let urls: Map<str, str> = Map.new()
     let now = ""
     for p in pages {
         urls.insert(p.path.clone(), p.url.clone())
         now.push("${p.path}\n${p.url}\n")
     }
+    let dark = dark_pictures(files)
+    for f in files { if dark.contains(f) { now.push("$f\n") } }
     let same = m.addresses == now
     for i in 0..pages.len() {
         if same && pages[i].content is .Some(_) { continue }
         let words = config.notes_of(pages[i].language)
         let made = if m.edits { editable_html(pages[i].path, pages[i].body, config.unsafe_html, words) } else { markdown_html(pages[i].body, config.unsafe_html, words) }
         let html = resolve_links(made, pages[i].path, urls)
+        html = with_dark_pictures(html, pages[i].url, dark)
         let headings = headings_in(html)
         // Feeds get no drawings and no colours, because programs that show them leave out SVG and our CSS.
         if config.diagrams { html = with_diagrams(html) }

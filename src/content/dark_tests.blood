@@ -1,0 +1,37 @@
+/// Tests for `dark.blood`.
+namespace bloodleaf
+
+priv const DARK: str = "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"/img/cat.dark.jpg\"><img src=\"/img/cat.jpg\" alt=\"Cat\"></picture>"
+
+test "an image gets the picture for dark mode that is next to it" {
+    let dark = dark_pictures(["img/cat.jpg", "img/cat.dark.jpg", "dog.png", "dog.dark.jpg", "bird.dark.png", "README"])
+    let cases = [
+        ("<p><img src=\"/img/cat.jpg\" alt=\"Cat\"></p>", "<p>$DARK</p>"),
+        ("<img src=\"../img/cat.jpg#a\">", "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"../img/cat.dark.jpg#a\"><img src=\"../img/cat.jpg#a\"></picture>"),
+    ]
+    for c in cases { std.test.assert_eq(c.0, with_dark_pictures(c.0, "/a/", dark), c.1) }
+    // Another ending, only a dark one, a picture that somebody chose, another site, and code.
+    for html in ["<img src=\"/dog.png\">", "<img src=\"/bird.dark.png\">", "<img src=\"/README\">", "<picture><source srcset=\"/x.jpg\"><img src=\"/img/cat.jpg\"></picture>", "<img src=\"https://a.com/img/cat.jpg\">", "<script>'<img src=\"/img/cat.jpg\">'</script>"] {
+        std.test.assert_eq(html, with_dark_pictures(html, "/a/", dark), html)
+    }
+}
+
+test "dev notices a picture for dark mode that comes and goes" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("site/static/img")?
+        example([("static/img/cat.jpg", "x"), ("content/index.md", "+++\ntitle = \"Home\"\n+++\n![Cat](/img/cat.jpg \"Miso\")\n")])?
+        let memory = Memory.new()
+        assert !shows_dark(mut memory)
+        std.sys.write_text("site/static/img/cat.dark.jpg", "y")?
+        assert shows_dark(mut memory)
+        std.sys.Fs.remove("site/static/img/cat.dark.jpg")?
+        assert !shows_dark(mut memory)
+    }
+}
+
+priv fn shows_dark(mut memory: Memory) -> bool needs { std.sys.Fs } {
+    let (site, outputs) = printed_again("site", false, mut memory)
+    memory.keep(std.mem.take(mut site.pages))
+    for o in outputs { if o.path == "index.html" && o.content is .Text { text } { return text.contains("<figure>\n${DARK.replace("\"Cat\">", "\"Cat\" />")}\n<figcaption>Miso</figcaption>") } }
+    false
+}

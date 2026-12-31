@@ -1,0 +1,52 @@
+/// Pictures for dark mode: `cat.dark.jpg` next to `cat.jpg` in `static/`. An image in Markdown then has both, and the
+/// browser takes the one that fits.
+namespace bloodleaf
+
+/// From each picture to the one for dark mode, as paths in `static/`.
+pub fn dark_pictures(files: Vec<str>) -> Map<str, str> {
+    let all: Set<str> = Set.new()
+    for f in files { all.insert(f.clone()) }
+    let out: Map<str, str> = Map.new()
+    for f in files { if dark_name(f) is .Some(dark) && all.contains(dark) { out.insert(f.clone(), dark) } }
+    out
+}
+
+/// `img/cat.jpg` becomes `img/cat.dark.jpg`. Nothing for a name without an ending.
+priv fn dark_name(path: str) -> Option<str> {
+    let (_, name) = split_path(path)
+    let ending = name.split(".")
+    if ending.len() < 2 { return .None }
+    let at = path.len - ending[ending.len() - 1].len - 1
+    .Some("${path[0..at]}.dark${path[at..path.len]}")
+}
+
+/// Puts a `<picture>` around each image that has one for dark mode. `url` is the address of the page.
+priv fn with_dark_pictures(html: str, url: str, dark: Map<str, str>) -> str {
+    if dark.is_empty() || !html.contains("<img") { return html.clone() }
+    let out = ""
+    let b: [u8] = html
+    let (done, at, inside) = (0u64, 0u64, false)
+    while at < b.len {
+        at = next_tag(b, at)
+        if at >= b.len { break }
+        let start = at
+        at = tag_end(html, start)
+        let tag = html[start..at]
+        let name = tag_name(tag)
+        // Somebody chose the pictures there.
+        if name == "picture" || name == "/picture" { inside = name == "picture" }
+        if name == "script" || name == "style" { at = code_end(html, at, name) }
+        if name != "img" || inside { continue }
+        let .Some(s) = attribute_span(tag, "src") else { continue }
+        let link = tag[s.0..s.1].clone()
+        let to = target(unescaped(link), url) ?? continue
+        if !dark.contains(to) { continue }
+        let after = after_path(link)
+        let other = dark_name(link[0..link.len - after.len]) ?? continue
+        out.push(html[done..start])
+        out.push("<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"$other$after\">$tag</picture>")
+        done = at
+    }
+    out.push(html[done..html.len])
+    out
+}
