@@ -213,6 +213,12 @@ test "mistakes say where they are and what to do" {
     assert show([("t", "\n@include('b')"), ("b", "<x-c/>"), ("components.c", "@include('b')")]) == "components.c:1:1: this goes round in a circle: b → components.c → b | take one of them out"
 }
 
+test "a value that is empty is named, and not only what was asked of it" {
+    let fix = "correct what it comes from, such as a setting of the page, or put this in"
+    assert one("@set(a = null){{ a.title }}") == "t:1:20: `a` is empty here, so it has no `title` | $fix `@isset(a)`"
+    assert one("@set(a = null)@isset(a){{ a.title }}@endisset") == ""
+}
+
 test "CSS rules and script decorators are not directives" {
     let css = "<style>@media (min-width: 1px) { a { b: c } } @import url(x);</style><a @click=\"go()\">"
     assert one(css) == css

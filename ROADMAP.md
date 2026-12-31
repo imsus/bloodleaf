@@ -186,6 +186,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.13 | [Several languages](docs/LANGUAGES.md): a folder for each, words that can't be forgotten, links between translations, and a `diff` that finds old ones. Released |
 | 0.14 | What [someone new](docs/FIRST_TRY.md) stumbles over |
 | 0.15 | [Versions in the links to CSS and pictures](#changed-css-and-pictures-015), so that nobody sees an old file |
+| 1.0 | [An editor on the page itself](#an-editor-on-the-page-itself-10), for the person who has the site on their computer |
 | Later | Breadcrumbs, collection schemas, MCP server |
 | Only if needed | Remembering pages between runs of `build`, extensions |
 
@@ -212,6 +213,36 @@ before: 0.11 s after an edit with 1,000 posts, and 141 MB for 5,000. Measure bot
 **Built** with Bloodleaf itself, in [site/](site), for `bloodleaf.imsus.dev`, on Cloudflare Pages. Each push
 to `main` publishes it with the Bloodleaf from that same commit, so each feature that came after 0.1.0 has a
 badge with its version, such as "Since v0.2.0".
+
+### An editor on the page itself (1.0)
+
+You run `bloodleaf dev`, open your own site and click on what you want to change. It changes in the same place, and Bloodleaf
+writes it in the file it came from. There is no separate admin, and the files stay the only truth.
+
+**For one person**, who has the site on their own computer. Other authors don't sign in: an author is
+[a page and a setting](site/content/authors.md), and that already works.
+
+| You click on | What gets saved |
+| --- | --- |
+| A paragraph, which becomes its Markdown | Those lines in the file of the page |
+| The title, the date or a setting of your own | That line of the settings |
+| The author | The setting in the post, with a choice from the authors there are. A new name makes their page |
+| Something from `site.toml`, such as the menu | That line, after saying on how many pages it is |
+| Text from a template | Nothing. It says which file and line |
+| "New post" | A new file, with a title and the date of today |
+
+Before you publish, "What changed" shows what `diff` says.
+
+**First a trial that edits one paragraph.** It has to answer three things:
+
+1. **Do we know exactly where a text starts and ends in its file?** `trace` finds a line, and sometimes one that is too early:
+   in a paragraph with an `&`, followed by a link with an address over two lines. That has to be right before anything is
+   written.
+2. **Does the rest of the file stay the same**, byte for byte, with comments and empty lines?
+3. **Can no other website write files?** `dev` only answers `GET` and `HEAD` now. Writing needs a secret that only the page from
+   `dev` has, and only files of the site may change. A file that changed in the meantime isn't overwritten.
+
+**Not planned:** accounts, roles, editing online and a database. Nothing of the editor is in the finished site.
 
 ### Changed CSS and pictures (0.15)
 

@@ -5,6 +5,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 
 ## Unreleased
 
+- **A clearer message when a template looks for something that isn't there,** such as an author who has no page. It names what is
+  empty, and says what to do.
 - **Arrows in diagrams have more room,** so they no longer touch the words next to them.
 - **Very long numbers in YAML** stay as you wrote them. Before, one with 20 digits or more became a number such as `1e20`.
 - **The website has a new address:** [bloodleaf.imsus.dev](https://bloodleaf.imsus.dev/). The command to install Bloodleaf has it too.

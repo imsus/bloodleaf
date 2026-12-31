@@ -19,6 +19,7 @@ in the program and matches the installed version:
 | Add an image, a style or another file | `bloodleaf docs files` |
 | Work on a list of pages, or split one | `bloodleaf docs lists` |
 | Work on tags | `bloodleaf docs tags` |
+| Show who wrote a post | `bloodleaf docs authors` |
 | Work on a feed | `bloodleaf docs feeds` |
 | Translate a page, or work on a site with `[languages]` | `bloodleaf docs languages` |
 | Change anything in `templates/` | `bloodleaf docs templates` |

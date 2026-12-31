@@ -81,6 +81,15 @@ priv fn look_up(g: Globals, mut s: State, t: Term) -> Option<Ref> fails { Fault 
     }
 }
 
+/// A name with its members, such as `page.extra.author`, as it stands in the template. Empty for anything else.
+priv fn written(t: Term) -> str {
+    match t.kind {
+        .Name { name } => name.clone()
+        .Member { base, name } => { let before = written(base.view()); if before.is_empty() { "" } else { "$before.$name" } }
+        _ => ""
+    }
+}
+
 /// `.None` when a dict lacks `name`. Fails when the value can't have members at all.
 priv fn member(g: Globals, mut s: State, base: Ref, name: str, at: u64) -> Option<Ref> fails { Fault } {
     match look(g.store, s.page, base) {
@@ -139,6 +148,11 @@ priv fn work_out(g: Globals, mut s: State, t: Term) -> Ref fails { Fault } {
         }
         .Member { base, name } => {
             let b = evaluate(g, mut s, base.view())?
+            if look(g.store, s.page, b) is .Null {
+                let what = written(base.view())
+                if what.is_empty() { fail bad_value(t.at, "what is before `.$name` is empty here", "give it a name with `@set`, and put this in `@isset`") }
+                fail bad_value(t.at, "`$what` is empty here, so it has no `$name`", "correct what it comes from, such as a setting of the page, or put this in `@isset($what)`")
+            }
             if member(g, mut s, b, name, t.at)? is .Some(r) { return r }
             let keys: Vec<str> = match look(g.store, s.page, b) { .Dict { keys, .. } | .Attributes { keys, .. } => keys.clone(), _ => [] }
             let otherwise = if keys.is_empty() { "it is empty" } else { "it has: ${std.text.join(keys, ", ")}" }

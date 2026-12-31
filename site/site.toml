@@ -60,6 +60,11 @@ url = "/tags/"
 group = "The basics"
 
 [[extra.menu]]
+name = "Authors"
+url = "/authors/"
+group = "The basics"
+
+[[extra.menu]]
 name = "Feeds"
 url = "/feeds/"
 group = "The basics"
