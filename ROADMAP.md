@@ -185,7 +185,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.12 | [Built-in components](docs/COMPONENTS.md): tags for the `<head>`, page links and contents, and notes, captions, toggles and diagrams in Markdown. They bring the right HTML, and no looks. Released |
 | 0.13 | [Several languages](docs/LANGUAGES.md): a folder for each, words that can't be forgotten, links between translations, and a `diff` that finds old ones. Released |
 | 0.14 | The first part of [the editor on the page itself](#an-editor-on-the-page-itself-10): blocks of Markdown, the title and the date. Released |
-| 0.15 | [Versions in the links to CSS and pictures](#changed-css-and-pictures-015), so that nobody sees an old file |
+| 0.15 | [Versions in the links to CSS and pictures](#changed-css-and-pictures-015), so that nobody sees an old file. Released |
 | 1.0 | "What changed" and ["Publish"](#publishing-from-the-editor-10) in [the editor](#an-editor-on-the-page-itself-10), with Git |
 | Later | More to change in the editor: a new post, the author, settings of your own and `site.toml`. Breadcrumbs, collection schemas, MCP server |
 | Only if needed | Remembering pages between runs of `build`, extensions |

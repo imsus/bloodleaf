@@ -1481,7 +1481,11 @@ bloodleaf dev
 
 Open <http://127.0.0.1:4000/>. Everything that you can change has a dashed line around it: paragraphs, headings, lists, quotes,
 notes, tables, code, diagrams and images with a caption. Click on one, and a small editor opens on top of it, with the Markdown, the name
-of the file and the numbers of the lines. A list, a quote or a note opens as a whole, so you can also change the kind of a note. Choose "Save", and the page shows your change.
+of the file and the numbers of the lines. A list, a quote or a note opens as a whole, so you can also change the kind of a note:
+
+![A blog post with a small editor on top of a list. It shows the three points in Markdown, with the numbers of their lines, the name of the file, and the buttons Cancel and Save](/editor-open.webp "A list, open in the editor")
+
+Choose "Save", and the page shows your change.
 
 You can also use the keyboard:
 
@@ -1500,7 +1504,11 @@ title.
 
 ## Seeing the page as a visitor
 
-The bar in the corner of the page has a switch, "Edit". Turn it off, and the page looks and works as it does for your visitors. Your
+The bar in the corner of the page has a switch, "Edit":
+
+![The same post after saving. Dashed lines are around the title, the date, the text, the list and the tip, and a bar in the corner has the button Undo and the switch Edit, which is on](/editor-saved.webp "The bar in the corner, after a change")
+
+The switch is on when you start. Turn it off, and the page looks and works as it does for your visitors. Your
 browser remembers this until you turn it on again.
 
 ## Undoing a change
@@ -3793,7 +3801,7 @@ If your host isn't in the list, look for these settings. Most hosts that build a
 The build command first installs Bloodleaf, and then builds the site. Name the version that you use yourself:
 
 ```sh
-curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.14.0 sh && ~/.local/bin/bloodleaf build
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.15.0 sh && ~/.local/bin/bloodleaf build
 ```
 
 The host has to build on Linux with glibc 2.34 or newer, such as Ubuntu 22.04.
@@ -3867,7 +3875,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
         env:
-          BLOODLEAF_VERSION: 0.14.0
+          BLOODLEAF_VERSION: 0.15.0
       - run: ~/.local/bin/bloodleaf build
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -3972,7 +3980,7 @@ repository. Use the `name` from `wrangler.jsonc` for the project too, because th
 As the **Build command**, fill in:
 
 ```sh
-curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.14.0 sh && ~/.local/bin/bloodleaf build
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.15.0 sh && ~/.local/bin/bloodleaf build
 ```
 
 Leave the **Deploy command** as it is, and choose **Save and Deploy**.
@@ -4072,7 +4080,7 @@ command = "curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh && ~/.local/bi
 publish = "public"
 
 [build.environment]
-BLOODLEAF_VERSION = "0.14.0"
+BLOODLEAF_VERSION = "0.15.0"
 ```
 
 Fill in the version that `bloodleaf --version` shows, so that your site looks the same on Netlify as on your own computer.
@@ -4131,7 +4139,7 @@ Create `vercel.json` next to `site.toml`:
 {
   "framework": null,
   "installCommand": "",
-  "buildCommand": "curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.14.0 sh && ~/.local/bin/bloodleaf build",
+  "buildCommand": "curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.15.0 sh && ~/.local/bin/bloodleaf build",
   "outputDirectory": "public",
   "trailingSlash": true
 }
@@ -4199,7 +4207,7 @@ A pipeline tells GitLab what to do after each push. Create `.gitlab-ci.yml` next
 create-pages:
   image: ubuntu:24.04
   variables:
-    BLOODLEAF_VERSION: "0.14.0"
+    BLOODLEAF_VERSION: "0.15.0"
   script:
     - apt-get update && apt-get install -y curl
     - curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh

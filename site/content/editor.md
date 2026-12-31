@@ -23,7 +23,11 @@ bloodleaf dev
 
 Open <http://127.0.0.1:4000/>. Everything that you can change has a dashed line around it: paragraphs, headings, lists, quotes,
 notes, tables, code, diagrams and images with a caption. Click on one, and a small editor opens on top of it, with the Markdown, the name
-of the file and the numbers of the lines. A list, a quote or a note opens as a whole, so you can also change the kind of a note. Choose "Save", and the page shows your change.
+of the file and the numbers of the lines. A list, a quote or a note opens as a whole, so you can also change the kind of a note:
+
+![A blog post with a small editor on top of a list. It shows the three points in Markdown, with the numbers of their lines, the name of the file, and the buttons Cancel and Save](/editor-open.webp "A list, open in the editor")
+
+Choose "Save", and the page shows your change.
 
 You can also use the keyboard:
 
@@ -42,7 +46,11 @@ title.
 
 ## Seeing the page as a visitor
 
-The bar in the corner of the page has a switch, "Edit". Turn it off, and the page looks and works as it does for your visitors. Your
+The bar in the corner of the page has a switch, "Edit":
+
+![The same post after saving. Dashed lines are around the title, the date, the text, the list and the tip, and a bar in the corner has the button Undo and the switch Edit, which is on](/editor-saved.webp "The bar in the corner, after a change")
+
+The switch is on when you start. Turn it off, and the page looks and works as it does for your visitors. Your
 browser remembers this until you turn it on again.
 
 ## Undoing a change

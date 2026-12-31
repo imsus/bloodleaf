@@ -3,9 +3,9 @@ title = "Vercel"
 
 # So that a release can't change the version there and forget it here.
 [[evidence]]
-claim = "BLOODLEAF_VERSION=0.14.0"
+claim = "BLOODLEAF_VERSION=0.15.0"
 file = "content/start.md"
-has = "BLOODLEAF_VERSION=0.14.0"
+has = "BLOODLEAF_VERSION=0.15.0"
 
 [extra]
 description = "Publish your site with Vercel, again on each push."
@@ -24,7 +24,7 @@ Create `vercel.json` next to `site.toml`:
 {
   "framework": null,
   "installCommand": "",
-  "buildCommand": "curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.14.0 sh && ~/.local/bin/bloodleaf build",
+  "buildCommand": "curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=0.15.0 sh && ~/.local/bin/bloodleaf build",
   "outputDirectory": "public",
   "trailingSlash": true
 }
