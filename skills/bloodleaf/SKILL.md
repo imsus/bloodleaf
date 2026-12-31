@@ -16,6 +16,7 @@ in the program and matches the installed version:
 | Bring a site from another generator, or write settings in YAML | `bloodleaf docs migrate` |
 | Add, move or rename a page, or change its settings | `bloodleaf docs pages` |
 | Write links, headings, code or HTML in a page | `bloodleaf docs markdown` |
+| See everything Markdown can do, with the result | `bloodleaf docs examples` |
 | Add an image, a style or another file | `bloodleaf docs files` |
 | Work on a list of pages, or split one | `bloodleaf docs lists` |
 | Work on tags | `bloodleaf docs tags` |

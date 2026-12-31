@@ -35,7 +35,7 @@ sh scripts/install_test.sh
 
 # The examples on the homepage are what the program really says.
 sh scripts/homepage.sh "$logs/homepage"
-for part in demo speed template; do
+for part in demo speed write template; do
   cmp -s "$logs/homepage/$part.html" "site/templates/components/$part.html" || { echo "the homepage is out of date: sh scripts/homepage.sh site/templates/components"; exit 1; }
 done
 

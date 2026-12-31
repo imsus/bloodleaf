@@ -71,7 +71,8 @@ pre:has(> :is(.language-sh, .language-text)) { white-space: pre-wrap; }
 .code-name { color: light-dark(#2a5a92, #93bdf0); }
 
 table { margin: 1.25rem 0; border-collapse: collapse; }
-th, td { padding: 0.5rem 1.25rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th, td { padding: 0.5rem 1.25rem 0.5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th:not([align]) { text-align: left; }
 th { color: var(--quiet); font-size: var(--ui); font-weight: 600; }
 /* The same width everywhere, and the same first column, so that tables on one page line up. */
 .docs main table { width: 100%; }
@@ -149,6 +150,12 @@ summary::after { width: 0.85em; height: 0.85em; opacity: 0.7; transition: transf
 .changes li + li { margin-top: 0.6rem; }
 .changes h2:target { color: var(--accent); }
 blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; border-radius: 8px; background: var(--code); }
+blockquote blockquote { margin: 0.75rem 0; background: var(--back); }
+li:has(> input[type="checkbox"]) { list-style: none; }
+li > input[type="checkbox"] { margin: 0 0.4rem 0 -1.3rem; }
+figure:has(> figcaption) { max-width: 38.5rem; margin: 1.25rem 0; }
+figure:has(> figcaption) img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+figcaption { margin-top: 0.5rem; color: var(--quiet); font-size: var(--ui); }
 [data-note] { max-width: 38.5rem; margin: 1.5rem 0; padding: 0.75rem 1.15rem; border-radius: 8px; background: var(--code); }
 [data-note] > * { margin: 0.4rem 0 0; }
 [data-note] > :first-child { margin: 0; color: var(--kind, var(--quiet)); font-size: var(--ui); }
@@ -239,13 +246,27 @@ blockquote { max-width: 38.5rem; margin: 1.25rem 0; padding: 0.1rem 1.15rem; bor
 .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choices label:has(:checked) { background: light-dark(#fff, #3a2a32); color: var(--text); box-shadow: 0 1px 3px rgb(42 15 26 / 0.18); }
 .choices label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* "Change text where you read it": the same frame, with the page first. */
+.mini :is(.can, .open) { position: relative; }
+.mini .can::after { content: ""; position: absolute; inset: -0.25rem -0.4rem; border: 1px dashed currentColor; border-radius: 4px; opacity: 0.5; }
+.mini label { display: block; cursor: pointer; }
+.mini label:hover::after { opacity: 1; }
+.editor { display: block; position: absolute; z-index: 1; inset: 6.5rem 0.5rem auto; border: 1px solid light-dark(#33231c, #e8e0d4); border-radius: 10px; background: light-dark(#fff, #14191f); font-size: var(--ui); }
+.editor code { display: flex; gap: 0.75rem; padding: 0.7rem 0.8rem; background: none; font-size: 0.85em; }
+.editor code span { color: var(--quiet); }
+.editor em { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.4rem 0.4rem 0.4rem 0.8rem; border-top: 1px solid var(--line); color: var(--quiet); font-style: normal; }
+.editor label { padding: 0.35rem 0.9rem; border-radius: 6px; background: light-dark(#1b1418, #f3e9ed); color: light-dark(#fff, #1b1418); font-weight: 600; transition: transform 160ms var(--ease-out); }
+.editor label:active { transform: scale(0.97); }
+.write .browser { flex: 1; display: flex; flex-direction: column; }
+.write .mini { flex: 1; min-height: 13rem; }
+
 /* All in the same place, so the tallest sets the height and nothing jumps. */
 .panels { display: grid; }
 .panel { grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; visibility: hidden; }
 .panel .said { flex: 1; }
 .panel :is(.edit, .said) code, .panel .mini { display: block; opacity: 0; transform: translateY(4px); }
-.try:has([value=typo]:checked) .try-typo, .try:has([value=gone]:checked) .try-gone, .try:has([value=price]:checked) .try-price { visibility: visible; }
-.try:has([value=typo]:checked) .try-typo :is(code, .mini), .try:has([value=gone]:checked) .try-gone :is(code, .mini), .try:has([value=price]:checked) .try-price :is(code, .mini) { opacity: 1; transform: none; transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+.try:has([value=typo]:checked) .try-typo, .try:has([value=gone]:checked) .try-gone, .try:has([value=price]:checked) .try-price, .try:has([value=look]:checked) .try-look, .try:has([value=click]:checked) .try-click, .try:has([value=save]:checked) .try-save { visibility: visible; }
+.try:has([value=typo]:checked) .try-typo :is(code, .mini), .try:has([value=gone]:checked) .try-gone :is(code, .mini), .try:has([value=price]:checked) .try-price :is(code, .mini), .try:has([value=look]:checked) .try-look :is(code, .mini), .try:has([value=click]:checked) .try-click :is(code, .mini), .try:has([value=save]:checked) .try-save :is(code, .mini) { opacity: 1; transform: none; transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
 /* First the answer, then the page. */
 .try:has(:checked) .panel .said code { transition-delay: 40ms; }
 .try:has(:checked) .panel .mini { transition-delay: 90ms; }
@@ -427,7 +448,7 @@ footer { margin-top: 5rem; border-top: 1px solid var(--line); color: var(--quiet
   table, tbody, tr, td { display: block; }
   thead { display: none; }
   tr { padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
-  td { padding: 0.1rem 0; border: 0; }
+  td { padding: 0.1rem 0; border: 0; text-align: left; }
   td:first-child { font-weight: 600; }
   td:first-child code { white-space: normal; }
   .cover span { padding: 0.55rem 1.1rem; font-size: var(--ui); }

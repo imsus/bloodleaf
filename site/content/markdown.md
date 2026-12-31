@@ -9,7 +9,7 @@ description = "Links, headings, code and HTML in the text of a page."
 
 The text of a page is written in Markdown. If that is new to you,
 [this guide](https://www.markdownguide.org/basic-syntax/) shows it in a few minutes. The page you are reading now is about what
-Bloodleaf adds, and about the mistakes it finds for you.
+Bloodleaf adds, and about the mistakes it finds for you. [Markdown examples](examples.md) shows everything you can write, with the result.
 
 ## Which Markdown {#gfm}
 

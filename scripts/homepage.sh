@@ -106,6 +106,44 @@ X
   echo "@endverbatim"
 } >"$out/template.html"
 
+# The editor in `dev`: the page, the Markdown of its text, and what is in the file after saving.
+step() { # NAME NOTE FILE
+  echo "<div class=\"panel try-$1\">"
+  echo "<div class=\"browser\"><p>$2</p><div class=\"mini\">$(cat)</div></div>"
+  echo "<p class=\"file\">content/index.md</p>"
+  echo "<pre class=\"edit\"><code>$3</code></pre>"
+  echo "</div>"
+}
+text='Breakfast by the pond, every day from'
+line=$(grep -n "$text" content/index.md | cut -d: -f1)
+{
+  echo "{{-- Made by homepage.sh with the real program. Change that, and not this file. --}}"
+  echo "@verbatim"
+  cat <<'X'
+<fieldset class="try write">
+<legend>Change this page</legend>
+<p>The café opens an hour earlier. This is how you change it.</p>
+<div class="window">
+<div class="choices">
+<label><input type="radio" name="write" value="look" id="write-look">Your page</label>
+<label><input type="radio" name="write" value="click" id="write-click" checked>Click on a text</label>
+<label><input type="radio" name="write" value="save" id="write-save">Save it</label>
+</div>
+<div class="panels">
+X
+  before=$(shown)
+  echo "$before" | sed "s#<p>\\(.*\\)</p>#<p class=\"can\"><label for=\"write-click\">\\1</label></p>#" |
+    step look 'A dashed line shows what you can change.' "$text eight."
+  { echo "$before"; echo "<span class=\"editor\"><code><span>$line</span>$text seven.</code><em>content/index.md <label for=\"write-save\">Save</label></em></span>"; } |
+    step click 'Its Markdown opens on the page itself.' "$text eight."
+  sed 's/eight/seven/' content/index.md >t && mv t content/index.md
+  "$bloodleaf" build >/dev/null
+  shown | sed 's#seven#<mark>seven</mark>#' |
+    step save 'You see it at once, and it is in your file.' "$(g diff -U0 | grep '^[-+][^-+]' | sed -E 's#^-(.*)#<del>- \1</del>#; s#^\+(.*)#<ins>+ \1</ins>#')"
+  g checkout -q .
+  printf '</div>\n</div>\n</fieldset>\n@endverbatim\n'
+} >"$out/write.html"
+
 # The last column of the first table: one text edited, with 1,000 posts.
 awk -F ' *[|] *' '
   /^\| 1,000 posts/ { on = 1; next }

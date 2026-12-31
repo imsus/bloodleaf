@@ -1,0 +1,57 @@
+{{-- Made by homepage.sh with the real program. Change that, and not this file. --}}
+@verbatim
+<fieldset class="try write">
+<legend>Change this page</legend>
+<p>The café opens an hour earlier. This is how you change it.</p>
+<div class="window">
+<div class="choices">
+<label><input type="radio" name="write" value="look" id="write-look">Your page</label>
+<label><input type="radio" name="write" value="click" id="write-click" checked>Click on a text</label>
+<label><input type="radio" name="write" value="save" id="write-save">Save it</label>
+</div>
+<div class="panels">
+<div class="panel try-look">
+<div class="browser"><p>A dashed line shows what you can change.</p><div class="mini"><div>
+  <span>Heron Café</span>
+  <span>Menu</span>
+  <span>Visit us</span>
+</div>
+<b>Welcome</b>
+<p class="can"><label for="write-click">Breakfast by the pond, every day from eight.</label></p>
+
+<small>Fresh coffee €3</small></div></div>
+<p class="file">content/index.md</p>
+<pre class="edit"><code>Breakfast by the pond, every day from eight.</code></pre>
+</div>
+<div class="panel try-click">
+<div class="browser"><p>Its Markdown opens on the page itself.</p><div class="mini"><div>
+  <span>Heron Café</span>
+  <span>Menu</span>
+  <span>Visit us</span>
+</div>
+<b>Welcome</b>
+<p>Breakfast by the pond, every day from eight.</p>
+
+<small>Fresh coffee €3</small>
+<span class="editor"><code><span>5</span>Breakfast by the pond, every day from seven.</code><em>content/index.md <label for="write-save">Save</label></em></span></div></div>
+<p class="file">content/index.md</p>
+<pre class="edit"><code>Breakfast by the pond, every day from eight.</code></pre>
+</div>
+<div class="panel try-save">
+<div class="browser"><p>You see it at once, and it is in your file.</p><div class="mini"><div>
+  <span>Heron Café</span>
+  <span>Menu</span>
+  <span>Visit us</span>
+</div>
+<b>Welcome</b>
+<p>Breakfast by the pond, every day from <mark>seven</mark>.</p>
+
+<small>Fresh coffee €3</small></div></div>
+<p class="file">content/index.md</p>
+<pre class="edit"><code><del>- Breakfast by the pond, every day from eight.</del>
+<ins>+ Breakfast by the pond, every day from seven.</ins></code></pre>
+</div>
+</div>
+</div>
+</fieldset>
+@endverbatim
