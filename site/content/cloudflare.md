@@ -95,16 +95,16 @@ fill in these fields:
 
 By default, browsers ask Cloudflare each time if a file is still the same, so a new version of your site shows at once. This
 changes when you tell Cloudflare to keep files, with a `Cache-Control` line in `static/_headers` or with a Cache Rule for your
-domain. Then an image or a stylesheet that you replace under the same name stays the old one until that time is over. With
-`stale-while-revalidate`, someone can even get the old one after that.
-
-So only do this for files that never change under the same name, and
-[give a file a new name](files.md#replacing-a-file) when you replace it. For example, this lets browsers keep one film for a day:
+domain. For images, stylesheets and scripts that your pages link to, that is fine:
+[their links change](files.md#replacing-a-file) when you replace them. For example, this lets browsers keep one film for a day:
 
 ```text
 /film.mp4
   Cache-Control: public, max-age=86400
 ```
+
+Don't do this for pages, or for [files that only a stylesheet or a script uses](files.md#files-in-a-stylesheet), because their
+address stays the same. Visitors would see the old one until that time is over.
 
 If visitors already see an old file, remove the rule and publish again. Then open your domain in the dashboard of Cloudflare, go to
 **Caching** and **Configuration**, and purge the address of the file. Browsers that have a copy keep it until its time is over.

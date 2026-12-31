@@ -265,18 +265,20 @@ forces a push: when someone else changed the site, it stops.
 Someone replaces `cat.jpg` with another picture and keeps the name. Browsers and hosts look at the name, so some visitors
 see the old picture. On 2026-12-28 we left this for later, because Netlify and Cloudflare Pages let browsers ask each time,
 and GitHub Pages allows 10 minutes. On 2026-12-30 it happened on our own website: a rule in `_headers` made Cloudflare keep an
-old script, also after its time was over. Until this is built, the guide says to
-[use a new name](site/content/files.md).
+old script, also after its time was over.
 
-**The plan:** `build` adds a version made from the content of the file to each link, as in `/img/cat.jpg?v=3f9a1c`. Another
+**Built:** `build` adds a version made from the content of the file to each link, as in `/img/cat.jpg?v=3f9a1c02`. Another
 picture under the same name gets another link, so nobody sees the old one, and a file that didn't change keeps its link.
 
 - **The file keeps its name.** With a new name, `build` would remove the old file, and a page that a browser still has would
   lose its styling.
-- **Where:** links to files in `static/`, in Markdown and in templates. The same input still gives the same bytes.
-- **`diff`** should say once that a picture changed, and not name each page that shows it.
-
-**To find out first:** addresses inside stylesheets and scripts, which Bloodleaf doesn't read now, `srcset`, addresses for other
-sites such as `og:image` and RSS, what `dev` has to remember, and what it costs in the benchmark.
+- **Where:** links to files in `static/`, in Markdown and in templates, also in `srcset` and with the full address, as in
+  `og:image`. The same input still gives the same bytes.
+- **It is the last step of `build`**, on finished pages. So `diff` says once that a picture changed, and doesn't name each page
+  that shows it, and `dev` has nothing to remember.
+- **Not in stylesheets and scripts**, which are copied as they are, nor in RSS and the Markdown copies. The guide says to use
+  [a new name](site/content/files.md) for a file that only a stylesheet uses.
+- **What it costs:** about 0.15 seconds for 5,000 pages with a picture each, measured on 2026-12-31. That was 1.3 seconds for a
+  first build.
 
 **Not planned:** making pictures smaller, or joining and shrinking CSS and scripts. Those need more than a link.

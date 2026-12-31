@@ -9,6 +9,14 @@ description = "What is new in each version of Bloodleaf."
 To get the newest version, [run the install command again](start.md#updating-bloodleaf). Where a version needs something from
 you, it says **When you update**. For news in a feed reader, follow [the releases on GitHub](https://github.com/imsus/bloodleaf/releases.atom).
 
+## 0.15.0 {#v0.15.0}
+
+Not released yet
+
+- **Visitors see a new image or stylesheet at once.** `bloodleaf build` adds a version to links to your files, such as
+  `/cat.jpg?v=77af778b`, which changes when the file changes. So you can replace a file and keep its name. See
+  [Replacing an image or a file](files.md#replacing-a-file).
+
 ## 0.14.0 {#v0.14.0}
 
 31 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v0.14.0)

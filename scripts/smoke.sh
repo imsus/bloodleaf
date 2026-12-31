@@ -197,7 +197,7 @@ sed 's|https://example.com|https://example.com/notes|' "$dir/example/site.toml" 
 expect 0 build "$dir/example"
 grep -q '<loc>https://example.com/notes/blog/winter-birds/</loc>' "$dir/example/public/sitemap.xml"
 ! grep -q '404\|spring-plans' "$dir/example/public/sitemap.xml" || { echo "the sitemap lists too much"; exit 1; }
-grep -q 'href="/notes/style.css"' "$dir/example/public/404.html"
+grep -q 'href="/notes/style.css?v=[0-9a-f]\{8\}"' "$dir/example/public/404.html"
 grep -q 'href="https://example.com/notes/blog/"' "$dir/example/public/blog/index.html"
 start preview "$dir/example"
 curl -s "http://127.0.0.1:$port/notes/blog/" | grep -q 'href="/notes/blog/winter-birds/"'

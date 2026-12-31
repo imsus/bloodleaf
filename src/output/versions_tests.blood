@@ -1,0 +1,51 @@
+/// Tests for `versions.blood`.
+namespace bloodleaf
+
+/// `html` as the page `/blog/a/` of a site with a few files, on example.com.
+priv fn versioned(html: str) -> str needs { std.sys.Fs } {
+    let page = Output { path: "blog/a/index.html", content: .Text { text: html.clone() }, inputs: [] }
+    let outputs = [page].to_vec()
+    for f in ["cat.jpg", "a b.pdf", "style.css", "font.woff2", "old.html", "blog/a/near.png"] { outputs.push(Output { path: f.clone(), content: .Copy { from: "static/$f" }, inputs: [] }) }
+    add_versions(mut outputs, "https://example.com")
+    if outputs[0].content is .Text { text } { text.clone() } else { "" }
+}
+
+test "links to files get a version, and other links stay as they are" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("static/blog/a")?
+        for f in ["cat.jpg", "a b.pdf", "style.css", "font.woff2", "old.html", "blog/a/near.png"] { write_file("static/$f", "cat")? }
+        // The start of the SHA-256 of `cat`.
+        let v = "?v=77af778b"
+        let cases = [
+            ("<img src=\"/cat.jpg\">", "<img src=\"/cat.jpg$v\">"),
+            ("<img src=/cat.jpg>é", "<img src=/cat.jpg$v>é"),
+            ("<img src=\"near.png\"><img src='../../cat.jpg'>", "<img src=\"near.png$v\"><img src='../../cat.jpg$v'>"),
+            ("<a href=\"/a%20b.pdf#page=2\">", "<a href=\"/a%20b.pdf$v#page=2\">"),
+            ("<link rel=\"stylesheet\" href=\"/style.css\">", "<link rel=\"stylesheet\" href=\"/style.css$v\">"),
+            ("<img src=\"/cat.jpg\" srcset=\"/cat.jpg 1x, /cat.jpg 2x\">", "<img src=\"/cat.jpg$v\" srcset=\"/cat.jpg$v 1x, /cat.jpg$v 2x\">"),
+            ("<IMG SrcSet=\"/cat.jpg 2x\">", "<IMG SrcSet=\"/cat.jpg$v 2x\">"),
+            ("<meta property=\"og:image\" content=\"https://example.com/cat.jpg\">", "<meta property=\"og:image\" content=\"https://example.com/cat.jpg$v\">"),
+        ]
+        for c in cases { std.test.assert_eq(c.0, versioned(c.0), c.1) }
+        let same = [
+            // A version of your own, a page, another site, and a file that isn't there.
+            "<img src=\"/cat.jpg?v=2\">", "<a href=\"/old.html\">", "<a href=\"/blog/\">", "<img src=\"https://other.com/cat.jpg\">", "<img src=\"//example.com/cat.jpg\">", "<img src=\"/dog.jpg\">",
+            // A stylesheet asks for the font without a version.
+            "<link rel=\"preload\" as=\"font\" href=\"/font.woff2\">",
+            // Only a text.
+            "<p>/cat.jpg</p><!-- <img src=\"/cat.jpg\"> --><script>\"<img src='/cat.jpg'>\"</script>", "<meta name=\"description\" content=\"near.png\">",
+        ]
+        for html in same { std.test.assert_eq(html, versioned(html), html) }
+    }
+}
+
+test "a file that changes gets another version" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("static")?
+        write_file("static/cat.jpg", "one")?
+        let one = versioned("<img src=\"/cat.jpg\">")
+        std.test.assert_eq("again", versioned("<img src=\"/cat.jpg\">"), one)
+        write_file("static/cat.jpg", "two")?
+        assert versioned("<img src=\"/cat.jpg\">") != one
+    }
+}

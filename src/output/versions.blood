@@ -1,0 +1,115 @@
+/// Adds a version to links to pictures, stylesheets and other files from `static/`, such as `/cat.jpg?v=3f9a1c02`.
+/// It is made from what is in the file. So a changed file gets another link, and no browser shows the old one.
+/// Only `build` does this: `diff` and `dev` look at pages without versions.
+namespace bloodleaf
+
+/// The files from `static/`, and the versions that are known already.
+priv struct Versions {
+    /// Where to read each file, by its place in the site.
+    files: Map<str, str>,
+    known: Map<str, str>,
+    /// What each link got that means the same on every page.
+    links: Map<str, Option<str>>,
+    /// Of the site, for links with the full address, such as `og:image`.
+    address: str,
+}
+
+/// Comes before `in_folder`, because `target` doesn't know the folder of the site.
+priv fn add_versions(mut outputs: Vec<Output>, address: str) needs { std.sys.Fs } {
+    let v = Versions { files: Map.new(), known: Map.new(), links: Map.new(), address: address.clone() }
+    for o in outputs { if o.content is .Copy { from } && !o.path.ends_with(".html") { v.files.insert(o.path.clone(), from.clone()) } }
+    if v.files.is_empty() { return }
+    for i in 0..outputs.len() {
+        if !outputs[i].is_page() { continue }
+        let .Text { text } = outputs[i].content else { continue }
+        let url = "/${outputs[i].path}"
+        if v.with_versions(text, url) is .Some(new) { outputs[i].content = .Text { text: new } }
+    }
+}
+
+/// The page with versions, or nothing when it has no link that needs one.
+priv fn Versions.with_versions(mut v: Versions, html: str, url: str) -> Option<str> needs { std.sys.Fs } {
+    let out = ""
+    let b: [u8] = html
+    let done = 0u64
+    for s in file_spans(html, v.address) {
+        // The address of a page, as most links have.
+        if s.1 > s.0 && b[s.1 - 1] == '/' { continue }
+        let value = html[s.0..s.1].clone()
+        let path = value.split("#")[0].clone()
+        if path.contains("?") { continue }
+        let version = v.version_of_link(path, url) ?? continue
+        let end = s.0 + path.trim_end().len
+        out.push(html[done..end])
+        out.push("?v=$version")
+        done = end
+    }
+    if done == 0 { return .None }
+    out.push(html[done..html.len])
+    .Some(out)
+}
+
+priv fn Versions.version_of_link(mut v: Versions, link: str, url: str) -> Option<str> needs { std.sys.Fs } {
+    // These mean the same on every page, and most pages have the same ones.
+    let same_everywhere = link.starts_with("/") || link.contains(":")
+    if same_everywhere && v.links.get_cloned(link) is .Some(known) { return known }
+    let version = v.version_of_file(link, url)
+    if same_everywhere { v.links.insert(link.clone(), version.clone()) }
+    version
+}
+
+priv fn Versions.version_of_file(mut v: Versions, link: str, url: str) -> Option<str> needs { std.sys.Fs } {
+    let path = unescaped(link.trim().clone())
+    if !v.address.is_empty() && path.starts_with("${v.address}/") { path = path[v.address.len..path.len].clone() }
+    let to = target(path, url)?
+    if v.known.get_cloned(to) is .Some(version) { return .Some(version) }
+    let file = v.files.get_cloned(to)?
+    // A file that can't be read is reported when it is copied.
+    let version = try { short_hash(std.sys.Fs.read(file)?) } catch { std.sys.IoError { .. } => return .None }
+    v.known.insert(to, version.clone())
+    .Some(version)
+}
+
+priv fn short_hash(bytes: [u8]) -> str {
+    let h = std.crypto.Sha256.new()
+    h.update(bytes)
+    let sum = h.finish()
+    let digits = "0123456789abcdef"
+    let out = ""
+    for i in 0..4 { let n = sum[i].to_u64(); out.push(digits[n / 16..n / 16 + 1]); out.push(digits[n % 16..n % 16 + 1]) }
+    out
+}
+
+/// Where the addresses are that a version can be added to, in the order of the page. In a `<meta>` only a full address of
+/// this site counts, because any text can be there.
+priv fn file_spans(html: str, address: str) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    let b: [u8] = html
+    let at = 0u64
+    while at < b.len {
+        at = next_tag(b, at)
+        if at >= b.len { break }
+        let start = at
+        at = tag_end(html, start)
+        if b[start + 1] == '!' || b[start + 1] == '/' { continue }
+        let tag = html[start..at]
+        let name = tag_name(tag)
+        if name == "meta" {
+            if !address.is_empty() && attribute_span(tag, "content") is .Some(s) && tag[s.0..s.1].starts_with("$address/") { out.push((start + s.0, start + s.1)) }
+        } else if tag.contains("=") && !loads_unversioned(name, tag) {
+            for a in ["href", "src", "poster"] { if attribute_span(tag, a) is .Some(s) { out.push((start + s.0, start + s.1)) } }
+        }
+        if name == "script" || name == "style" { at = code_end(html, at, name) }
+    }
+    for s in srcset_spans(html) { out.push(s) }
+    out.sort_by({ (a: (u64, u64), b: (u64, u64)) -> Ordering => a.0.cmp(b.0) })
+    out
+}
+
+/// A font or a module that is loaded early is asked for again by a stylesheet or a script, without a version.
+/// Then both links have to be the same, or the browser loads it twice.
+priv fn loads_unversioned(name: str, tag: str) -> bool {
+    if name != "link" { return false }
+    let rel = (attribute(tag, "rel") ?? "").lower()
+    rel == "modulepreload" || (rel == "preload" && (attribute(tag, "as") ?? "").lower() == "font")
+}

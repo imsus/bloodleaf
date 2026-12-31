@@ -125,7 +125,7 @@ pub fn run(command: Command) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdi
             print(if json { "${std.json.encode(found)}\n" } else { found.to_text() }, 0)
         }
         .Build { dir, out, drafts, json } => {
-            let (site, outputs) = planned(dir, drafts)
+            let (site, outputs) = planned(dir, drafts, true)
             let folder = out ?? under(dir, "public")
             // `public/` is the same folder as `public`.
             while folder.len > 1 && folder.ends_with("/") { folder = folder[0..folder.len - 1].clone() }
@@ -160,10 +160,11 @@ priv fn folder_of(dir: str) -> str needs { std.sys.Fs } {
     c.folder()
 }
 
-/// Everything a build does before it writes.
-priv fn planned(dir: str, drafts: bool) -> (Site, Vec<Output>) needs { std.sys.Fs } {
+/// Everything a build does before it writes. Only a build needs versions in its links.
+priv fn planned(dir: str, drafts: bool, versions: bool = false) -> (Site, Vec<Output>) needs { std.sys.Fs } {
     let (site, outputs) = printed(dir, drafts)
     if site.problems.is_empty() { site.problems = check_finished(site, outputs) }
+    if versions && site.problems.is_empty() { add_versions(mut outputs, if site.config is .Some(c) { c.address ?? "" } else { "" }) }
     let folder = if site.config is .Some(c) { c.folder() } else { "" }
     if !folder.is_empty() {
         for i in 0..outputs.len() {

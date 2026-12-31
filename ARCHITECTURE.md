@@ -110,6 +110,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | --- | --- | --- |
 | `output.blood` | Write the site and swap it in. Only this, `update.blood` and `new.blood` write or delete. Also changes a page for the editor | `Fs` |
 | `update.blood` | Changes only some files of a finished site. `output.blood` calls it | `Fs` |
+| `versions.blood` | Adds a version to links to files from `static/`. Only `build` uses it | `Fs` |
 
 ### checks
 
@@ -266,8 +267,8 @@ real build in memory. The model also has two wrong designs, to show that it noti
 
 ## Assets
 
-`static/` is copied as it is. The [roadmap](ROADMAP.md#changed-css-and-pictures-015) says why links to it have no
-version. Bundling and Sass stay out: run another tool before the build.
+`static/` is copied as it is. The last step of `build` adds a version to the links to it, made from the SHA-256 of the file. The
+file keeps its name, and [the roadmap](ROADMAP.md#changed-css-and-pictures-015) says why. Bundling and Sass stay out: run another tool before the build.
 
 ## Dev server
 

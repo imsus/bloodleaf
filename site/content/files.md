@@ -81,15 +81,29 @@ Download [our menu](/downloads/menu.pdf).
 
 ## Replacing an image or a file {#replacing-a-file}
 
-When you put a new image over an old one with the same name, some visitors can still see the old one for a while. Browsers and
-hosts may keep a copy, and they look at the name, not at what is in the file. How long depends on
-[your host](deploy.md): on GitHub Pages it is up to 10 minutes.
+[Since v0.15.0] To replace an image, a stylesheet or another file, put the new one in `static/` with the same name, and publish
+your site. You don't have to change any links, because `bloodleaf build` adds a version to each of them:
 
-To show the new image to everyone at once, give it a new name, such as `cat-2.jpg` instead of `cat.jpg`, and change the links to
-it. If you forget a link in a page or a template, [the build stops](#when-a-file-is-missing) and says where it is.
+```html
+<img src="/img/cat.jpg?v=77af778b" alt="Our cat">
+```
 
-For a stylesheet or a script, this matters more, because a new page can meet an old stylesheet. So use a new name for a change
-that the old pages can't work with.
+The version comes from what is in the file, so another image gets another link. Browsers and hosts that kept a copy of the old
+image then ask for the new one. A file that didn't change keeps its link, and its name in `public/` is always the same.
+
+`bloodleaf dev` shows the links without a version, and a link that already has a `?` stays as you wrote it.
+
+### Files that a stylesheet or a script uses {#files-in-a-stylesheet}
+
+Bloodleaf copies stylesheets and scripts as they are, so a link inside them gets no version. When you replace such a file, give
+it a new name, and change the link to it:
+
+```css
+body { background-image: url(img/paper-2.png); }
+```
+
+Otherwise, some visitors can still see the old one for a while. How long depends on [your host](deploy.md): on GitHub Pages it is
+up to 10 minutes.
 
 ## When a file is missing
 
@@ -167,3 +181,4 @@ body { background-image: url(img/paper.png); }
 
 [Since v0.1.1]: changelog.md#v0.1.1
 [Since v0.12.0]: changelog.md#v0.12.0
+[Since v0.15.0]: changelog.md#v0.15.0
