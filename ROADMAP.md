@@ -184,12 +184,10 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.11 | [Code that is easier to read and check](#easier-to-read-and-check-011). Nothing changes for people who use Bloodleaf. Released |
 | 0.12 | [Built-in components](docs/COMPONENTS.md): tags for the `<head>`, page links and contents, and notes, captions, toggles and diagrams in Markdown. They bring the right HTML, and no looks. Released |
 | 0.13 | [Several languages](docs/LANGUAGES.md): a folder for each, words that can't be forgotten, links between translations, and a `diff` that finds old ones. Released |
-| 0.14 | The first part of [the editor on the page itself](#an-editor-on-the-page-itself-10): blocks of Markdown, the title and the date |
-| 0.15 | "What changed" in the editor: what `diff` says, and whether the checks pass, before you publish |
-| 0.16 | What [someone new](docs/FIRST_TRY.md) stumbles over |
-| 0.17 | [Versions in the links to CSS and pictures](#changed-css-and-pictures-017), so that nobody sees an old file |
-| 1.0 | The rest of [the editor on the page itself](#an-editor-on-the-page-itself-10), for the person who has the site on their computer |
-| Later | Breadcrumbs, collection schemas, MCP server |
+| 0.14 | The first part of [the editor on the page itself](#an-editor-on-the-page-itself-10): blocks of Markdown, the title and the date. Released |
+| 0.15 | [Versions in the links to CSS and pictures](#changed-css-and-pictures-015), so that nobody sees an old file |
+| 1.0 | "What changed" and ["Publish"](#publishing-from-the-editor-10) in [the editor](#an-editor-on-the-page-itself-10), with Git |
+| Later | More to change in the editor: a new post, the author, settings of your own and `site.toml`. Breadcrumbs, collection schemas, MCP server |
 | Only if needed | Remembering pages between runs of `build`, extensions |
 
 ### Easier to read and check (0.11)
@@ -233,11 +231,11 @@ writes it in the file it came from. There is no separate admin, and the files st
 | Text from a template | Nothing. It says which file and line |
 | "New post" | A new file, with a title and the date of today |
 
-Before you publish, "What changed" shows what `diff` says, and whether the checks pass. Only there is a green tick right. "Save" has
-none, because it changes a file on your computer and publishes nothing.
+Before you publish, "What changed" shows what `diff` says, and whether the checks pass. "Save" has no
+green tick, because it changes a file on your computer and publishes nothing.
 
-**Built, for 0.14:** all blocks of Markdown, the title and the date, a switch between editing and looking, and "Undo". The
-rest of the table comes later. A trial with one paragraph came first. On 266 Markdown files of other projects:
+**Built, for 0.14:** all blocks of Markdown, the title and the date, a switch between editing and looking, and "Undo". "What
+changed" and "Publish" come in 1.0, and the rest of the table after that. A trial with one paragraph came first. On 266 Markdown files of other projects:
 
 1. **We know where a text starts and ends.** Of 5,526 blocks, none was in the wrong place, and 5,512 can be changed. The
    others are pieces of HTML, such as a closing tag.
@@ -249,7 +247,20 @@ There is no key to switch editing on and off, because browsers already use Cmd+E
 
 **Not planned:** accounts, roles, editing online and a database. Nothing of the editor is in the finished site.
 
-### Changed CSS and pictures (0.17)
+### Publishing from the editor (1.0)
+
+The editor is a CMS that keeps everything in Git. Most hosts publish a site when you push it, so "Publish" can do that for you:
+
+1. **"What changed" comes first:** the pages that are different, and whether the checks pass. With a mistake, you can't publish.
+2. **"Publish" commits the changed files in `content/` and pushes them,** with the `git` and the sign-in that you already have. Bloodleaf
+   never asks for a password or a key.
+3. **First it says "Sent".** It says "✓ Published" only when the new version is at the `address` in `site.toml`, because the host still
+   has to build the site.
+
+**Limits:** no button for a site without Git, or without a place to push to. Changes outside `content/` stay out, and it says so. It never
+forces a push: when someone else changed the site, it stops.
+
+### Changed CSS and pictures (0.15)
 
 Someone replaces `cat.jpg` with another picture and keeps the name. Browsers and hosts look at the name, so some visitors
 see the old picture. On 2026-12-28 we left this for later, because Netlify and Cloudflare Pages let browsers ask each time,
