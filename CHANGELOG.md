@@ -3,11 +3,13 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://bloodleaf.imsus.dev/changelog/) from this file.
 
-## Unreleased 1.0.0
+## 1.0.0 (2026-12-31)
 
 - **Publish from the page itself.** The bar in `bloodleaf dev` has a new button, "What changed". It shows the pages that are different from
   what you pushed last, with the old and the new words. "Publish" then commits your changes in `content/` and pushes them with your own Git. When
   the new text is on your website, it says so. See [Publishing your changes](https://bloodleaf.imsus.dev/editor/#publishing).
+- **Fixed: a click in the open editor puts the cursor there.** Since 0.14.0, only the keyboard could move it, because the coloured text was
+  in the way of the mouse.
 
 ## 0.16.0 (2026-12-31)
 

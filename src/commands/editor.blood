@@ -147,7 +147,7 @@ const CSS = "<style>:host{all:initial;color-scheme:light dark;-webkit-text-size-
   ".edit{position:absolute}.edit:focus-within{border-color:var(--t)}" +
   ".code{display:grid;font:14px/22px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:4;padding:8px 0}.code>*{grid-area:1/1;margin:0;padding:0 12px 0 var(--g);border:0;font:inherit;letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;min-width:0}" +
   "textarea{display:block;width:100%;height:100%;background:none;color:transparent;caret-color:var(--t);outline:0;resize:none;overflow:hidden;border-radius:0}textarea::selection{background:light-dark(#b7d3ff,#36527d)}" +
-  "pre div{position:relative;min-height:1lh}pre div::before{content:attr(data-n);position:absolute;right:calc(100% + 12px);color:var(--s);opacity:.75;white-space:nowrap;user-select:none}" +
+  "pre{pointer-events:none}pre div{position:relative;min-height:1lh}pre div::before{content:attr(data-n);position:absolute;right:calc(100% + 12px);color:var(--s);opacity:.75;white-space:nowrap;user-select:none}" +
   ".m{color:var(--s)}.h,.b{color:light-dark(#8f1d2c,#ff9aa5)}.c{color:var(--good)}.u{color:light-dark(#1d55a8,#8dbbff)}.k{color:light-dark(#7a4a00,#efbf6b)}" +
   ".date{display:block;margin:12px;font:16px/24px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:inherit;background:none;border:0;outline:0}" +
   ".foot{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:8px;border-top:1px solid var(--l);background:var(--b);border-radius:0 0 9px 9px}.from{color:var(--s);flex:1 1 0;min-width:0;padding-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
@@ -370,7 +370,7 @@ const open = async (el, point, lost) => {
 const some = (all, max) => all.slice(0, max).join(", ") + (all.length > max ? " and " + (all.length - max) + " more" : "");
 const line = (text, cls) => make("p", { className: cls || "" }, text);
 const group = (name, ...kids) => make("div", {}, line(name, "quiet"), ...kids);
-const link = u => make("a", { href: u }, u);
+const link = u => make("a", { href: u }, u == "/" ? "/ (the homepage)" : u);
 const told = d => {
   const out = [], c = d.changes, none = !d.files.length && !d.commits;
   if (none) out.push(line("Nothing to publish. All of content/ is already in " + d.to + "."));

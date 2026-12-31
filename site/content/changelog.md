@@ -11,11 +11,13 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 
 ## 1.0.0 {#v1.0.0}
 
-Not released yet
+31 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v1.0.0)
 
 - **Publish from the page itself.** The bar in `bloodleaf dev` has a new button, "What changed". It shows the pages that are different from
   what you pushed last, with the old and the new words. "Publish" then commits your changes in `content/` and pushes them with your own Git. When
   the new text is on your website, it says so. See [Publishing your changes](editor.md#publishing).
+- **Fixed: a click in the open editor puts the cursor there.** Since 0.14.0, only the keyboard could move it, because the coloured text was
+  in the way of the mouse.
 
 ## 0.16.0 {#v0.16.0}
 

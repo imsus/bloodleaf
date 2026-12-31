@@ -28,7 +28,7 @@ templates/page.html:3
 
 **[Watch the film](https://bloodleaf.imsus.dev/#film)**: one small change on New Year's Eve, in 90 seconds with sound.
 
-Bloodleaf is young, and versions before 1.0 can change how it works. Its tests pass on macOS with Apple silicon, and on Linux with Intel or ARM.
+Bloodleaf is young. When a new version needs something from you, [the changelog](CHANGELOG.md) says so under "When you update". Its tests pass on macOS with Apple silicon, and on Linux with Intel or ARM.
 
 ## Start
 
