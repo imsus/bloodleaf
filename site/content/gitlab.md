@@ -3,9 +3,9 @@ title = "GitLab Pages"
 
 # So that a release can't change the version there and forget it here.
 [[evidence]]
-claim = 'BLOODLEAF_VERSION: "0.15.0"'
+claim = 'BLOODLEAF_VERSION: "1.0.0"'
 file = "content/start.md"
-has = "BLOODLEAF_VERSION=0.15.0"
+has = "BLOODLEAF_VERSION=1.0.0"
 
 [extra]
 description = "Publish your site with GitLab Pages, again on each push."
@@ -24,7 +24,7 @@ A pipeline tells GitLab what to do after each push. Create `.gitlab-ci.yml` next
 create-pages:
   image: ubuntu:24.04
   variables:
-    BLOODLEAF_VERSION: "0.15.0"
+    BLOODLEAF_VERSION: "1.0.0"
   script:
     - apt-get update && apt-get install -y curl
     - curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
