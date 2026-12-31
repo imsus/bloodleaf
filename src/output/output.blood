@@ -186,3 +186,17 @@ priv fn write_file(path: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.
     }
     std.sys.Fs.close(move fd)?
 }
+
+/// Changes a file of the site itself, for the editor in `dev`. The new one is written beside the old one first,
+/// so that a full disk can't leave half a page.
+pub fn rewrite(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    // Trading places with a link would leave the file that it leads to as it was.
+    if (std.sys.Fs.read_link(path) ?? "") != "" { return write_file(path, text)? }
+    let new = beside(path)
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(new), .Truncate, std.sys.Fs.stat(path)?.mode.to_u32())?
+    try { std.sys.Fs.write_all(fd, text)? } catch {
+        std.sys.IoError { kind, .. } => { std.sys.Fs.close_quiet(move fd); fail std.sys.IoError { path: path.clone(), kind } }
+    }
+    std.sys.Fs.close(move fd)?
+    std.sys.Fs.rename(new, path)?
+}

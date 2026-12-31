@@ -34,6 +34,8 @@ priv struct Mark {
 priv struct Trail {
     files: Vec<(str, str)>,
     here: Here,
+    /// Only values count, and not the lines they are from.
+    values_only: bool = false,
     marks: Vec<Mark>,
     used: Vec<Ref>,
     lines: Vec<Line>,
@@ -70,6 +72,7 @@ priv fn enter(mut t: Trail, inner: Template, at: u64) -> Here {
 priv fn forget(mut t: Trail) { t.used = []; t.lines = [] }
 
 priv fn line_at(t: Trail, at: u64) -> Line {
+    if t.values_only { return Line { file: "", line: 0 } }
     let (file, source) = t.files[t.here.current]
     Line { file: file.clone(), line: 1 + newlines(source, std.num.min(t.here.used_at ?? at, source.len)) }
 }
@@ -209,12 +212,19 @@ priv fn trim_marked(text: str) -> str {
     out
 }
 
-/// Prints a page like `render`, and says where its parts come from.
-pub fn Set.trace(set: Set, name: str, g: Globals, move store: Store, names: Vec<str>, values: Vec<Ref>) -> Traced
+/// Whether this gets a mark around it.
+priv fn is_marked(s: State, n: Node) -> bool {
+    if s.trail.values_only { n.kind is .Print { .. } | .Yield { .. } } else { is_leaf(n) }
+}
+
+/// Prints a page like `render`, and says where its parts come from. With `values_only`, parts are only the values
+/// that were printed, without their lines. That is a lot faster.
+pub fn Set.trace(set: Set, name: str, g: Globals, move store: Store, names: Vec<str>, values: Vec<Ref>, values_only: bool = false) -> Traced
     fails { Error } requires names.len() == values.len()
 {
     let s = start(move store, names, values)
     s.page.traced = true
+    s.trail.values_only = values_only
     print_page(set, name, g, mut s)?
     let out = Traced { html: "", parts: [], marks: std.mem.take(mut s.trail.marks) }
     let b: [u8] = s.out
@@ -228,7 +238,7 @@ pub fn Set.trace(set: Set, name: str, g: Globals, move store: Store, names: Vec<
             continue
         }
         let from = at
-        while at < b.len && mark_end(b, at) == at { at += 1 }
+        while at < b.len && ((b[at] != 2 && b[at] != 4) || mark_end(b, at) == at) { at += 1 }
         let start_at = out.html.len
         out.html.push(s.out[from..at])
         if !open.is_empty() && open[open.len() - 1] < out.marks.len() { out.parts.push(Part { start: start_at, end: out.html.len, mark: open[open.len() - 1] }) }
@@ -252,6 +262,9 @@ pub fn Traced.lines(t: Traced, i: u64, at: u64) -> Vec<Line> {
 
 /// The shared values that part `i` was made with.
 pub fn Traced.used(t: Traced, i: u64) -> Vec<Ref> { t.marks[t.parts[i].mark].used.clone() }
+
+/// To look a value up by. Two values can be the same and still have their own.
+pub fn Ref.number(r: Ref) -> u64 { r.id }
 
 /// The names and values in a shared dict, or the entries of a list without names.
 pub fn Globals.entries(g: Globals, r: Ref) -> Vec<(str, Ref)> {

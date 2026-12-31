@@ -79,6 +79,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | `page_text.blood` | What people see or hear of a finished page, as plain text | none |
 | `rules.blood` | Reads `promises.toml` | none |
 | `memory.blood` | What `dev` keeps of pages that didn't change. A build that runs once starts with an empty one | none |
+| `editable.blood` | For the editor in `dev`: where blocks, titles and dates are in a file, and the file after a change | none |
 
 ### site
 
@@ -96,6 +97,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | --- | --- | --- |
 | `printed.blood` | Reads a site and prints all its pages, in memory: the first four steps of a build | `Fs` |
 | `build.blood` | Print all pages and the sitemap, list their inputs, find clashes | none |
+| `editing.blood` | For the editor in `dev`: puts names on the titles and dates in a page | none |
 | `aliases.blood` | Makes the tiny pages at old addresses that send people on | none |
 | `feed.blood` | Writes the RSS feed of a list | none |
 | `copies.blood` | Each page as Markdown, with full addresses | none |
@@ -106,7 +108,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 
 | File | Job | Needs |
 | --- | --- | --- |
-| `output.blood` | Write the site and swap it in. Only this, `update.blood` and `new.blood` write or delete | `Fs` |
+| `output.blood` | Write the site and swap it in. Only this, `update.blood` and `new.blood` write or delete. Also changes a page for the editor | `Fs` |
 | `update.blood` | Changes only some files of a finished site. `output.blood` calls it | `Fs` |
 
 ### checks
@@ -135,6 +137,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | --- | --- | --- |
 | `main.blood` | Commands and exit status | everything, at the root only |
 | `dev.blood` | Serve, watch, reload, preview | `Fs`, `Stdio`, `Net`, `Poll`, `Clock`, `Signals`, `Libc` |
+| `editor.blood` | The editor in `dev`: answers its requests, and holds its script | `Fs` |
 | `new.blood`, `starter.blood` | Make a new site, and the files in it | `Fs` |
 | `manual.blood` | The documentation and the agent skill as text, for `docs` and `new`. Made by `scripts/manual.sh`, never by hand | none |
 
@@ -287,12 +290,33 @@ which is fine while builds take milliseconds. The version and pages live in a sm
 tests can call directly.
 
 A failed build keeps the last good site, prints the problem and shows it on the page. `dev` builds in
-memory and writes nothing, so the reload script can't end up in a deployed site. Editors create
+memory and writes nothing in the finished site, so the reload script can't end up in a deployed site. Editors create
 temporary files, so dotfiles are ignored, except `.well-known`.
 
 `dev` and `preview` listen on `127.0.0.1` only, and refuse requests that used another name than
 `localhost`, `*.localhost` or `127.0.0.1`. Otherwise a website could point its own name at this machine
 and read drafts through the browser.
+
+### The editor
+
+In `dev`, tags around a text say where it is from, such as `data-bloodleaf="blog/hi.md 3"` for the fourth block. For titles
+and dates, `dev` prints pages with the marks of `trace`, so it knows them by their value and not by how they look. That costs
+about 60 ms more after an edit with 5,000 pages (2026-12-31). `build` does none of this.
+
+`POST /__bloodleaf/edit` is the only request that writes. These keep others out:
+
+- It needs a secret, new for each start of `dev`, an `Origin` that is the site itself, and the names above.
+- The secret is only in a page that a browser says somebody opened in a tab (`Sec-Fetch-Dest`), and not in one that a script asks for.
+  The script of the editor comes before all others, and takes itself off the page. It only acts on real clicks and keys.
+- A request names a page that `dev` knows, and never a file.
+
+Before it writes, it compares the text with what the browser had, and reads the changed page again. When anything else would
+change, it refuses. `rewrite` in `output.blood` writes a new file beside the old one, and then puts it in its place. "Undo" is a
+list in memory. It only puts a file back that is still as the editor left it.
+
+Nothing on the page moves. The editor lies on top of it, and after a change the script compares the old page with the new one, and
+replaces only what differs. When the page isn't as it expects, for example because a script of the site changed it, it loads the page
+again. The colours are ours: a text field with see-through letters lies on top of the same text with colours.
 
 ## Errors
 

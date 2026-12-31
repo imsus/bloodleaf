@@ -11,7 +11,7 @@ priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError }
 }
 
 test "dev serves the pages from memory, with the reload script" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
         let memory = Memory.new()
         assert made_in("s") == "made"
         put("s/content/blog/caf\u{E9}.md", "+++\ntitle = \"C\"\n+++\n")?
@@ -38,7 +38,7 @@ test "dev serves the pages from memory, with the reload script" {
 }
 
 test "a broken page keeps the last good site and says what is wrong, until it is fixed" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
         let memory = Memory.new()
         assert made_in("s") == "made"
         rebuild("s", false, mut memory)
@@ -55,7 +55,7 @@ test "a broken page keeps the last good site and says what is wrong, until it is
 }
 
 test "a site that is broken from the start still shows why" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
         let memory = Memory.new()
         put("s/site.toml", "title = ")?
         rebuild("s", false, mut memory)
@@ -64,7 +64,7 @@ test "a site that is broken from the start still shows why" {
 }
 
 test "only this machine's own names are answered" {
-    provide { std.sys.MemFs, LiveMemory("a"), DevApp("s/static") } {
+    provide { std.sys.MemFs, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
         for good in ["localhost:4000", "127.0.0.1:4000", "my.LOCALHOST"] { assert http.call(.Get, "/__bloodleaf", "Host: $good").status == 200 }
         for bad in ["evil.example", "localhost.evil.example", "127.0.0.1.evil.example:4000", "evillocalhost"] {
             assert http.call(.Get, "/__bloodleaf", "Host: $bad").status == 403
@@ -120,7 +120,7 @@ priv fn noticed(mut w: watch.Watch, ms: u64) -> bool needs { std.os.Libc, std.sy
 }
 
 test "a page is shown when a link on it leads nowhere yet" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("s/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
         let memory = Memory.new()
         assert made_in("s") == "made"
         put("s/content/index.md", "+++\ntitle = \"Home\"\n+++\nNew [a](a.md)\n")?
@@ -131,5 +131,60 @@ test "a page is shown when a link on it leads nowhere yet" {
         rebuild("s", false, mut memory)
         let r = body(http.call(.Get, "/"))
         assert r.contains("<a href=\"/a/\">") && !r.contains("role=\"alert\"")
+    }
+}
+
+priv const EDIT_HEADERS: str = "Host: localhost:4000\r\nX-Bloodleaf: key\r\nOrigin: http://localhost:4000\r\n"
+
+priv fn change(part: str, was: str, text: str, headers: str = EDIT_HEADERS) -> http.Response needs { http.App } {
+    http.call(.Post, "/__bloodleaf/edit", headers, "{\"part\":\"$part\",\"was\":\"$was\",\"text\":\"$text\"}")
+}
+
+test "a paragraph, a title and a date can be changed on the page, and back" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
+        let memory = Memory.new()
+        memory.edits = true
+        let old = "+++\ntitle = \"First\"\ndate = 2026-01-02\n+++\nHello.\n"
+        put("s/site.toml", "title = \"S\"")?
+        put("s/content/a.md", old)?
+        put("s/content/b.md", "+++\ntitle = \"Other\"\n+++\nBye.\n")?
+        put("s/templates/page.html", "<title>{{ page.title }}</title><h1>{{ page.title }}</h1><p>On {{ page.date ?? '-' }}</p>{{ page.content }}@foreach(site.pages as p)<a href=\"{{ p.url }}\">{{ p.title }}</a><b>{{ p.title }}</b>@endforeach")?
+        rebuild("s", false, mut memory)
+        let html = body(http.call(.Get, "/a/"))
+        assert html.starts_with("<title>First</title><h1><span data-bloodleaf=\"a.md title\">First</span></h1><p>On <span data-bloodleaf=\"a.md date\">2026-01-02</span></p><p data-bloodleaf=\"a.md 0\">Hello.</p>")
+        assert html.contains("<a href=\"/b/\">Other</a><b><span data-bloodleaf=\"b.md title\">Other</span></b>")
+        assert body(http.call(.Post, "/__bloodleaf/edit", EDIT_HEADERS, "{\"part\":\"a.md 0\",\"was\":null,\"text\":null}")) == "{\"file\":\"content/a.md\",\"line\":5,\"text\":\"Hello.\"}"
+        assert change("a.md 0", "Hello.", "Hi.").status == 200 && change("a.md title", "First", "Second").status == 200 && change("a.md date", "2026-01-02", "2026-03-04").status == 200
+        assert std.sys.Fs.read_text("s/content/a.md")? == "+++\ntitle = \"Second\"\ndate = 2026-03-04\n+++\nHi.\n"
+        assert change("a.md 0", "Hello.", "No.").status == 409 && change("a.md 0", "Hi.", "---").status == 422 && change("a.md date", "2026-03-04", "2026-02-30").status == 422
+        let undo = "{\"part\":null,\"was\":null,\"text\":null}"
+        for _ in 0..3 { assert http.call(.Post, "/__bloodleaf/edit", EDIT_HEADERS, undo).status == 200 }
+        assert std.sys.Fs.read_text("s/content/a.md")? == old
+        assert http.call(.Post, "/__bloodleaf/edit", EDIT_HEADERS, undo).status == 409
+        assert change("a.md 0", "Hello.", "Hi.").status == 200
+        put("s/content/a.md", "$old\nMore.\n")?
+        assert http.call(.Post, "/__bloodleaf/edit", EDIT_HEADERS, undo).status == 409
+        assert std.sys.Fs.read_text("s/content/a.md")? == "$old\nMore.\n"
+    }
+}
+
+test "only a page that somebody opened can change a file, and only a file of a page" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("s/static") } {
+        let memory = Memory.new()
+        memory.edits = true
+        assert made_in("s") == "made"
+        put("s/content/a.md", "+++\ntitle = \"A\"\n+++\nHello.\n")?
+        rebuild("s", false, mut memory)
+        for bad in ["Host: localhost:4000\r\n", "Host: localhost:4000\r\nX-Bloodleaf: key\r\n", "Host: localhost:4000\r\nX-Bloodleaf: no\r\nOrigin: http://localhost:4000\r\n",
+            "Host: localhost:4000\r\nX-Bloodleaf: key\r\nOrigin: https://evil.example\r\n", "Host: evil.example\r\nX-Bloodleaf: key\r\nOrigin: http://evil.example\r\n"] {
+            assert change("a.md 0", "Hello.", "Hi.", bad).status == 403
+        }
+        for part in ["../site.toml 0", "../content/a.md 0", "b.md 0", "/a.md title"] { assert change(part, "Hello.", "Hi.").status == 404 }
+        assert change("a.md", "Hello.", "Hi.").status == 400 && change("a.md slug", "Hello.", "Hi.").status == 409
+        assert std.sys.Fs.read_text("s/content/a.md")? == "+++\ntitle = \"A\"\n+++\nHello.\n"
+        // A script on the page can ask for it too, but not as something that is opened.
+        for how in ["", "Sec-Fetch-Dest: empty\r\n", "Sec-Fetch-Dest: iframe\r\n"] { assert !body(http.call(.Get, "/a/", "Host: localhost\r\n$how")).contains("const at = document.currentScript") }
+        let opened = body(http.call(.Get, "/a/", "Host: localhost\r\nSec-Fetch-Dest: document\r\n"))
+        assert opened.contains("<head><script>") && opened.contains("KEY = \"key\";")
     }
 }

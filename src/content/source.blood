@@ -20,6 +20,8 @@ pub struct Site {
     /// from being shown.
     pub hidden: Vec<Problem>,
     pub problems: Vec<Problem>,
+    /// For `dev`: pages say where their parts are from.
+    pub edits: bool = false,
 }
 
 /// Reads everything it can, so one run reports every broken file. Leaves out what `memory` still knows.

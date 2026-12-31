@@ -45,6 +45,11 @@ url = "/markdown/"
 group = "The basics"
 
 [[extra.menu]]
+name = "Editing in the browser"
+url = "/editor/"
+group = "The basics"
+
+[[extra.menu]]
 name = "Images and files"
 url = "/files/"
 group = "The basics"

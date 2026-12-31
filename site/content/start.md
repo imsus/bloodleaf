@@ -31,7 +31,7 @@ Ubuntu 22.04 and Debian 12 have.
 
 ### Updating Bloodleaf
 
-To update, run the same command again. It replaces the old program with the newest version.
+To update them, run the same command again. It replaces the old program with the newest version.
 
 ### Choosing a version or a folder
 
@@ -71,6 +71,7 @@ bloodleaf dev
 ```
 
 Open <http://127.0.0.1:4000/>, and change the text in `content/index.md`. The page in your browser reloads when you save.
+You can also [click on the text in your browser](editor.md) and change it there.
 
 If you prefer to start from a finished example, copy
 [the small blog](https://github.com/imsus/bloodleaf/tree/main/examples/blog) from the repository.

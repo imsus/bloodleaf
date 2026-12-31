@@ -1,0 +1,68 @@
+/// Puts names on the titles and dates of pages, so that `dev` can change them. A finished site never has these.
+namespace bloodleaf
+
+/// What the values of titles and dates are called.
+priv fn edit_names(site: Site, shared: Shared) -> Map<u64, str> {
+    let out: Map<u64, str> = Map.new()
+    for i in 0..site.pages.len() {
+        for e in shared.globals.entries(shared.refs[i]) {
+            if e.0 == "title" || (e.0 == "date" && site.pages[i].date is .Some(_)) { out.insert(e.1.number(), "${site.pages[i].path} ${e.0}") }
+        }
+    }
+    out
+}
+
+/// Text in these isn't there to click on.
+priv const NOT_CLICKED: [str; 6] = ["title", "script", "style", "textarea", "option", "svg"]
+/// A click in these does something already.
+priv const CLICKED: [str; 4] = ["a", "button", "summary", "label"]
+
+/// The page, with a `<span>` around each title and date that people can read and click on.
+priv fn with_edit_names(t: template.Traced, names: Map<u64, str>) -> str {
+    let html = t.html
+    let b: [u8] = html
+    let wanted: Vec<(u64, u64, str)> = []
+    for i in 0..t.parts.len() {
+        let p = t.parts[i]
+        let name = for r in t.used(i) { if names.get_cloned(r.number()) is .Some(n) { break n } } else { continue }
+        if !html[p.start..p.end].trim().is_empty() { wanted.push((p.start, p.end, name)) }
+    }
+    let out = ""
+    let done = 0u64
+    let next = 0u64
+    let at = 0u64
+    let inside = 0u64
+    while at < b.len && next < wanted.len() {
+        if starts_tag(b, at) {
+            let end = tag_end(html, at)
+            let closes = b[at + 1] == '/'
+            // Most tags are none of these, and don't have to be read.
+            if (if closes && at + 2 < b.len { b[at + 2] } else { b[at + 1] }) is 'a' | 'b' | 's' | 'l' | 't' | 'o' | 'A' | 'B' | 'S' | 'L' | 'T' | 'O' {
+                let tag = tag_name(html[at..end])
+                let name = if closes { tag[1..tag.len].clone() } else { tag }
+                for c in CLICKED { if c == name { if !closes { inside += 1 } else if inside > 0 { inside -= 1 } } }
+                for n in NOT_CLICKED {
+                    if n != name || closes || html[at..end].ends_with("/>") { continue }
+                    while end < b.len && !(starts_tag(b, end) && tag_name(html[end..tag_end(html, end)]) == "/$name") { end = next_tag(b, end + 1) }
+                    break
+                }
+            }
+            at = end
+            continue
+        }
+        let end = next_tag(b, at + 1)
+        while next < wanted.len() && wanted[next].0 < end {
+            let (start, stop, name) = wanted[next]
+            next += 1
+            if inside > 0 || start < at || stop > end { continue }
+            out.push(html[done..start])
+            out.push("<span $EDIT_NAME=\"$name\">")
+            out.push(html[start..stop])
+            out.push("</span>")
+            done = stop
+        }
+        at = end
+    }
+    out.push(html[done..html.len])
+    out
+}

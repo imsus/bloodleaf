@@ -233,6 +233,145 @@ Other kinds, such as `gantt`, and diagrams with a mistake stop the build. To sho
 
 Feeds and the Markdown copies of your pages keep the lines that you wrote. So does [`markdown()`](templates.md) in a template.
 
+### Steps and choices
+
+The brackets give a step its shape, such as `[ ]` for a box, `( )` for round corners and `{ }` for a choice. A `subgraph` draws a frame
+around several steps:
+
+````markdown
+```mermaid
+flowchart TD
+  A(See a bird) --> B{Do you know it?}
+  B -->|yes| C[Write it down]
+  B -->|no| D[Take a photo]
+  subgraph At home
+    D -.-> E[Look it up]
+  end
+  E --> C
+```
+````
+
+```mermaid
+flowchart TD
+  A(See a bird) --> B{Do you know it?}
+  B -->|yes| C[Write it down]
+  B -->|no| D[Take a photo]
+  subgraph At home
+    D -.-> E[Look it up]
+  end
+  E --> C
+```
+
+### Messages
+
+`->>` is a message, and `-->>` an answer. With `alt` and `else` you show what can happen, and with `Note` you explain something:
+
+````markdown
+```mermaid
+sequenceDiagram
+  actor Ann
+  participant Shop
+  Ann->>Shop: Is the bird guide there?
+  alt in the shop
+    Shop-->>Ann: Yes, come and get it
+  else sold out
+    Shop-->>Ann: Next week
+    Note over Ann,Shop: Ann gets a message
+  end
+```
+````
+
+```mermaid
+sequenceDiagram
+  actor Ann
+  participant Shop
+  Ann->>Shop: Is the bird guide there?
+  alt in the shop
+    Shop-->>Ann: Yes, come and get it
+  else sold out
+    Shop-->>Ann: Next week
+    Note over Ann,Shop: Ann gets a message
+  end
+```
+
+### States
+
+`[*]` is the start when an arrow leaves it, and the end when an arrow goes to it:
+
+````markdown
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> Draft
+  Draft --> Review: ready
+  Review --> Draft: mistakes
+  Review --> Published: approved
+  Published --> [*]
+```
+````
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> Draft
+  Draft --> Review: ready
+  Review --> Draft: mistakes
+  Review --> Published: approved
+  Published --> [*]
+```
+
+### Kinds of things
+
+`<|--` means that one is a kind of the other. `*--` means that one is made of the other, and `o--` that it can hold it:
+
+````markdown
+```mermaid
+classDiagram
+  class Bird {
+    +name
+    +sing()
+  }
+  Bird <|-- Duck
+  Bird <|-- Heron
+  Nest o-- Bird : lives in
+  Nest *-- Twig
+```
+````
+
+```mermaid
+classDiagram
+  class Bird {
+    +name
+    +sing()
+  }
+  Bird <|-- Duck
+  Bird <|-- Heron
+  Nest o-- Bird : lives in
+  Nest *-- Twig
+```
+
+### Parts of a whole
+
+Bloodleaf works out the percentages. With `showData`, readers also see your numbers:
+
+````markdown
+```mermaid
+pie showData
+  title Birds at the pond
+  "Ducks" : 12
+  "Herons" : 3
+  "Wrens" : 5
+```
+````
+
+```mermaid
+pie showData
+  title Birds at the pond
+  "Ducks" : 12
+  "Herons" : 3
+  "Wrens" : 5
+```
+
 ### Giving diagrams a style
 
 A wide drawing doesn't fit on a phone until your CSS lets it shrink:

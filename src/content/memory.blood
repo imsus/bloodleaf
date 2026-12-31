@@ -7,6 +7,8 @@ namespace bloodleaf
 pub struct Memory {
     /// Something reads the pages after this build. Otherwise their HTML moves on to the templates, instead of being there twice.
     pub lasts: bool,
+    /// For `dev`: pages say where their parts are from.
+    pub edits: bool = false,
     /// The settings that the pages were read with.
     priv settings: str,
     /// Where every page was published. `Page.content` has links to these.
@@ -70,11 +72,15 @@ pub fn Memory.fill(mut m: Memory, mut pages: Vec<Page>, config: Config) {
     let same = m.addresses == now
     for i in 0..pages.len() {
         if same && pages[i].content is .Some(_) { continue }
-        let html = resolve_links(markdown_html(pages[i].body, config.unsafe_html, config.notes_of(pages[i].language)), pages[i].path, urls)
+        let words = config.notes_of(pages[i].language)
+        let made = if m.edits { editable_html(pages[i].path, pages[i].body, config.unsafe_html, words) } else { markdown_html(pages[i].body, config.unsafe_html, words) }
+        let html = resolve_links(made, pages[i].path, urls)
         let headings = headings_in(html)
         // Feeds get no drawings and no colours, because programs that show them leave out SVG and our CSS.
         if config.diagrams { html = with_diagrams(html) }
-        pages[i].content = .Some(Content { html: if config.highlight { with_colours(html) } else { html }, headings })
+        if config.highlight { html = with_colours(html) }
+        if m.edits { html = with_code_names(html) }
+        pages[i].content = .Some(Content { html, headings })
     }
     m.addresses = now
 }

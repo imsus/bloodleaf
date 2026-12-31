@@ -1,0 +1,317 @@
+/// The parts of a page that `dev` can change: where they are in the file, and what the file is after a change.
+///
+/// A part is a block of Markdown, by its number, or the `title` or `date` of the page. `dev` puts `blog/hi.md 3` or
+/// `blog/hi.md title` on the tag around it. A finished site never has these.
+namespace bloodleaf
+
+/// `start` and `end` are bytes. `text` is what is there, with `\n` after each line.
+@derive(std.Eq, std.Show)
+pub struct Editable { pub start: u64, pub end: u64, pub text: str, pub kind: EditKind }
+
+@derive(Copy, std.Eq, std.Show)
+pub enum EditKind {
+    /// A paragraph.
+    Text
+    /// A whole list, with everything in it.
+    List { ordered: bool }
+    /// A whole quote or note.
+    Quote
+    /// Alone, and with a caption.
+    Image
+    Heading { level: u64 }
+    Code
+    Table
+    /// HTML, which only counts with `unsafe_html`.
+    Raw
+}
+
+pub const EDIT_NAME: str = "data-bloodleaf"
+
+/// The blocks of a page. What is in a list, a quote or a note belongs to that block.
+pub fn editable(body: str) -> Vec<Editable> {
+    let out: Vec<Editable> = []
+    // How many lists and quotes we are in, and where the first of them starts.
+    let (depth, first) = (0u64, 0u64)
+    md.parse_events(body, .Gfm, { batch, mut inlines =>
+        for i in 0..batch.events.len {
+            let at = batch.sources[i]
+            let kind: EditKind = match batch.events[i] {
+                .Item { position: .First { .. }, .. } => {
+                    if depth == 0 { first = at.start }
+                    depth += 1
+                    continue
+                }
+                .Quote { count } => {
+                    if depth == 0 { first = at.start }
+                    depth += count
+                    continue
+                }
+                .EndList { kind, count } => {
+                    depth -= count
+                    if depth == 0 { out.push(block_of(body, first, at.end, .List { ordered: !(kind is .Bullet) })) }
+                    continue
+                }
+                .EndQuote { count } => {
+                    depth -= count
+                    if depth == 0 { out.push(block_of(body, first, at.end, .Quote)) }
+                    continue
+                }
+                .Para { text, .. } => {
+                    if depth > 0 { continue }
+                    let words = text.slice(batch.text)
+                    let place = batch.source_span(text)
+                    let image = words.len > 1 && words[0] == '!' && words[1] == '[' && only_image(words, mut inlines) is .Some(_)
+                    out.push(block_of(body, place.start, place.end, if image { .Image } else { .Text }))
+                    continue
+                }
+                .Heading { level, .. } => .Heading { level }
+                .Code { .. } => .Code
+                .Table { .. } => .Table
+                .Raw { .. } => .Raw
+                .Item { .. } | .EndItem | .Rule => continue
+            }
+            if depth == 0 { out.push(block_of(body, at.start, at.end, kind)) }
+        }
+    })
+    out
+}
+
+priv fn block_of(body: str, start: u64, stop: u64, kind: EditKind) -> Editable {
+    let b: [u8] = body
+    let end = stop
+    while end > start && is_space(b[end - 1]) { end -= 1 }
+    Editable { start, end, text: body[start..end].clone().replace("\r\n", "\n"), kind }
+}
+
+priv const EDIT_MARK: str = "\u{FDEF}zp"
+/// Follows a code block until it has its colours, or is a drawing.
+priv const CODE_MARK: str = "\u{FDEF}zc"
+
+/// Where a block is in the HTML: its tag, the end of the name of its tag, and the end of the block.
+@derive(Copy)
+priv struct BlockPlace { open: u64, name_end: u64, end: u64 }
+
+/// The same HTML as in the finished site, and where each block is in it. `.None` for one that can't be found.
+priv fn shown_blocks(body: str, all: Vec<Editable>, unsafe_html: bool, words: Vec<str>) -> (str, Vec<Option<BlockPlace>>) {
+    let swaps: Vec<Swap> = []
+    for i in 0..all.len() {
+        if all[i].kind == .Text { swaps.push(Swap { start: all[i].end, end: all[i].end, text: " $EDIT_MARK$i\u{FDEF}" }) }
+    }
+    let marked = render_markdown(swapped(body, mut swaps), unsafe_html, words).text
+    // What has been looked at, without marks. `at` is where the rest starts.
+    let html = ""
+    let at = 0u64
+    let out: Vec<Option<BlockPlace>> = []
+    for i in 0..all.len() {
+        if all[i].kind != .Text {
+            let f = block_in(marked, at, all[i]) ?? { out.push(.None); continue }
+            let less = at - html.len
+            html.push(marked[at..f.end])
+            out.push(.Some(BlockPlace { open: f.open - less, name_end: f.name_end - less, end: f.end - less }))
+            at = f.end
+            continue
+        }
+        let mark = " $EDIT_MARK$i\u{FDEF}"
+        let end = find_bytes(marked, mark, at) ?? { out.push(.None); continue }
+        let base = html.len
+        html.push(marked[at..end])
+        at = end + mark.len
+        let open: Option<u64> = last_place(html[base..html.len], "<p>")
+        out.push(if open is .Some(o) && marked[at..marked.len].starts_with("</p>") {
+            .Some(BlockPlace { open: base + o, name_end: base + o + 2, end: html.len + 4 })
+        } else { .None })
+    }
+    html.push(marked[at..marked.len])
+    (html, out)
+}
+
+/// The first block like `e` in `html`, between `from` and the next block with a mark.
+priv fn block_in(html: str, from: u64, e: Editable) -> Option<BlockPlace> {
+    let note = "<div role=\"note\""
+    let (start, end) = match e.kind {
+        .Heading { level } => ("<h$level", "</h$level>")
+        .Code => ("<pre>", "</pre>")
+        .Table => ("<table", "</table>")
+        .Image => ("<figure", "</figure>")
+        .List { ordered } => if ordered { ("<ol", "</ol>") } else { ("<ul", "</ul>") }
+        .Quote => {
+            let quote = find_bytes(html, "<blockquote>", from) ?? html.len
+            if (find_bytes(html, note, from) ?? html.len) < quote { ("<div", "</div>") } else { ("<blockquote", "</blockquote>") }
+        }
+        .Raw => (e.text.clone(), "")
+        .Text => return .None
+    }
+    let open = find_bytes(html, if start == "<div" { note } else { start }, from)?
+    if find_bytes(html, EDIT_MARK, from) is .Some(limit) && limit < open { return .None }
+    if e.kind == .Raw {
+        // Other HTML would be text, or a toggle.
+        let b: [u8] = e.text
+        if b.len < 2 || b[0] != '<' || !std.text.is_ascii_alpha(b[1]) { return .None }
+        let name = tag_name(html[open..tag_end(html, open)])
+        if ["script", "style", "template", "link", "meta"].to_vec().contains(name) { return .None }
+        return .Some(BlockPlace { open, name_end: open + 1 + name.len, end: open + e.text.len })
+    }
+    let stop = find_bytes(html, end, open)? + end.len
+    if e.kind is .List { .. } | .Quote {
+        // Others can be in it.
+        let inner = open + 1
+        while find_bytes(html, start, inner) is .Some(i) && i < stop {
+            inner = i + 1
+            stop = find_bytes(html, end, stop)? + end.len
+        }
+    }
+    .Some(BlockPlace { open, name_end: open + (start.strip_suffix(">") ?? start).len, end: stop })
+}
+
+/// The same HTML as in the finished site, but blocks have their number. `with_code_names` does the code.
+pub fn editable_html(path: str, body: str, unsafe_html: bool, words: Vec<str>) -> str {
+    let all = editable(body)
+    let (html, shown) = shown_blocks(body, all, unsafe_html, words)
+    let swaps: Vec<Swap> = []
+    for i in 0..all.len() {
+        let s = shown[i] ?? continue
+        if all[i].kind == .Code { swaps.push(Swap { start: s.end, end: s.end, text: "$CODE_MARK$path $i\u{FDEF}" }); continue }
+        swaps.push(Swap { start: s.name_end, end: s.name_end, text: " $EDIT_NAME=\"$path $i\"" })
+    }
+    let named = swapped(html, mut swaps)
+    if unsafe_html { without(named, comment_spans(named)) } else { named }
+}
+
+/// Code blocks get their number last, because the names of languages are read from their tags.
+pub fn with_code_names(html: str) -> str {
+    let out = ""
+    let at = 0u64
+    while find_bytes(html, CODE_MARK, at) is .Some(i) {
+        let from = i + CODE_MARK.len
+        let end = find_bytes(html, "\u{FDEF}", from) ?? break
+        let before = html[at..i]
+        let tag = if before.ends_with("</pre>") { "<pre" } else { "<div class=\"diagram\"" }
+        if last_place(before, tag) is .Some(open) {
+            out.push(before[0..open + tag.len])
+            out.push(" $EDIT_NAME=\"${html[from..end]}\"")
+            out.push(before[open + tag.len..before.len])
+        } else { out.push(before) }
+        at = end + "\u{FDEF}".len
+    }
+    out.push(html[at..html.len])
+    out
+}
+
+priv fn last_place(text: str, wanted: str) -> Option<u64> {
+    let found: Option<u64> = .None
+    let at = 0u64
+    while find_bytes(text, wanted, at) is .Some(i) { found = .Some(i); at = i + 1 }
+    found
+}
+
+/// Where `part` is in the whole file.
+pub fn place_in_file(path: str, file: str, part: str) -> Option<Editable> {
+    let ignored: Vec<Problem> = []
+    let split = split_frontmatter(path, file, mut ignored)?
+    if part == "title" || part == "date" { return setting_of(path, file, split, part) }
+    let all = editable(file[split.body..file.len].clone())
+    let n = std.num.parse_u64(part) ?? return .None
+    if n >= all.len() { return .None }
+    .Some(Editable { start: split.body + all[n].start, end: split.body + all[n].end, text: all[n].text.clone(), kind: all[n].kind })
+}
+
+/// Only a value on one line. `with_change` finds out when this took the wrong part of it.
+priv fn setting_of(path: str, file: str, split: Split, name: str) -> Option<Editable> {
+    let ignored: Vec<Problem> = []
+    let page = Page.parse(path, path, file, mut ignored)?
+    let at = page_fields(path, file, split, mut ignored)?.value_at([name.clone()])?
+    let b: [u8] = file
+    let start = offset_of(file, at)
+    if name == "date" {
+        let day = page.date?
+        // It can be in quotes, and a time after it stays.
+        if start < b.len && (b[start] == '"' || b[start] == '\'') { start += 1 }
+        if start + day.len > b.len || !file[start..file.len].starts_with(day) { return .None }
+        return .Some(Editable { start, end: start + day.len, text: day, kind: .Text })
+    }
+    let (stop, _) = line_end(file, start)
+    let end = start
+    if start < stop && (b[start] == '"' || b[start] == '\'') {
+        end += 1
+        while end < stop && b[end] != b[start] { end += if b[end] == '\\' && b[start] == '"' { 2 } else { 1 } }
+        end += 1
+        if end > stop { return .None }
+    } else {
+        while end < stop && !(b[end] == '#' && end > start && is_space(b[end - 1])) { end += 1 }
+        while end > start && is_space(b[end - 1]) { end -= 1 }
+    }
+    .Some(Editable { start, end, text: page.title.clone(), kind: .Text })
+}
+
+/// The byte of a line and a column, which counts characters.
+priv fn offset_of(text: str, p: Position) -> u64 {
+    let b: [u8] = text
+    let at = 0u64
+    for _ in 1..p.line { at = line_end(text, at).1 }
+    for _ in 1..p.column {
+        at += 1
+        while at < b.len && b[at] >= 0x80 && b[at] < 0xC0 { at += 1 }
+    }
+    std.num.min(at, b.len)
+}
+
+/// The whole file with `text` in place of a part. `.None` when more than that part would change, or when nobody
+/// could click on it any more to set it right.
+pub fn with_change(path: str, file: str, part: str, e: Editable, text: str, unsafe_html: bool, words: Vec<str>) -> Option<str> {
+    if text.trim().is_empty() { return .None }
+    let ignored: Vec<Problem> = []
+    let before = Page.parse(path, path, file, mut ignored)?
+    if part == "title" || part == "date" {
+        let new = "${file[0..e.start]}${if part == "title" { quoted_title(text) } else { text.clone() }}${file[e.end..file.len]}"
+        let wrong: Vec<Problem> = []
+        let after = Page.parse(path, path, new, mut wrong)?
+        let same = after.body == before.body && after.url == before.url && after.draft == before.draft && after.tags == before.tags && after.template == before.template
+        let title = if part == "title" { text.trim().clone() } else { before.title.clone() }
+        let day: Option<str> = if part == "date" { .Some(text.clone()) } else { before.date.clone() }
+        return if wrong.is_empty() && same && after.title == title && after.date == day { .Some(new) } else { .None }
+    }
+    let head = file.len - before.body.len
+    let i = std.num.parse_u64(part) ?? return .None
+    let place = Editable { start: e.start - head, end: e.end - head, text: e.text.clone(), kind: e.kind }
+    let body = replaced(before.body, place, text)
+    let old = editable(before.body)
+    let new = editable(body)
+    if new.len() < old.len() { return .None }
+    // The blocks before it are the same, and those after it only moved.
+    let more = new.len() - old.len()
+    for j in 0..old.len() {
+        if j < i && new[j] != old[j] { return .None }
+        if j > i && (new[j + more].text != old[j].text || new[j + more].kind != old[j].kind || body.len - new[j + more].start != before.body.len - old[j].start) { return .None }
+    }
+    let (html, shown) = shown_blocks(before.body, old, unsafe_html, words)
+    let s = shown[i]?
+    let now = without_ids(render_markdown(body, unsafe_html, words).text)
+    let (above, below) = (without_ids(html[0..s.open]), without_ids(html[s.end..html.len]))
+    if now.len >= above.len + below.len && now.starts_with(above) && now.ends_with(below) { .Some("${file[0..head]}$body") } else { .None }
+}
+
+/// A new heading can change the number at the end of another one's ID.
+priv fn without_ids(html: str) -> str {
+    let out = ""
+    let rest = html.clone()
+    loop {
+        let parts = rest.split_once(" id=\"") ?? break
+        out.push(parts.before)
+        let after = parts.after.split_once("\"") ?? break
+        rest = after.after.clone()
+    }
+    out.push(rest)
+    out
+}
+
+/// Text in double quotes means the same in TOML and in YAML.
+priv fn quoted_title(text: str) -> str { "\"${text.trim().replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
+
+/// `body` with `text` in place of `e`.
+priv fn replaced(body: str, e: Editable, text: str) -> str {
+    if text == e.text { return body.clone() }
+    let source = body[e.start..e.end]
+    let windows = source.contains("\r\n") || (!source.contains("\n") && body.contains("\r\n"))
+    let lines = text.replace("\r\n", "\n")
+    "${body[0..e.start]}${if windows { lines.replace("\n", "\r\n") } else { lines }}${body[e.end..body.len]}"
+}

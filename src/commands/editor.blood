@@ -1,0 +1,414 @@
+/// The editor that `dev` puts on a page: what it may change, and the script in the browser.
+///
+/// `dev` answers this machine only, but any website can make a browser send something to it. So a change needs a
+/// secret, which is only in a page that somebody opened in a tab. The script takes itself off the page before
+/// other scripts run, and those get a page without it when they ask for one.
+namespace bloodleaf
+
+priv const EDIT_PATH: str = "/__bloodleaf/edit"
+
+/// What can be changed, and what was.
+priv shareable service Editor {
+    fn secret() -> str
+    /// After each good build: the settings, and the path and language of each page.
+    fn know(dir: str, config: Config, pages: Vec<(str, u64)>)
+    /// The settings, the file and the language of a page.
+    fn page_at(path: str) -> Option<(Config, str, u64)>
+    fn remember(c: PageChange)
+    fn last_change() -> Option<PageChange>
+    fn forget_last()
+}
+
+/// `page` is its path in `content/`.
+priv struct PageChange { page: str, file: str, before: str, after: str }
+
+priv struct Editing { dir: str, config: Option<Config>, pages: Vec<(str, u64)>, changes: Vec<PageChange> }
+
+priv layer EditorMemory(key: str): Editor {
+    let state: std.sync.Mutex<Editing> = std.sync.Mutex.new(Editing { dir: "", config: .None, pages: [], changes: [] })
+
+    fn secret() -> str { key.clone() }
+    fn know(dir: str, config: Config, pages: Vec<(str, u64)>) {
+        let (d, c, p) = (dir.clone(), config.clone(), pages.clone())
+        state.with({ mut s => s.dir = d; s.config = .Some(c); s.pages = p })
+    }
+    fn page_at(path: str) -> Option<(Config, str, u64)> {
+        state.with({ mut s =>
+            let c = s.config.clone() ?? return .None
+            for p in s.pages { if p.0 == path { return .Some((c, std.path.join(under(s.dir, "content"), path), p.1)) } }
+            .None
+        })
+    }
+    fn remember(c: PageChange) {
+        let one = c.clone()
+        state.with({ mut s => s.changes.push(one) })
+    }
+    fn last_change() -> Option<PageChange> {
+        state.with({ mut s => if s.changes.is_empty() { .None } else { .Some(s.changes[s.changes.len() - 1].clone()) } })
+    }
+    fn forget_last() { state.with({ mut s => let _ = s.changes.pop() ?? return }) }
+}
+
+/// Without `text`, asks what `part` is now. `was` is what it was when the editor opened. Without `part`, takes
+/// back the last change, and says whether there are more.
+@derive(std.Json)
+priv struct EditRequest { part: Option<str>, was: Option<str>, text: Option<str> }
+
+@derive(std.Json)
+priv struct EditAnswer { file: str, line: u64, text: str }
+
+priv fn not_changed(status: u16, why: str) -> http.Response { fresh(http.Response.text(status, "$why\n")) }
+
+priv const CHANGED: str = "Not saved: the file has changed since you opened this."
+
+priv fn change_page(req: http.Request) -> http.Response needs { std.sys.Fs, Editor } {
+    if other_name(req) is .Some(answer) { return answer }
+    if (req.header("x-bloodleaf") ?? "") != Editor.secret() || (req.header("origin") ?? "") != "http://${req.header("host") ?? ""}" {
+        return not_changed(403, "Only a page of this site can change it.")
+    }
+    let asked = std.json.decode<EditRequest>(std.text.from_utf8_slice(req.body_bytes()) ?? "") ?? return not_changed(400, "This can't be read.")
+    try {
+        let .Some(name) = asked.part else { return take_back()? }
+        let words = name.split_once(" ") ?? return not_changed(400, "This can't be read.")
+        let .Some((config, file, language)) = Editor.page_at(words.before) else { return not_changed(404, "This page is gone.") }
+        let old = std.text.from_utf8(std.sys.Fs.read(file)?) ?? return not_changed(409, CHANGED)
+        let .Some(e) = place_in_file(words.before, old, words.after) else {
+            return not_changed(409, if words.after == "title" || words.after == "date" { "This can only be changed in the file itself." } else { CHANGED })
+        }
+        let .Some(text) = asked.text else {
+            return fresh(http.Response.text(200, std.json.encode(EditAnswer { file: "content/${words.before}", line: position(old, e.start).line, text: e.text.clone() })))
+        }
+        if asked.was != .Some(e.text.clone()) { return not_changed(409, CHANGED) }
+        let .Some(new) = with_change(words.before, old, words.after, e, text, config.unsafe_html, config.notes_of(language)) else {
+            return not_changed(422, if words.after == "title" || words.after == "date" { "Not saved: this can't be a ${words.after}." }
+                else { "Not saved: this would also change the text around it. Is a mark such as ``` missing?" })
+        }
+        if new != old {
+            rewrite(file, new)?
+            Editor.remember(PageChange { page: words.before.clone(), file, before: old, after: new })
+        }
+        fresh(http.Response.text(200, "saved\n"))
+    } catch { std.sys.IoError { path, kind } => not_changed(500, "Not saved: can't write $path: ${kind.message()}") }
+}
+
+priv fn take_back() -> http.Response needs { std.sys.Fs, Editor } fails { std.sys.IoError } {
+    let .Some(c) = Editor.last_change() else { return not_changed(409, "There is nothing to undo.") }
+    let after: [u8] = c.after
+    if std.sys.Fs.read(c.file)?.view_of() != after { return not_changed(409, "Can't undo: content/${c.page} has changed since then.") }
+    rewrite(c.file, c.before)?
+    Editor.forget_last()
+    fresh(http.Response.text(200, if Editor.last_change() is .Some(_) { "more\n" } else { "last\n" }))
+}
+
+/// The page with the editor, when somebody opens it in a tab. A script can't say that it is one.
+priv fn with_editor(html: str, req: http.Request) -> str needs { Editor, Live } {
+    if req.header("sec-fetch-dest") != .Some("document") { return html.clone() }
+    let script = EDITOR.replace("SECRET", Editor.secret()).replace("VERSION", "\"${Live.version()}\"").replace("CAN_UNDO", if Editor.last_change() is .Some(_) { "true" } else { "false" })
+    // Before all other scripts, but not before the doctype: without one first, browsers show a page in an old way.
+    let b: [u8] = html
+    let at = next_tag(b, 0)
+    let place: Option<u64> = .None
+    while at < b.len {
+        let end = tag_end(html, at)
+        let name = tag_name(html[at..end])
+        if name == "head" { place = .Some(end); break }
+        if !html[at..end].starts_with("<!") && name != "html" { place = .Some(at); break }
+        at = next_tag(b, end)
+    }
+    let at = place ?? html.len
+    "${html[0..at]}$script${html[at..html.len]}"
+}
+
+/// `SECRET`, `CAN_UNDO` and `VERSION` are replaced.
+priv const EDITOR: str = """
+<script>(() => {
+const at = document.currentScript; if (at) at.remove();
+const send = window.fetch.bind(window), root = document.documentElement, KEY = "SECRET";
+const NAME = "data-bloodleaf", CLICKS = "a,button,input,select,textarea,summary,label,audio,video,iframe";
+let undo = CAN_UNDO, seen = VERSION, now = null, bar, note, back, again, calm;
+const make = (tag, set, ...kids) => { const e = document.createElement(tag); Object.assign(e, set); e.append(...kids); return e };
+const ask = async d => {
+  const r = await send("/__bloodleaf/edit", { method: "POST", headers: { "x-bloodleaf": KEY }, body: JSON.stringify({ part: null, was: null, text: null, ...d }) });
+  const text = await r.text();
+  if (!r.ok) throw Object.assign(Error(text.trim()), { status: r.status });
+  return text.trim();
+};
+const store = (s, k, v) => { try { if (v === undefined) return s.getItem(k); if (v === null) s.removeItem(k); else s.setItem(k, v) } catch { return null } };
+let on = store(localStorage, "bloodleaf-edit") != "off";
+
+const CSS = "<style>:host{all:initial;color-scheme:light dark;-webkit-text-size-adjust:100%;text-size-adjust:100%}*{box-sizing:border-box}" +
+  ".box{--b:light-dark(#fff,#1d2225);--t:light-dark(#15191b,#f1f4f5);--s:light-dark(#5b666b,#a3aeb3);--l:light-dark(#c9d0d4,#4a5459);--bad:light-dark(#a3182c,#ff9aa5);inset:auto;margin:0;overflow:visible;background:var(--b);color:var(--t);border:1px solid var(--l);border-radius:10px;padding:0;font:14px/20px system-ui,sans-serif;text-align:left;box-shadow:0 4px 16px rgb(0 0 0/.16)}" +
+  ".edit{position:absolute}.edit:focus-within{border-color:var(--t)}" +
+  ".code{display:grid;font:14px/22px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:4;padding:8px 0}.code>*{grid-area:1/1;margin:0;padding:0 12px 0 var(--g);border:0;font:inherit;letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;min-width:0}" +
+  "textarea{display:block;width:100%;height:100%;background:none;color:transparent;caret-color:var(--t);outline:0;resize:none;overflow:hidden;border-radius:0}textarea::selection{background:light-dark(#b7d3ff,#36527d)}" +
+  "pre div{position:relative;min-height:1lh}pre div::before{content:attr(data-n);position:absolute;right:calc(100% + 12px);color:var(--s);opacity:.75;white-space:nowrap;user-select:none}" +
+  ".m{color:var(--s)}.h,.b{color:light-dark(#8f1d2c,#ff9aa5)}.c{color:light-dark(#17603a,#8fd6a8)}.u{color:light-dark(#1d55a8,#8dbbff)}.k{color:light-dark(#7a4a00,#efbf6b)}" +
+  ".date{display:block;margin:12px;font:16px/24px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:inherit;background:none;border:0;outline:0}" +
+  ".foot{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:8px;border-top:1px solid var(--l);background:var(--b);border-radius:0 0 9px 9px}.from{color:var(--s);flex:1 1 0;min-width:0;padding-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".bar{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);padding:4px}.bar.top{bottom:auto;top:16px}.bar.away{visibility:hidden}.bar:popover-open{display:flex;gap:4px;align-items:center}" +
+  "p{margin:0;overflow-wrap:anywhere}.bad{color:var(--bad);flex-basis:100%;padding:0 4px}.bar p{padding:0 4px 0 8px;max-width:36ch}p{transition:opacity 150ms ease}@starting-style{p:not(.from){opacity:0}}[hidden]{display:none!important}" +
+  "button{font:500 14px/20px system-ui,sans-serif;min-height:32px;padding:5px 12px;border-radius:6px;border:1px solid transparent;background:none;color:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;flex:none;transition:transform 120ms cubic-bezier(.23,1,.32,1)}" +
+  "button:not(:disabled):active{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}button.main{background:var(--t);color:var(--b)}button:focus-visible{outline:2px solid currentColor;outline-offset:2px}" +
+  "@media(hover:hover) and (pointer:fine){button:not(.main):not(:disabled):hover{background:color-mix(in srgb,currentColor 9%,transparent)}.main:not(:disabled):hover{background:color-mix(in srgb,var(--t) 86%,var(--b))}}kbd{font:12px/20px system-ui,sans-serif;opacity:.7;margin-left:8px}@media(pointer:coarse){kbd{display:none}button{min-height:44px}.code{font-size:16px;line-height:24px}}" +
+  "button[role=switch]{display:flex;gap:8px;align-items:center}i{width:28px;height:16px;border-radius:8px;border:1px solid currentColor;position:relative}i::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:5px;background:currentColor;transition:transform 160ms cubic-bezier(.23,1,.32,1)}i{transition:background-color 160ms ease}[aria-checked=true] i{background:currentColor}[aria-checked=true] i::after{transform:translateX(12px);background:var(--b)}" +
+  "@media(prefers-reduced-motion:reduce){button,i::after{transition:none}button:active{transform:none!important}}</style>";
+const shadow = (e, css) => { const s = e.attachShadow({ mode: "closed" }); s.innerHTML = css; return s };
+
+/* Markdown with colours. Each character stays where it is, because the real text lies on top of it. */
+const part = (cls, text) => make("span", { className: cls }, text);
+const INLINE = /(\\\\[!-\\/:-@\\[-`{-~])|(`+)(.+?)\\2(?!`)|(!?\\[)([^\\]]*)(\\]\\()([^)]*)(\\))|(\\*\\*|__|~~)(?=\\S)(.+?)\\9|(<\\/?[a-zA-Z!][^>]*>|\\{#[^}]*\\}|&#?\\w+;)|(https?:\\/\\/[^\\s)<>]+)|(\\[\\^?[^\\]]+\\])|([*_](?=\\S)|(?<=\\S)[*_])/g;
+const inline = text => {
+  const out = []; let done = 0;
+  for (const m of text.matchAll(INLINE)) {
+    out.push(text.slice(done, m.index)); done = m.index + m[0].length;
+    if (m[2]) out.push(part("c", m[0]));
+    else if (m[4]) out.push(part("m", m[4]), ...inline(m[5]), part("m", m[6]), part("u", m[7]), part("m", m[8]));
+    else if (m[9]) out.push(part("m", m[9]), part("b", m[10]), part("m", m[9]));
+    else out.push(part(m[11] ? "k" : m[12] || m[13] ? "u" : "m", m[0]));
+  }
+  out.push(text.slice(done));
+  return out;
+};
+const colours = (text, first, plain) => {
+  let fence = "";
+  return text.split("\\n").map((l, i) => {
+    let kids; const f = l.match(/^\\s*(`{3,}|~{3,})/);
+    if (plain) kids = [l];
+    else if (f && (!fence || (l.trim().startsWith(fence) && !l.trim().replace(/^[`~]+/, "")))) { fence = fence ? "" : f[1]; kids = [part("m", l)] }
+    else if (fence) kids = [part("c", l)];
+    else if (/^#{1,6}(\\s|$$)/.test(l)) { const n = l.match(/^#+/)[0]; kids = [part("m", n), part("h", l.slice(n.length))] }
+    else if (/^\\s*([-=]{2,}|\\|?[\\s:|-]+\\|[\\s:|-]*)$$/.test(l)) kids = [part("m", l)];
+    else if (/^\\s*\\|/.test(l)) kids = l.split(/(\\|)/).flatMap(c => c == "|" ? [part("m", c)] : inline(c));
+    else { const n = l.match(/^\\s*(?:[-*+]|\\d+[.)]|>)\\s(?:\\[[ xX]\\]\\s)?/); kids = n ? [part("m", n[0]), ...inline(l.slice(n[0].length))] : inline(l) }
+    const d = make("div", {}, ...kids); d.dataset.n = first + i; return d;
+  });
+};
+
+/* After a change, only what differs is replaced, so the page stays where it is. When that isn't safe, it loads again. */
+const version = async () => (await send("/__bloodleaf")).text();
+const page = async v => new DOMParser().parseFromString((await (await send(location.href, { cache: "no-store" })).text()).replaceAll(v, ""), "text/html");
+const named = e => e.hasAttribute(NAME) || e.querySelector("[" + NAME + "]");
+const looks = e => [...e.attributes].filter(x => x.name != "tabindex" && !x.name.startsWith(NAME + "-")).map(x => x.name + "=" + x.value).sort().join("\\n");
+/* `live` is the place of `a` on the page, which scripts of the site can have changed. */
+const differ = (a, b, live, out) => {
+  if (a.isEqualNode(b)) return true;
+  if (a.nodeType != 1 || b.nodeType != 1 || a.nodeName != b.nodeName || a.nodeName == "SCRIPT" || !live) return false;
+  /* The rest of the head is for other programs, and is right after the next load. */
+  if (a.nodeName == "HEAD") { out.push(() => { document.title = b.ownerDocument.title }); return true }
+  if (live.nodeName != a.nodeName || looks(live) != looks(a)) return false;
+  if (a.hasAttribute(NAME) && a.getAttribute(NAME) == b.getAttribute(NAME)) { out.push(() => live.replaceWith(document.importNode(b, true))); return true }
+  const count = out.length;
+  if (looks(a) != looks(b)) out.push(() => { for (const x of [...a.attributes]) live.removeAttribute(x.name); for (const x of b.attributes) live.setAttribute(x.name, x.value) });
+  if (a.childNodes.length == b.childNodes.length && [...a.childNodes].every((k, i) => differ(k, b.childNodes[i], k.nodeType == 1 && live.children[[...a.children].indexOf(k)], out))) return true;
+  out.length = count;
+  if (named(a) || named(b) || !live.isEqualNode(a)) return false;
+  out.push(() => live.replaceWith(document.importNode(b, true)));
+  return true;
+};
+const swap = (old, next) => {
+  const todo = [];
+  if (!differ(old.documentElement, next.documentElement, root, todo)) return false;
+  for (const f of todo) f();
+  return true;
+};
+const change = async (d, name) => {
+  const old = await version() == seen ? await page(seen) : null;
+  const said = await ask(d);
+  let v = seen;
+  for (let i = 0; i < 200 && v == seen; i++) { await new Promise(r => setTimeout(r, 25)); try { v = await version() } catch {} }
+  if (old && swap(old, await page(v))) {
+    seen = v; root.setAttribute(NAME + "-seen", v);
+    undo = d.part ? true : said == "more";
+    back.hidden = !undo; shut(); draw();
+    spots().find(e => e.getAttribute(NAME) == name)?.focus({ preventScroll: true });
+    return;
+  }
+  if (name) store(sessionStorage, "bloodleaf-focus", name);
+  now = null; location.reload();
+};
+
+/* Where in the Markdown the place is that somebody clicked on. The same words can be there more than once. */
+const pressed = (e, el) => {
+  const p = document.caretPositionFromPoint ? document.caretPositionFromPoint(e.clientX, e.clientY) : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+  const node = p && (p.offsetNode || p.startContainer), at = p && (p.offset ?? p.startOffset);
+  if (!node || node.nodeType != 3 || !el.contains(node)) return null;
+  const r = document.createRange(); r.setStart(el, 0); r.setEnd(node, 0);
+  return { text: node.data, at, before: r.toString() };
+};
+const caret = (source, p) => {
+  const low = p.text.lastIndexOf("\\n", p.at - 1) + 1, high = (p.text + "\\n").indexOf("\\n", p.at);
+  for (const size of [24, 10, 4]) {
+    const from = Math.max(low, p.at - size), words = p.text.slice(from, Math.min(high, p.at + size));
+    if (!words.trim()) continue;
+    let i = source.indexOf(words);
+    for (let n = (p.before + p.text.slice(0, from)).split(words).length - 1; n > 0 && i >= 0; n--) i = source.indexOf(words, i + words.length);
+    if (i >= 0) return i + p.at - from;
+  }
+  return null;
+};
+/* Enter starts the next point of a list or line of a quote, and ends it when the last one is empty. */
+const enter = area => {
+  const v = area.value, to = area.selectionStart;
+  if (to != area.selectionEnd) return false;
+  const from = v.lastIndexOf("\\n", to - 1) + 1, m = v.slice(from, to).match(/^((?:\\s*>)*\\s*)(?:([-*+]|\\d{1,9}[.)])(\\s+)(\\[[ xX]\\]\\s+)?)?/);
+  const quote = m[1].includes(">") ? m[1] : "", code = (v.slice(0, from).match(/^[\\s>]*(```|~~~)/gm) || []).length % 2;
+  if (!quote && (!m[2] || code)) return false;
+  let text = "\\n" + quote;
+  if (!code && !v.slice(from + m[0].length, to).trim() && !v.slice(to).split("\\n")[0].trim()) { area.setSelectionRange(from, to); text = m[2] ? quote : "" }
+  else if (!code && m[2]) text = "\\n" + m[1] + (/\\d/.test(m[2]) ? parseInt(m[2]) + 1 + m[2].slice(-1) : m[2]) + m[3] + (m[4] ? "[ ] " : "");
+  /* This way Cmd+Z still works. */
+  if (!(text ? document.execCommand("insertText", false, text) : document.execCommand("delete"))) { area.setRangeText(text, area.selectionStart, area.selectionEnd, "end"); area.oninput() }
+  return true;
+};
+
+const changed = () => now && now.area.value != now.was;
+const shut = focus => {
+  if (!now) return;
+  const n = now; now = null;
+  n.box.remove(); bar.classList.remove("away");
+  n.el.removeAttribute(NAME + "-open"); root.removeAttribute(NAME + "-open");
+  if (focus) n.el.focus({ preventScroll: true });
+};
+/* Escape is easy to press, so the text can come back. */
+const leave = () => {
+  const lost = changed() && { name: now.el.getAttribute(NAME), was: now.was, text: now.area.value };
+  shut(true);
+  if (lost) say("Your text wasn't saved.", () => { const el = spots().find(e => e.getAttribute(NAME) == lost.name); if (el) open(el, null, lost) });
+};
+const open = async (el, point, lost) => {
+  if (now) { if (now.el == el) return; if (changed()) { now.area.focus(); return } shut() }
+  const name = el.getAttribute(NAME), kind = name.slice(name.lastIndexOf(" ") + 1), title = kind == "title", day = kind == "date";
+  let a;
+  try { a = JSON.parse(await ask({ part: name })) } catch (x) { say(x.message); return }
+  if (now) return;
+  say("");
+  const area = make(day ? "input" : "textarea", day ? { type: "date", className: "date" } : { spellcheck: true, autocapitalize: "off" });
+  const was = lost ? lost.was : a.text;
+  area.value = lost ? lost.text : a.text;
+  if (title || day) area.enterKeyHint = "done";
+  area.setAttribute("aria-label", title ? "Title" : day ? "Date" : "Markdown");
+  const outer = make("bloodleaf-box"), box = make("div", { className: "box edit", popover: "manual" }), pre = make("pre");
+  pre.setAttribute("aria-hidden", "true");
+  const paint = () => pre.replaceChildren(...colours(area.value, a.line, title));
+  const code = day ? area : make("div", { className: "code" }, pre, area);
+  const bad = make("p", { className: "bad", hidden: true }), foot = make("div", { className: "foot" });
+  bad.setAttribute("role", "alert");
+  const save = make("button", { type: "button", className: "main", disabled: !lost }, "Save", make("kbd", { ariaHidden: "true" }, title || day ? "\\u21b5" : /Mac|iP/.test(navigator.platform) ? "\\u2318\\u21b5" : "Ctrl \\u21b5")), stop = make("button", { type: "button" }, "Cancel");
+  foot.append(bad, make("p", { className: "from" }, a.file), stop, save);
+  box.append(code, foot);
+  shadow(outer, CSS).append(box);
+  const digits = String(a.line + a.text.split("\\n").length + 9).length;
+  box.style.setProperty("--g", "calc(" + digits + "ch + 24px)");
+  /* On top of the block, with the first letter in the same place. Nothing on the page moves. */
+  const place = () => {
+    const r = el.getBoundingClientRect(), wide = root.clientWidth - 16, gap = day ? 13 : (parseFloat(getComputedStyle(area).paddingLeft) || 0) + 1;
+    const width = day ? Math.min(400, wide) : Math.min(Math.max(r.width + gap + 13, 440), wide);
+    const high = r.bottom - r.top;
+    box.style.width = width + "px";
+    if (!day) code.style.minHeight = Math.min(high + 16, 240) + "px";
+    box.style.left = Math.max(8, Math.min(r.left - gap, root.clientWidth - width - 8)) + scrollX + "px";
+    box.style.top = r.top - 9 + scrollY + "px";
+    fit();
+  };
+  /* Near an edge of the window the editor moves, and not the page. */
+  const fit = always => {
+    const v = visualViewport, low = v.offsetTop + v.height - 8, b = box.getBoundingClientRect();
+    if (b.top > low && !always) return;
+    const up = Math.min(b.bottom - low, b.top - 8);
+    if (up > 0) box.style.top = b.top - up + scrollY + "px";
+  };
+  now = { el, box: outer, area, was };
+  el.setAttribute(NAME + "-open", ""); root.setAttribute(NAME + "-open", "");
+  bar.classList.add("away");
+  paint(); document.body.append(outer); box.showPopover(); place();
+  const watch = new ResizeObserver(() => { if (outer.isConnected) place(); else watch.disconnect() }); watch.observe(root);
+  const grown = new ResizeObserver(() => { if (outer.isConnected) fit(); else grown.disconnect() }); grown.observe(box);
+  /* A keyboard on the screen makes the window smaller. */
+  const typed = () => { if (outer.isConnected) fit(true); else visualViewport.removeEventListener("resize", typed) }; visualViewport.addEventListener("resize", typed);
+  const label = [...save.childNodes]; let busy = false;
+  const go = async () => {
+    if (save.disabled || busy) return;
+    busy = true; bad.hidden = true;
+    /* Most of the time this is too short to read. */
+    const slow = setTimeout(() => { save.style.minWidth = save.offsetWidth + "px"; save.textContent = "Saving" }, 250);
+    try { await change({ part: name, was, text: title ? area.value.trim() : area.value }, name) }
+    catch (x) {
+      busy = false; save.replaceChildren(...label);
+      bad.textContent = x.message; bad.hidden = false;
+      if (x.status == 409) {
+        const copy = make("button", { type: "button", className: "main" }, "Copy my text"), load = make("button", { type: "button" }, "Load the page again");
+        copy.onclick = async () => { try { await navigator.clipboard.writeText(area.value); copy.textContent = "Copied" } catch { area.focus(); area.select() } };
+        load.onclick = () => { now = null; location.reload() };
+        stop.replaceWith(load); save.replaceWith(copy);
+      }
+    }
+    finally { clearTimeout(slow) }
+  };
+  area.oninput = () => { if (title && /[\\r\\n]/.test(area.value)) area.value = area.value.replace(/[\\r\\n]+/g, " "); bad.hidden = true; save.disabled = !area.value.trim() || !changed(); if (!day) paint() };
+  save.onclick = e => { if (e.isTrusted) go() };
+  stop.onclick = leave;
+  box.onkeydown = e => {
+    if (e.key == "Escape") { e.preventDefault(); e.stopPropagation(); if (!busy) leave() }
+    else if (e.key == "Enter" && e.isTrusted && !e.isComposing && e.target == area && (title || day || e.metaKey || e.ctrlKey)) { e.preventDefault(); go() }
+    else if (e.key == "Enter" && !e.isComposing && !e.shiftKey && !e.altKey && e.target == area && enter(area)) e.preventDefault();
+  };
+  area.focus({ preventScroll: true });
+  /* In a text that is longer than the window, the start is what people see. */
+  const end = point && caret(a.text, point) || (box.offsetHeight < innerHeight ? area.value.length : 0);
+  if (!day) area.setSelectionRange(end, end);
+};
+
+const say = (text, f) => { note.textContent = text; note.hidden = !text; again.hidden = !f; again.onclick = f };
+const spots = () => [...document.querySelectorAll("[" + NAME + "]")].filter(e => !e.closest(CLICKS));
+const draw = () => {
+  root.toggleAttribute(NAME + "-on", on);
+  /* What has a border or a colour of its own gets no second box around it. */
+  const all = spots().map(e => { const c = getComputedStyle(e); return [e, parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 || !/^(transparent|rgba\\(.*, 0\\))$$/.test(c.backgroundColor)] });
+  for (const [e, box] of all) {
+    e.toggleAttribute(NAME + "-box", on && box);
+    if (on) e.tabIndex = 0; else e.removeAttribute("tabindex");
+  }
+};
+document.addEventListener("click", e => {
+  if (!on || !e.isTrusted || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !(e.target instanceof Element)) return;
+  if (e.target.closest(CLICKS + ",bloodleaf-box,bloodleaf-bar") || String(getSelection())) return;
+  const el = e.target.closest("[" + NAME + "]");
+  if (el) { open(el, pressed(e, el)); return }
+  if (changed()) { now.area.focus({ preventScroll: true }); return }
+  shut();
+  const hint = "Only what has a dashed line around it can be changed here.";
+  if (![...e.target.childNodes].some(n => n.nodeType == 3 && n.data.trim())) { say(""); return }
+  say(hint); clearTimeout(calm); calm = setTimeout(() => { if (note.textContent == hint) say("") }, 6000);
+});
+document.addEventListener("keydown", e => {
+  if (on && e.isTrusted && e.key == "Enter" && e.target instanceof Element && e.target.hasAttribute(NAME)) { e.preventDefault(); open(e.target) }
+});
+addEventListener("beforeunload", e => { if (changed()) e.preventDefault() });
+document.addEventListener("DOMContentLoaded", () => {
+  const E = "[" + NAME + "-on] [" + NAME + "]", IN = ":not(:is(a,button,summary,label) *)";
+  document.head.append(make("style", { textContent: E + IN + "{cursor:text;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:1px dashed color-mix(in srgb,currentColor 24%,transparent);outline-offset:3px}" + E + IN + ":not([" + NAME + "-box]){border-radius:4px}" + E + "[" + NAME + "-box]{outline-offset:0!important}" +
+    "@media(hover:hover) and (pointer:fine){" + E + IN + ":hover:not(:has([" + NAME + "]:hover)){outline:1px solid color-mix(in srgb,currentColor 75%,transparent)}}" +
+    E + IN + ":active:not(:has([" + NAME + "]:active,a:active,button:active)){outline:1px solid currentColor}" +
+    E + IN + ":focus-visible{outline:2px solid currentColor}" }));
+  const host = make("bloodleaf-bar"), flip = make("button", { type: "button" }, "Edit", make("i"));
+  bar = make("div", { className: "box bar", popover: "manual" }); note = make("p", { hidden: true });
+  note.setAttribute("role", "status"); bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Bloodleaf");
+  bar.classList.toggle("top", !!document.querySelector("[" + NAME + "-trouble]"));
+  flip.setAttribute("role", "switch"); flip.setAttribute("aria-checked", on);
+  back = make("button", { type: "button", hidden: !on || !undo }, "Undo");
+  again = make("button", { type: "button", hidden: true }, "Bring it back");
+  flip.onclick = () => { on = !on; store(localStorage, "bloodleaf-edit", on ? "on" : "off"); flip.setAttribute("aria-checked", on); back.hidden = !on || !undo; say(""); draw() };
+  back.onclick = async e => {
+    if (!e.isTrusted || back.disabled) return;
+    say(""); back.disabled = true;
+    /* As if something is open, so that the page doesn't load again by itself. */
+    root.setAttribute(NAME + "-open", "");
+    try { await change({}) } catch (x) { say(x.message) }
+    root.removeAttribute(NAME + "-open"); back.disabled = false;
+  };
+  bar.append(note, again, back, flip); shadow(host, CSS).append(bar); document.body.append(host); bar.showPopover(); draw();
+  const last = store(sessionStorage, "bloodleaf-focus"); store(sessionStorage, "bloodleaf-focus", null);
+  if (last && on) spots().find(e => e.getAttribute(NAME) == last)?.focus({ preventScroll: true });
+});
+})()</script>
+"""

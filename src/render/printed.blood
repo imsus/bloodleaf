@@ -11,6 +11,7 @@ priv fn printed_again(dir: str, drafts: bool, mut memory: Memory) -> (Site, Vec<
     for p in site.pages { if p.draft && !drafts { site.left_out.push((p.path.clone(), p.url.clone())) } }
     site.pages.retain({ p => drafts || !p.draft })
     if !site.problems.is_empty() { return (site, []) }
+    site.edits = memory.edits
     if site.config is .Some(c) { memory.fill(mut site.pages, c) }
     let outputs = plan(mut site, memory.lasts || !site.promises.is_empty())
     (site, outputs)

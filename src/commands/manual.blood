@@ -3,13 +3,14 @@ namespace bloodleaf
 
 priv struct Manual { name: str, about: str, text: str }
 
-priv const MANUAL: [Manual; 30] = [
+priv const MANUAL: [Manual; 31] = [
     Manual { name: "start", about: "Install Bloodleaf, make your first site and find your way around it.", text: MANUAL_START },
     Manual { name: "settings", about: "The settings of your whole site, in site.toml.", text: MANUAL_SETTINGS },
     Manual { name: "agents", about: "Let an AI agent work on your site, and check what it did.", text: MANUAL_AGENTS },
     Manual { name: "migrate", about: "Bring a site from Jekyll, Hugo or another generator, and keep its addresses.", text: MANUAL_MIGRATE },
     Manual { name: "pages", about: "How Markdown files become pages, and the settings each page can have.", text: MANUAL_PAGES },
     Manual { name: "markdown", about: "Links, headings, code and HTML in the text of a page.", text: MANUAL_MARKDOWN },
+    Manual { name: "editor", about: "Click on a text on your own site, change it there, and Bloodleaf saves it in its file.", text: MANUAL_EDITOR },
     Manual { name: "files", about: "Add images, styles, fonts and downloads, and use them in pages and templates.", text: MANUAL_FILES },
     Manual { name: "lists", about: "Show the posts of a blog or the pages of a folder, and split long lists.", text: MANUAL_LISTS },
     Manual { name: "tags", about: "Group pages by subject, and give each subject a page of its own.", text: MANUAL_TAGS },
@@ -60,6 +61,7 @@ bloodleaf dev
 ```
 
 Open <http://127.0.0.1:4000/>, and change the text in `content/index.md`. The page in your browser reloads when you save.
+You can also [click on the text in your browser](editor.md) and change it there.
 
 If you prefer to start from a finished example, copy
 [the small blog](https://github.com/imsus/bloodleaf/tree/main/examples/blog) from the repository.
@@ -838,6 +840,145 @@ Other kinds, such as `gantt`, and diagrams with a mistake stop the build. To sho
 
 Feeds and the Markdown copies of your pages keep the lines that you wrote. So does [`markdown()`](templates.md) in a template.
 
+### Steps and choices
+
+The brackets give a step its shape, such as `[ ]` for a box, `( )` for round corners and `{ }` for a choice. A `subgraph` draws a frame
+around several steps:
+
+````markdown
+```mermaid
+flowchart TD
+  A(See a bird) --> B{Do you know it?}
+  B -->|yes| C[Write it down]
+  B -->|no| D[Take a photo]
+  subgraph At home
+    D -.-> E[Look it up]
+  end
+  E --> C
+```
+````
+
+```mermaid
+flowchart TD
+  A(See a bird) --> B{Do you know it?}
+  B -->|yes| C[Write it down]
+  B -->|no| D[Take a photo]
+  subgraph At home
+    D -.-> E[Look it up]
+  end
+  E --> C
+```
+
+### Messages
+
+`->>` is a message, and `-->>` an answer. With `alt` and `else` you show what can happen, and with `Note` you explain something:
+
+````markdown
+```mermaid
+sequenceDiagram
+  actor Ann
+  participant Shop
+  Ann->>Shop: Is the bird guide there?
+  alt in the shop
+    Shop-->>Ann: Yes, come and get it
+  else sold out
+    Shop-->>Ann: Next week
+    Note over Ann,Shop: Ann gets a message
+  end
+```
+````
+
+```mermaid
+sequenceDiagram
+  actor Ann
+  participant Shop
+  Ann->>Shop: Is the bird guide there?
+  alt in the shop
+    Shop-->>Ann: Yes, come and get it
+  else sold out
+    Shop-->>Ann: Next week
+    Note over Ann,Shop: Ann gets a message
+  end
+```
+
+### States
+
+`[*]` is the start when an arrow leaves it, and the end when an arrow goes to it:
+
+````markdown
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> Draft
+  Draft --> Review: ready
+  Review --> Draft: mistakes
+  Review --> Published: approved
+  Published --> [*]
+```
+````
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> Draft
+  Draft --> Review: ready
+  Review --> Draft: mistakes
+  Review --> Published: approved
+  Published --> [*]
+```
+
+### Kinds of things
+
+`<|--` means that one is a kind of the other. `*--` means that one is made of the other, and `o--` that it can hold it:
+
+````markdown
+```mermaid
+classDiagram
+  class Bird {
+    +name
+    +sing()
+  }
+  Bird <|-- Duck
+  Bird <|-- Heron
+  Nest o-- Bird : lives in
+  Nest *-- Twig
+```
+````
+
+```mermaid
+classDiagram
+  class Bird {
+    +name
+    +sing()
+  }
+  Bird <|-- Duck
+  Bird <|-- Heron
+  Nest o-- Bird : lives in
+  Nest *-- Twig
+```
+
+### Parts of a whole
+
+Bloodleaf works out the percentages. With `showData`, readers also see your numbers:
+
+````markdown
+```mermaid
+pie showData
+  title Birds at the pond
+  "Ducks" : 12
+  "Herons" : 3
+  "Wrens" : 5
+```
+````
+
+```mermaid
+pie showData
+  title Birds at the pond
+  "Ducks" : 12
+  "Herons" : 3
+  "Wrens" : 5
+```
+
 ### Giving diagrams a style
 
 A wide drawing doesn't fit on a phone until your CSS lets it shrink:
@@ -919,6 +1060,74 @@ If you need an invisible character, write it so that everyone can see it in the 
 Code such as `{% include video.html %}` or `{{ site.title }}` does nothing in Markdown. It is often
 [left over from another generator](migrate.md#replacing-old-code), so the build stops when readers would see it. To show such
 code on purpose, put it between backticks or in a code block. In normal text, write `\\{{` and `\\{%`.
+
+
+"""
+
+priv const MANUAL_EDITOR: str = """
+# Editing in the browser
+
+## Introduction
+
+While you work with `bloodleaf dev`, you can change text on the page itself. You click on a paragraph, change its
+Markdown, and save. Bloodleaf writes your change in the file that the text comes from, and leaves the rest of that file as it was.
+This is useful for a typo or a better sentence, because you don't have to look for the file first.
+
+The editor is for you, on your own computer. It is only in `dev`, and never in the site that `build` makes.
+
+## Changing a text
+
+Start the dev server in the folder of your site:
+
+```sh
+bloodleaf dev
+```
+
+Open <http://127.0.0.1:4000/>. Everything that you can change has a dashed line around it: paragraphs, headings, lists, quotes,
+notes, tables, code, diagrams and images with a caption. Click on one, and a small editor opens on top of it, with the Markdown, the name
+of the file and the numbers of the lines. A list, a quote or a note opens as a whole, so you can also change the kind of a note. Choose "Save", and the page shows your change.
+
+You can also use the keyboard:
+
+- Tab goes to the next text, and Enter opens it.
+- Ctrl+Enter saves. On a Mac, Cmd+Enter does too. For a title or a date, Enter is enough.
+- Enter in a list or a quote starts the next point or line, with its mark. Press it again to end the list or the quote.
+- Escape closes the editor without saving. If that was a mistake, choose "Bring it back".
+
+## Changing a title or a date
+
+Click on the title or the date of a page. Bloodleaf changes `title` or `date` in
+[the settings of that page](pages.md), in TOML and in YAML. The date can be shown in any way, such as "13 December 2026".
+
+This also works in a list of posts, as long as the text isn't a link. A click on a link opens that page, and there you can change its
+title.
+
+## Seeing the page as a visitor
+
+The bar in the corner of the page has a switch, "Edit". Turn it off, and the page looks and works as it does for your visitors. Your
+browser remembers this until you turn it on again.
+
+## Undoing a change
+
+After you save, choose "Undo" in the bar to take back your last change. You can do that more than once, back to when you started `dev`. If the
+file has changed in another way since then, Bloodleaf leaves it alone, and says so.
+
+## What you can't change here
+
+Text without a dashed line comes from somewhere else, such as a template, `site.toml` or another setting of the page. To find out
+where, use [`trace`](review.md#finding-where-a-text-comes-from).
+
+Bloodleaf saves nothing when it isn't sure of the result:
+
+- **"This would also change the text around it"**: a mark such as the end of a code block may be missing.
+- **"The file has changed since you opened this"**: another program saved the file while you were typing. Copy your text, load the page
+  again, and put it in.
+- **"This can only be changed in the file itself"**: a title in the settings that has more than one line, for example.
+
+## Who can change your files
+
+Only a page that you opened yourself from `dev` can save a change, and only in the pages of this site. Other websites
+that you visit can't, and neither can other computers in your network.
 
 
 """
@@ -3758,6 +3967,8 @@ bloodleaf dev
 - `--port PORT` uses another port. The default is 4000.
 - `--drafts` includes your [drafts](pages.md#drafts).
 
+You can also [change text on the page itself](editor.md).
+
 ## Looking for problems {#check}
 
 `check` finds the same problems as `build`, but writes nothing:
@@ -4053,6 +4264,7 @@ in the program and matches the installed version:
 | Work on a list of pages, or split one | `bloodleaf docs lists` |
 | Work on tags | `bloodleaf docs tags` |
 | Show who wrote a post | `bloodleaf docs authors` |
+| Change text on the page in `dev` | `bloodleaf docs editor` |
 | Work on a feed | `bloodleaf docs feeds` |
 | Translate a page, or work on a site with `[languages]` | `bloodleaf docs languages` |
 | Change anything in `templates/` | `bloodleaf docs templates` |

@@ -56,7 +56,7 @@ test "copies are only made when asked for, and of pages with text" {
 }
 
 test "dev serves a copy as Markdown, without the reload script" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), DevApp("site/static") } {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, LiveMemory("a"), EditorMemory("key"), DevApp("site/static") } {
         example([("site.toml", COPIES)])?
         rebuild("site", false, mut Memory.new())
         let r = http.call(.Get, "/index.md")

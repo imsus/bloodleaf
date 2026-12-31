@@ -99,12 +99,22 @@ until_has /style.css "color-scheme"
 expect 1 dev "$dir/fresh" --port "$port"
 grep -q "port $port is in use" "$dir/err"
 printf '+++\ntitle = "Changed"\n+++\n' >"$dir/fresh/content/index.md"
-until_has / "<h1>Changed</h1>"
+until_has / ">Changed</span></h1>"
 printf '+++\ntitle = \n+++\n' >"$dir/fresh/content/index.md"
 until_has / 'role="alert"'
-until_has / "<h1>Changed</h1>"
+until_has / ">Changed</span></h1>"
 printf '+++\ntitle = "Fixed"\n+++\n' >"$dir/fresh/content/index.md"
-until_has / "<h1>Fixed</h1>"
+until_has / ">Fixed</span></h1>"
+# The editor: the secret is in a page that somebody opened, and only the title changes.
+key=$(curl -s -H "Sec-Fetch-Dest: document" "http://127.0.0.1:$port/" | sed -n 's/.*KEY = "\([0-9]*\)".*/\1/p')
+edit() { # edit KEY: prints the status
+  curl -s -o /dev/null -w '%{http_code}' -H "X-Bloodleaf: $1" -H "Origin: http://127.0.0.1:$port" \
+    -d '{"part":"index.md title","was":"Fixed","text":"Edited"}' "http://127.0.0.1:$port/__bloodleaf/edit"
+}
+[ -n "$key" ] && [ "$(edit no)" = 403 ] && [ "$(edit "$key")" = 200 ] || { echo "the editor doesn't work"; exit 1; }
+until_has / ">Edited</span></h1>"
+printf '+++\ntitle = "Edited"\n+++\n' | cmp - "$dir/fresh/content/index.md"
+printf '+++\ntitle = "Fixed"\n+++\n' >"$dir/fresh/content/index.md"
 [ ! -e "$dir/fresh/public" ] || { echo "dev wrote to public"; exit 1; }
 stop INT
 expect 1 preview "$dir/fresh"

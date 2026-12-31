@@ -59,6 +59,8 @@ bloodleaf dev
 - `--port PORT` uses another port. The default is 4000.
 - `--drafts` includes your [drafts](pages.md#drafts).
 
+[Since v0.14.0] You can also [change text on the page itself](editor.md).
+
 ## Looking for problems {#check}
 
 `check` finds the same problems as `build`, but writes nothing:
@@ -184,3 +186,4 @@ meaning or goes away, `schema` goes up.
 [Since v0.7.0]: changelog.md#v0.7.0
 [Since v0.9.0]: changelog.md#v0.9.0
 [Since v0.13.0]: changelog.md#v0.13.0
+[Since v0.14.0]: changelog.md#v0.14.0

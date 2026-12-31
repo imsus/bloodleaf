@@ -1,0 +1,93 @@
+namespace bloodleaf
+
+priv fn changed_to(file: str, part: str, text: str) -> str {
+    let e = place_in_file("a.md", file, part) ?? return "not found"
+    with_change("a.md", file, part, e, text, false, note_words()) ?? "refused"
+}
+
+priv const PARTS: str = "+++\ntitle = \"A\"\n+++\n\nOne  \ntwo.\n\n> [!NOTE]\n> Said\n> here.\n\n- a\n- b\n  - c\n\n![Alone](/a.png)\n\n1. x\n\n   y\n"
+
+test "a paragraph changes, and every other byte stays" {
+    for change in [
+        ("0", "One", "One  \ntwo.", "One"),
+        ("1", "> [!TIP]\n> Said\n> there.", "> [!NOTE]\n> Said\n> here.", "> [!TIP]\n> Said\n> there."),
+        ("2", "- b\n  - c\n    - d\n- a & <b>", "- a\n- b\n  - c", "- b\n  - c\n    - d\n- a & <b>"),
+        ("4", "1. x\n\n   y\n2. z", "   y", "   y\n2. z"),
+    ] {
+        std.test.assert_eq("changed", changed_to(PARTS, change.0, change.1), PARTS.replace(change.2, change.3))
+    }
+    std.test.assert_eq("windows", changed_to("+++\r\ntitle = \"A\"\r\n+++\r\n\r\nA\r\n", "0", "B\nC"), "+++\r\ntitle = \"A\"\r\n+++\r\n\r\nB\r\nC\r\n")
+}
+
+priv const BLOCKS: str = "+++\ntitle = \"A\"\n+++\n\n## One {#o}\n\nTwo\n---\n\n> ```js\n> a\n>\n>   b\n> ```\n\n- x\n\n  | a | b |\n  | - | - |\n  | 1 | 2 |\n\n      code\n\n![i](/i.png \"Cat\")\n\n- p\n  - q\n\n## One\n"
+
+test "headings, code, tables and images change too, inside lists and quotes" {
+    let all: Vec<str> = []
+    for e in editable(BLOCKS.split_once("+++\n\n")?.after.clone()) { all.push(e.text.clone()) }
+    std.test.assert_eq("texts", std.text.join(all, "|"), "## One {#o}|Two\n---|> ```js\n> a\n>\n>   b\n> ```|- x\n\n  | a | b |\n  | - | - |\n  | 1 | 2 |\n\n      code|![i](/i.png \"Cat\")|- p\n  - q|## One")
+    for change in [
+        ("0", "### Big {#o}", "## One {#o}", "### Big {#o}"),
+        ("1", "## Two", "Two\n---", "## Two"),
+        ("2", "> a\n\n> [!TIP]\n> b", "> ```js\n> a\n>\n>   b\n> ```", "> a\n\n> [!TIP]\n> b"),
+        ("3", "- x", "- x\n\n  | a | b |\n  | - | - |\n  | 1 | 2 |\n\n      code", "- x"),
+        ("4", "![i](/j.png \"Dog\")", "![i](/i.png \"Cat\")", "![i](/j.png \"Dog\")"),
+        ("5", "1. p\n   - q", "- p\n  - q", "1. p\n   - q"),
+        ("6", "One", "\n## One\n", "\nOne\n"),
+    ] { std.test.assert_eq("block ${change.0}", changed_to(BLOCKS, change.0, change.1), BLOCKS.replace(change.2, change.3)) }
+    assert changed_to(BLOCKS, "0", "```") == "refused"
+    let html = with_code_names(with_colours(editable_html("a.md", BLOCKS.split_once("+++\n\n")?.after.clone(), false, note_words())))
+    for tag in ["<h2 data-bloodleaf=\"a.md 0\" id=\"o\">One", "<h2 data-bloodleaf=\"a.md 1\" id=\"two\">Two", "<blockquote data-bloodleaf=\"a.md 2\">", "<ul data-bloodleaf=\"a.md 3\">\n<li>", "<figure data-bloodleaf=\"a.md 4\">", "<ul data-bloodleaf=\"a.md 5\">\n<li>p"] {
+        std.test.assert_eq(tag, html.contains(tag), true)
+    }
+}
+
+test "a change leaves the rest alone, and something to click on" {
+    for bad in ["", "  ", "```", "<!--", "---"] { std.test.assert_eq(bad, changed_to(PARTS, "0", bad), "refused") }
+    assert changed_to(PARTS, "99", "a") == "not found" && changed_to(PARTS, "x", "a") == "not found"
+}
+
+test "a title and a date change, however they are written" {
+    for t in [
+        ("+++\ntitle = \"A\" # mine\ndate = 2026-01-02\n+++\n", "+++\ntitle = \"B \\\"c\\\" \\\\ # d\" # mine\ndate = 2026-01-02\n+++\n"),
+        ("+++\ntitle = 'A'\n+++\n", "+++\ntitle = \"B \\\"c\\\" \\\\ # d\"\n+++\n"),
+        ("---\ntitle: A b   # mine\n---\n", "---\ntitle: \"B \\\"c\\\" \\\\ # d\"   # mine\n---\n"),
+        ("---\ntitle: 'A'\n---\n", "---\ntitle: \"B \\\"c\\\" \\\\ # d\"\n---\n"),
+        ("+++\ndraft = true\ntitle = \"é \\\" é\"\n+++\ntitle", "+++\ndraft = true\ntitle = \"B \\\"c\\\" \\\\ # d\"\n+++\ntitle"),
+    ] { std.test.assert_eq("title", changed_to(t.0, "title", "B \"c\" \\ # d"), t.1) }
+    for t in [
+        ("+++\ntitle = \"A\"\ndate = 2026-01-02\n+++\n", "+++\ntitle = \"A\"\ndate = 2026-12-31\n+++\n"),
+        ("+++\ntitle = \"A\"\ndate = 2026-01-02T10:00:00+07:00\n+++\n", "+++\ntitle = \"A\"\ndate = 2026-12-31T10:00:00+07:00\n+++\n"),
+        ("---\ntitle: A\ndate: 2026-01-02 # then\n---\n", "---\ntitle: A\ndate: 2026-12-31 # then\n---\n"),
+        ("---\ntitle: A\ndate: '2026-01-02'\n---\n", "---\ntitle: A\ndate: '2026-12-31'\n---\n"),
+    ] {
+        std.test.assert_eq("date", changed_to(t.0, "date", "2026-12-31"), t.1)
+        for bad in ["2026-02-30", "soon", "2026-12-31\ndraft = true"] { std.test.assert_eq(bad, changed_to(t.0, "date", bad), "refused") }
+    }
+    assert changed_to("+++\ntitle = \"A\"\n+++\n", "date", "2026-12-31") == "not found"
+    // More than one line, so a part of it would be left.
+    for file in ["---\ntitle: >\n  A\n  b\n---\n", "+++\ntitle = \"\"\"A\nb\"\"\"\n+++\n", "---\ntitle: A\n  b\n---\n"] {
+        let made = changed_to(file, "title", "B")
+        std.test.assert_eq(file, made == "refused" || made == "not found", true)
+    }
+}
+
+test "the page in dev only differs from the finished one by its names" {
+    for page in [PARTS, BLOCKS] {
+        let body = page.split_once("+++\n\n")?.after.clone()
+        let made = with_code_names(editable_html("a.md", body, false, note_words()))
+        for i in 0..editable(body).len() { made = made.replace(" data-bloodleaf=\"a.md $i\"", "") }
+        std.test.assert_eq("html", made, markdown_html(body, false, note_words()))
+    }
+}
+
+priv const EDIT_PIECES: [str; 22] = ["a", "é", " ", "  \n", "\n", "\n\n", "> ", "- ", "1. ", "   ", "```\n", "*", "**b**", "`c`", "[d](e.md)", "&amp;", "![f](/g.png)", "# ", "> [!NOTE]\n", "<i>", "| h |\n", "\t"]
+
+test "whatever a page holds, saving without a change gives the same file" {
+    verify.property(seed: 7, trials: 3_000) { mut t =>
+        let body = ""
+        for _ in 0..t.pick(16) { body.push(EDIT_PIECES[t.pick(22)]) }
+        let all = editable(body)
+        for i in 0..all.len() { if replaced(body, all[i], all[i].text) != body { return false } }
+        true
+    }
+}

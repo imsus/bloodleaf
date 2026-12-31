@@ -13,6 +13,10 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 
 Not released yet
 
+- **Change text on the page itself.** In `bloodleaf dev`, click on a paragraph, a list, a note, a table, some code, the title or
+  the date. Its Markdown opens in a small editor on top of the page, with colours and the numbers of the lines, and Bloodleaf saves
+  it in its file. A switch shows the page as visitors see it, and "Undo" takes a change back. See
+  [Editing in the browser](editor.md).
 - **A clearer message when a template looks for something that isn't there,** such as an author who has no page. It names what is
   empty, and says what to do.
 - **Arrows in diagrams have more room,** so they no longer touch the words next to them.

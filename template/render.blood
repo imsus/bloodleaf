@@ -194,7 +194,7 @@ priv fn print_nodes(set: Set, t: Template, g: Globals, mut s: State, nodes: Vec<
 }
 
 priv fn print_node(set: Set, t: Template, g: Globals, mut s: State, node: Node) fails { Error, Fault } {
-    if s.page.traced && is_leaf(node) {
+    if s.page.traced && is_marked(s, node) {
         let mark = open_mark(mut s)
         print_plain(set, t, g, mut s, node)?
         close_mark(mut s, mark, node)
