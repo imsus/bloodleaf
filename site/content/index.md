@@ -5,7 +5,7 @@ template = "home"
 
 ## Safe to publish
 
-You don't have to trust every edit, because Bloodleaf checks the finished site:
+You don't have to trust every edit, because Bloodleaf checks the whole site first:
 
 - **A failed build changes nothing.** The new site is written beside the old one, and only then takes its place.
 - **You see where the mistake is.** You get the file, the line and often the fix, for every problem at once.
