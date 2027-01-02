@@ -13,7 +13,7 @@ explain, change the feature and not the text. A feature without documentation is
 ## The menu
 
 1. **Follow the way someone learns**, not the way the code is built: getting started, the basics, templates, checking
-   your site, deployment, reference.
+   your site, deployment, switching from another tool, reference.
 2. **One page is one subject** that someone would look for by name. A main feature has its own page. When half of the
    readers skip half of a page, split it.
 3. **Name pages with nouns**, such as "Pages" or "Deployment". Keep an address once it is published.

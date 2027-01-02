@@ -33,26 +33,6 @@ url = "/agents/"
 group = "Getting started"
 
 [[extra.menu]]
-name = "Moving to Bloodleaf"
-url = "/migrate/"
-group = "Getting started"
-
-[[extra.menu]]
-name = "Moving from Jekyll"
-url = "/jekyll/"
-group = "Getting started"
-
-[[extra.menu]]
-name = "Moving from Hugo"
-url = "/hugo/"
-group = "Getting started"
-
-[[extra.menu]]
-name = "Bloodleaf and Hugo"
-url = "/bloodleaf-vs-hugo/"
-group = "Getting started"
-
-[[extra.menu]]
 name = "Pages"
 url = "/pages/"
 group = "The basics"
@@ -176,6 +156,26 @@ group = "Deployment"
 name = "Your own server"
 url = "/server/"
 group = "Deployment"
+
+[[extra.menu]]
+name = "Overview"
+url = "/migrate/"
+group = "Switching"
+
+[[extra.menu]]
+name = "Moving from Jekyll"
+url = "/jekyll/"
+group = "Switching"
+
+[[extra.menu]]
+name = "Moving from Hugo"
+url = "/hugo/"
+group = "Switching"
+
+[[extra.menu]]
+name = "Bloodleaf and Hugo"
+url = "/bloodleaf-vs-hugo/"
+group = "Switching"
 
 [[extra.menu]]
 name = "Commands"
