@@ -32,8 +32,9 @@ bloodleaf dev
 It is one program for a Mac with Apple silicon, or Linux with an Intel, AMD or ARM processor. The script compares the download with
 its checksum and doesn't ask for a password. There is no version for Windows.
 
-Do you have a site already? [Moving to Bloodleaf](https://bloodleaf.imsus.dev/migrate/) explains how to bring your Markdown from Jekyll, Hugo or
-another generator. You write the templates again.
+Do you have a site already? [Moving to Bloodleaf](https://bloodleaf.imsus.dev/migrate/) explains how to bring your Markdown from
+[Jekyll](https://bloodleaf.imsus.dev/jekyll/), Hugo or another generator. You write the templates again. If you are still choosing,
+[Bloodleaf and Hugo](https://bloodleaf.imsus.dev/hugo/) compares the two, and says when Hugo is better.
 
 ## What it does for you
 
