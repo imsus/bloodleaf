@@ -3,9 +3,9 @@ title = "Cloudflare"
 
 # So that a release can't change the version there and forget it here.
 [[evidence]]
-claim = "BLOODLEAF_VERSION=1.0.0"
+claim = "BLOODLEAF_VERSION=1.0.1"
 file = "content/start.md"
-has = "BLOODLEAF_VERSION=1.0.0"
+has = "BLOODLEAF_VERSION=1.0.1"
 
 [extra]
 description = "Publish your site on the network of Cloudflare, again on each push."
@@ -45,7 +45,7 @@ repository. Use the `name` from `wrangler.jsonc` for the project too, because th
 As the **Build command**, fill in:
 
 ```sh
-curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=1.0.0 sh && ~/.local/bin/bloodleaf build
+curl -fsSL https://bloodleaf.imsus.dev/install.sh | BLOODLEAF_VERSION=1.0.1 sh && ~/.local/bin/bloodleaf build
 ```
 
 Leave the **Deploy command** as it is, and choose **Save and Deploy**.

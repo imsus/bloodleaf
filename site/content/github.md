@@ -3,9 +3,9 @@ title = "GitHub Pages"
 
 # So that a release can't change the version there and forget it here.
 [[evidence]]
-claim = "BLOODLEAF_VERSION: 1.0.0"
+claim = "BLOODLEAF_VERSION: 1.0.1"
 file = "content/start.md"
-has = "BLOODLEAF_VERSION=1.0.0"
+has = "BLOODLEAF_VERSION=1.0.1"
 
 [extra]
 description = "Publish your site with GitHub Pages, again on each push."
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
         env:
-          BLOODLEAF_VERSION: 1.0.0
+          BLOODLEAF_VERSION: 1.0.1
       - run: ~/.local/bin/bloodleaf build
       - uses: actions/upload-pages-artifact@v5
         with:
