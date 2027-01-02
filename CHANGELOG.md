@@ -3,6 +3,12 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://bloodleaf.imsus.dev/changelog/) from this file.
 
+## 1.0.1 (2027-01-02)
+
+- **A smaller program.** Bloodleaf is now built with Blood 0.0.30. On a Mac, that makes the program about 9% smaller. You don't have to
+  change anything in your site.
+- In code blocks with JavaScript or TypeScript, a first line such as `#!/usr/bin/env node` now has the colour of a comment.
+
 ## 1.0.0 (2026-12-31)
 
 - **Publish from the page itself.** The bar in `bloodleaf dev` has a new button, "What changed". It shows the pages that are different from

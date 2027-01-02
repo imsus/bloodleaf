@@ -9,6 +9,14 @@ description = "What is new in each version of Bloodleaf."
 To get the newest version, [run the install command again](start.md#updating-bloodleaf). Where a version needs something from
 you, it says **When you update**. For news in a feed reader, follow [the releases on GitHub](https://github.com/imsus/bloodleaf/releases.atom).
 
+## 1.0.1 {#v1.0.1}
+
+2 January 2027 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v1.0.1)
+
+- **A smaller program.** Bloodleaf is now built with Blood 0.0.30. On a Mac, that makes the program about 9% smaller. You don't have to
+  change anything in your site.
+- In code blocks with JavaScript or TypeScript, a first line such as `#!/usr/bin/env node` now has the colour of a comment.
+
 ## 1.0.0 {#v1.0.0}
 
 31 December 2026 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v1.0.0)
