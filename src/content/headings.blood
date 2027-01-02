@@ -49,6 +49,8 @@ priv fn without_names(body: str, names: Vec<HeadingName>) -> str {
 priv fn with_marks(body: str, own: OurSyntax) -> str {
     let swaps: Vec<Swap> = []
     for i in 0..own.names.len() { swaps.push(Swap { start: own.names[i].start, end: own.names[i].end, text: " $MARK$i\u{FDEF}" }) }
+    // Before the footnotes, because one can be first in a heading. Sorting keeps that order.
+    for at in own.headings { swaps.push(Swap { start: at, end: at, text: "$HEADING_MARK " }) }
     for i in 0..own.notes.len() { swaps.push(Swap { start: own.notes[i].start, end: own.notes[i].end, text: note_mark(i) }) }
     for i in 0..own.captions.len() { swaps.push(Swap { start: own.captions[i].start, end: own.captions[i].start, text: caption_mark(i) }) }
     for i in 0..own.toggles.blocks.len() { swaps.push(Swap { start: own.toggles.blocks[i].start, end: own.toggles.blocks[i].end, text: toggle_mark(i) }) }

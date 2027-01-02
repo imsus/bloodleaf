@@ -1,0 +1,187 @@
+/// Names for headings in every script: `## 戚风蛋糕` can be reached at `#戚风蛋糕`, and `## Héllo` at `#héllo`.
+///
+/// `md` only keeps the letters and digits of ASCII. So a heading with others gets a mark before `md` sees it, and
+/// afterwards the name that GitHub would give it. All other headings keep what `md` gives them, because those addresses
+/// are published. The mark has no letters, so it doesn't change any of them.
+///
+/// Where this isn't like GitHub: the end of a line is a space, as for `md`. The sign that makes an emoji colourful is
+/// left out, because nobody can see it in a link. And `é` is always one character, also when the file has an `e` and an
+/// accent, because that is what a keyboard types. `check` explains a link that has them apart.
+namespace bloodleaf
+
+/// The character is one that no text has, because it stands for nothing.
+priv const HEADING_MARK: str = "\u{FDEA}"
+
+/// Whether `md` has to read the page once more, to find headings. It says yes too often, such as for a comment in code.
+priv fn may_name_headings(body: str) -> bool {
+    let b: [u8] = body
+    if std.bytes.find_non_ascii(b, 0, b.len) == b.len && !body.contains("&") { return false }
+    // Where the paragraph starts, which is a heading when a line of `---` or `===` follows.
+    let above = 0u64
+    let at = 0u64
+    while at < b.len {
+        let start = at
+        at = std.bytes.find_byte2(b, at, b.len, '\n', '\r')
+        let line = body[start..at]
+        // `\r\n` is one end.
+        at += if body[at..b.len].starts_with("\r\n") { 2 } else { 1 }
+        let text = line.trim()
+        if text.is_empty() { above = start; continue }
+        while text.starts_with(">") { text = text[1..text.len].trim() }
+        if (text.starts_with("-") || text.starts_with("=")) && is_underline(text) && has_other_letter(body[above..start]) { return true }
+        if without_markers(line).starts_with("#") && has_other_letter(line) { return true }
+    }
+    false
+}
+
+priv fn is_underline(line: str) -> bool {
+    let b: [u8] = line
+    for c in b { if c != '-' && c != '=' && !is_space(c) { return false } }
+    true
+}
+
+/// A letter, digit or accent outside ASCII, or something like `&eacute;`. An em dash or a curly quote isn't one.
+priv fn has_other_letter(text: str) -> bool {
+    let b: [u8] = text
+    let at = 0u64
+    if text.contains("&") { return true }
+    loop {
+        at = std.bytes.find_non_ascii(b, at, b.len)
+        if at == b.len { return false }
+        let d = std.text.decode_char(text, at)
+        if std.text.is_alphanumeric(d.c) || std.text.mark_kind(d.c) is .Some(_) { return true }
+        at += d.len
+    }
+}
+
+/// A heading with a mark: where its tag and its text start in the HTML.
+priv struct MarkedHeading { open: u64, text: u64, name: Option<str> }
+
+/// Takes the marks out, and gives the headings that had one their name.
+priv fn with_heading_names(html: str) -> str {
+    let all: Vec<MarkedHeading> = []
+    let mark = ">$HEADING_MARK "
+    let from = 0u64
+    while find_bytes(html, mark, from) is .Some(i) {
+        from = i + mark.len
+        let open = std.bytes.rfind_byte(html[0..i], '<') ?? continue
+        if !html[open..i].starts_with("<h") { continue }
+        let end = find_bytes(html, "</${html[open + 1..open + 3]}>", from) ?? html.len
+        all.push(MarkedHeading { open, text: from, name: name_from(text_of(html[from..end])) })
+    }
+    // A name has to be there once, and the other headings had theirs first.
+    let taken: Map<str, u64> = Map.new()
+    let n = 0u64
+    for s in address_spans(html, ["id"]) {
+        while n < all.len() && all[n].text <= s.0 { n += 1 }
+        if n < all.len() && all[n].open < s.0 && all[n].name is .Some(_) { continue }
+        taken.insert(unescaped(html[s.0..s.1].clone()), 1)
+    }
+    let out = ""
+    let done = 0u64
+    for h in all {
+        out.push(html[done..h.open])
+        done = h.text
+        let .Some(base) = h.name else { out.push(html[h.open..h.text - mark.len + 1]); continue }
+        let name = base.clone()
+        if taken.get_cloned(base) is .Some(next) {
+            let count = next
+            while taken.contains("$base-$count") { count += 1 }
+            name = "$base-$count"
+            taken.insert(base.clone(), count + 1)
+        }
+        taken.insert(name.clone(), 1)
+        out.push("${html[h.open..h.open + 3]} id=\"$name\">")
+    }
+    out.push(html[done..html.len])
+    out
+}
+
+/// The text between tags, with every space that it has.
+priv fn text_of(html: str) -> str {
+    let out = ""
+    let at = 0u64
+    while at < html.len {
+        let next = next_tag(html, at)
+        out.push(html[at..next])
+        at = if next < html.len { tag_end(html, next) } else { next }
+    }
+    unescaped(out)
+}
+
+/// The name on GitHub: small letters, accents and digits of every script, `-` and `_`, and a `-` for each space. Nothing
+/// when all letters and digits are ASCII.
+priv fn name_from(text: str) -> Option<str> {
+    let out = ""
+    let other = false
+    for c in std.text.chars(composed(text)) {
+        if c < 0x80 {
+            let b = c.to_u8()
+            if is_space(b) { out.push("-") } else if std.text.is_ascii_alnum(b) || b == '-' || b == '_' { std.text.push_char(mut out, std.text.lower_char(c)) }
+            continue
+        }
+        let letter = std.text.is_alphabetic(c) || is_digit(c)
+        let accent = std.text.mark_kind(c) is .Some(_) && !(c >= 0xFE00 && c <= 0xFE0F)
+        if letter { other = true }
+        if letter || accent { std.text.push_char(mut out, std.text.lower_char(c)) }
+    }
+    if other { .Some(out) } else { .None }
+}
+
+/// Where the digits from 0 to 9 of each script start. `½` and `²` aren't digits here, and not on GitHub either.
+priv const ZEROS: [u32; 76] = [
+    0x660, 0x6F0, 0x7C0, 0x966, 0x9E6, 0xA66, 0xAE6, 0xB66, 0xBE6, 0xC66, 0xCE6, 0xD66, 0xDE6, 0xE50,
+    0xED0, 0xF20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50,
+    0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0, 0xFF10, 0x104A0, 0x10D30, 0x10D40, 0x11066, 0x110F0, 0x11136,
+    0x111D0, 0x112F0, 0x11450, 0x114D0, 0x11650, 0x116C0, 0x116D0, 0x116DA, 0x11730, 0x118E0, 0x11950, 0x11BF0, 0x11C50, 0x11D50,
+    0x11DA0, 0x11DE0, 0x11F50, 0x16130, 0x16A60, 0x16AC0, 0x16B50, 0x16D70, 0x1CCF0, 0x1D7CE, 0x1D7D8, 0x1D7E2, 0x1D7EC, 0x1D7F6,
+    0x1E140, 0x1E2F0, 0x1E4F0, 0x1E5F1, 0x1E950, 0x1FBF0,
+]
+
+priv fn is_digit(c: std.text.Char) -> bool {
+    if !std.text.is_alphanumeric(c) { return false }
+    for z in ZEROS { if c >= z && c < z + 10 { return true } }
+    false
+}
+
+/// The characters of `text`, where a letter and its accent are one if Unicode has that (NFC).
+priv fn composed(text: str) -> str {
+    // Apart first, with the accents of a letter in a fixed order.
+    let apart: Vec<std.text.Char> = []
+    let at = 0u64
+    while at < text.len {
+        let d = std.text.decode_char(text, at)
+        at += d.len
+        let c = d.c
+        let accents: Vec<std.text.Char> = []
+        loop {
+            match std.text.decompose(c) {
+                .Some(.Pair(a, b)) => { accents.push(b); c = a }
+                .Some(.Single(a)) => c = a
+                .None => break
+            }
+        }
+        accents.push(c)
+        for n in 0..accents.len() {
+            let part = accents[accents.len() - 1 - n]
+            let class = std.text.combining_class(part)
+            let i = apart.len()
+            apart.push(part)
+            while class > 0 && i > 0 && std.text.combining_class(apart[i - 1]) > class { apart[i] = apart[i - 1]; i -= 1 }
+            apart[i] = part
+        }
+    }
+    let out: Vec<std.text.Char> = []
+    let letter: Option<u64> = .None
+    let before = 0u8
+    for c in apart {
+        let class = std.text.combining_class(c)
+        if letter is .Some(i) && (before == 0 || before < class) && std.text.compose(out[i], c) is .Some(one) { out[i] = one; continue }
+        if class == 0 { letter = .Some(out.len()) }
+        before = class
+        out.push(c)
+    }
+    let whole = ""
+    for c in out { std.text.push_char(mut whole, c) }
+    whole
+}

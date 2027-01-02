@@ -47,8 +47,8 @@ flowchart LR
 saying so: links it would drop (such as `tel:`), comments readers would see, and footnotes. Footnotes work
 since 1.1.
 
-Known limit: heading IDs keep only ASCII letters and digits. `## Héllo` gets `hllo`, and `## 世界`
-gets no ID. Our own renderer in 0.2 fixes this.
+The heading IDs of `md` keep only ASCII letters and digits. Since 1.1, a heading with others gets the
+name that GitHub makes, so `## Héllo` gets `héllo`, and `## 世界` gets `世界`.
 
 - **Objective:** page bodies become HTML.
 - **Files:** `markdown.blood`.
@@ -190,7 +190,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.15 | [Versions in the links to CSS and pictures](#changed-css-and-pictures-015), so that nobody sees an old file. Released |
 | 0.16 | Another image in dark mode, by the name of the file. Released |
 | 1.0 | "What changed" and ["Publish"](#publishing-from-the-editor-10) in [the editor](#an-editor-on-the-page-itself-10), with Git. Released |
-| 1.1 | [Footnotes](site/content/markdown.md#footnotes) in Markdown, as on GitHub. Not released yet |
+| 1.1 | [Footnotes](site/content/markdown.md#footnotes) in Markdown, and [names for headings](site/content/markdown.md#links-to-a-heading) in every script, as on GitHub. Not released yet |
 | Later | More to change in the editor: a new post, the author, settings of your own and `site.toml`. Breadcrumbs, collection schemas, MCP server |
 | Only if needed | Remembering pages between runs of `build`, extensions |
 

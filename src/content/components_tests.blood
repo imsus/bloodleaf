@@ -135,14 +135,15 @@ test "pagination links the first part, the last and those beside this one" {
 }
 
 test "the contents of a page are its headings of the chosen levels" {
-    let text = "+++\ntitle = \"Home\"\n+++\n# One\n## Coffee & tea\n### Beans\n#### Deep\n## 日本語\n"
+    let text = "+++\ntitle = \"Home\"\n+++\n# One\n## Coffee & tea\n### Beans\n#### Deep\n## 日本語\n## 🎉\n"
     provide { std.sys.MemFs } {
         assert head_of("", "<x-contents :page=\"page\" />{{ page.content }}", text, [])?.contains("""
 <nav aria-label="On this page">
   <ul>
     <li data-level="2"><a href="#coffee-tea">Coffee &amp; tea</a></li>
     <li data-level="3"><a href="#beans">Beans</a></li>
-    <li data-level="2">日本語</li>
+    <li data-level="2"><a href="#日本語">日本語</a></li>
+    <li data-level="2">🎉</li>
   </ul>
 </nav>
 """)

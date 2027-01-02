@@ -828,6 +828,10 @@ To link to it, add that name after a `#`:
 See our [opening hours](about.md#opening-hours).
 ```
 
+This works in every script, and the names are those that GitHub makes. For example, `## Où dormir ?` has the name
+`où-dormir-`, and `## 戚风蛋糕（一）` has `戚风蛋糕一`. Letters become small, each space becomes a `-`, and other characters go away. When a
+page has the same heading twice, the second name ends in `-1`.
+
 The build stops when that page has nothing with this name. An `id` in a template or in your own HTML counts
 too. Capital letters matter, as they do in browsers.
 
@@ -842,8 +846,7 @@ To keep the name, write it at the end of the heading, between `{#` and `}`:
 
 Readers don't see this part. A name can have letters, digits, `-`, `_` and `.`, and each name can be on a page only once.
 
-You also need this for headings without any letter from `a` to `z`, such as `## 日本語`, because Bloodleaf can't make a name
-from those. To show the characters `{#name}` to your readers, put them between backticks.
+You also need this for a heading without any letter or digit, such as `## 🎉`, because Bloodleaf can't make a name from that. To show the characters `{#name}` to your readers, put them between backticks.
 
 ## Notes
 
@@ -3084,7 +3087,7 @@ give one. To move the smaller headings to the right, use the level in your CSS:
 </nav>
 ```
 
-A heading without any letter from `a` to `z` or digit, such as `## 日本語`, has no `url` until you
+A heading without any letter or digit, such as `## 🎉`, has no `url` until you
 [give it a name](markdown.md#naming-a-heading-yourself).
 
 ## Giving them a style

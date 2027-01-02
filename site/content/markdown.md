@@ -64,6 +64,10 @@ To link to it, add that name after a `#`:
 See our [opening hours](about.md#opening-hours).
 ```
 
+[Since v1.1.0] This works in every script, and the names are those that GitHub makes. For example, `## Où dormir ?` has the name
+`où-dormir-`, and `## 戚风蛋糕（一）` has `戚风蛋糕一`. Letters become small, each space becomes a `-`, and other characters go away. When a
+page has the same heading twice, the second name ends in `-1`.
+
 [Since v0.6.0] The build stops when that page has nothing with this name. An `id` in a template or in your own HTML counts
 too. Capital letters matter, as they do in browsers.
 
@@ -78,8 +82,7 @@ When you change the text of a heading, its name changes too, and links from othe
 
 Readers don't see this part. A name can have letters, digits, `-`, `_` and `.`, and each name can be on a page only once.
 
-You also need this for headings without any letter from `a` to `z`, such as `## 日本語`, because Bloodleaf can't make a name
-from those. To show the characters `{#name}` to your readers, put them between backticks.
+You also need this for a heading without any letter or digit, such as `## 🎉`, because Bloodleaf can't make a name from that. To show the characters `{#name}` to your readers, put them between backticks.
 
 ## Notes
 

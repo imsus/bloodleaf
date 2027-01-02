@@ -15,9 +15,9 @@ test "raw HTML passes only when allowed" {
 }
 
 /// Known limit of `md`. If this fails after an upgrade, update the docs: it got better.
-test "headings in other scripts get no ID" {
-    assert render_markdown("## 世界", false, note_words()).text == "<h2>世界</h2>\n"
-    assert render_markdown("## Héllo", false, note_words()).text == "<h2 id=\"hllo\">Héllo</h2>\n"
+test "headings in other scripts get a name too" {
+    assert render_markdown("## 世界", false, note_words()).text == "<h2 id=\"世界\">世界</h2>\n"
+    assert render_markdown("## Héllo", false, note_words()).text == "<h2 id=\"héllo\">Héllo</h2>\n"
 }
 
 priv fn found(body: str, unsafe_html: bool) -> str {

@@ -78,7 +78,7 @@ test "templates can list the headings of a page" {
         std.test.assert_eq("build", built(false), "")
         let page = page_of("/")?
         let made = page.split("<h1")[0].clone()
-        std.test.assert_eq("headings", made, "[1 A b &amp; &lt;c&gt; #a-b-c][2 Two #t][3 日本 none][2 Raw — one none][2 In #in]<a href=\"#t\">Two</a><a href=\"/\">Raw — one</a><a href=\"#in\">In</a>")
+        std.test.assert_eq("headings", made, "[1 A b &amp; &lt;c&gt; #a-b-c][2 Two #t][3 日本 #日本][2 Raw — one none][2 In #in]<a href=\"#t\">Two</a><a href=\"/\">Raw — one</a><a href=\"#in\">In</a>")
         std.test.assert_eq("tag", page_of("/tags/x/")?, "0")
     }
 }

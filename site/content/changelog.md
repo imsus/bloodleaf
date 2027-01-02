@@ -16,12 +16,18 @@ Not released yet
 - **Footnotes in Markdown:** write `[^1]` in the text, and `[^1]: the note` on a line of its own, as on GitHub. Bloodleaf numbers them, puts
   them at the end of the page, and links both ways. The build stops when a note is missing, or when nothing uses it. See
   [Footnotes](markdown.md#footnotes).
+- **Names for headings in every script.** `## 戚风蛋糕` now has the name `戚风蛋糕`, and `## Héllo` has `héllo`, so you can link to them. Until
+  now, only the letters from `a` to `z` and digits counted. See
+  [Linking to a heading](markdown.md#links-to-a-heading).
 - **Leave a page out of the sitemap.** Set `sitemap = false` at the top of a page that isn't useful in search results. See
   [Leaving a page out of the sitemap](settings.md#leaving-a-page-out-of-the-sitemap).
 - **Describe the image in a link preview.** `<x-head>` now also writes the description and the size of the image, from `image_alt`,
   `image_width` and `image_height`. See [Describing the image](components.md#describing-the-image).
 - **A guide for moving from Jekyll**, with a script that copies your posts and keeps their addresses. See
   [Moving from Jekyll](jekyll.md).
+
+> **When you update:** names of headings such as `hllo` become `héllo`. The build points at each link inside your site that needs a change.
+> For links from other sites, you can keep the old name with `## Héllo {#hllo}`. Headings with only the letters from `a` to `z` keep their name.
 
 ## 1.0.1 {#v1.0.1}
 

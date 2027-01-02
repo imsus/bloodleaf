@@ -1,6 +1,6 @@
 /// Markdown to HTML. Nothing else in Bloodleaf calls `md`.
 ///
-/// GFM, with an ID on each heading. Limit of `md` 0.0.30: heading IDs keep only ASCII letters and digits, so a heading in another script only gets the ID that the page gives it.
+/// GFM, with an ID on each heading. Those of `md` 0.0.30 keep only ASCII letters and digits, so `heading_names.blood` makes the others.
 namespace bloodleaf
 
 /// Text that is ready to go into a page without escaping.
@@ -13,37 +13,46 @@ priv fn render_markdown(body: str, unsafe_html: bool, words: Vec<str>, page: str
     let options = md.Options.gfm()
     options.heading_ids = true
     options.unsafe_html = unsafe_html
-    let own = our_syntax(body, unsafe_html)
+    let own = our_syntax(body, unsafe_html, true)
     if own.is_empty() { return Html { text: md.to_html_with(body, options) } }
     let html = md.to_html_with(with_marks(body, own), options)
-    let html = with_toggles(with_notes(with_ids(html, own.names), own.notes, words), own.toggles)
+    let html = with_ids(html, own.names)
+    if !own.headings.is_empty() { html = with_heading_names(html) }
+    let html = with_toggles(with_notes(html, own.notes, words), own.toggles)
     Html { text: with_footnotes(with_captions(html, own.captions), own.footnotes, page) }
 }
 
 /// What Bloodleaf reads itself, because `md` doesn't know it. From top to bottom.
-priv struct OurSyntax { names: Vec<HeadingName>, notes: Vec<NoteMark>, captions: Vec<Caption>, toggles: Toggles, footnotes: Footnotes }
+priv struct OurSyntax {
+    names: Vec<HeadingName>,
+    /// Where the text of a heading starts that may have letters outside ASCII, and has no own name.
+    headings: Vec<u64>,
+    notes: Vec<NoteMark>, captions: Vec<Caption>, toggles: Toggles, footnotes: Footnotes,
+}
 
-pub fn OurSyntax.is_empty(o: OurSyntax) -> bool { o.names.is_empty() && o.notes.is_empty() && o.captions.is_empty() && o.toggles.blocks.is_empty() && o.footnotes.is_empty() }
+pub fn OurSyntax.is_empty(o: OurSyntax) -> bool { o.names.is_empty() && o.headings.is_empty() && o.notes.is_empty() && o.captions.is_empty() && o.toggles.blocks.is_empty() && o.footnotes.is_empty() }
 
-/// With `unsafe_html`, toggles are HTML like any other.
-priv fn our_syntax(body: str, unsafe_html: bool) -> OurSyntax {
+/// With `unsafe_html`, toggles are HTML like any other. `headings` are only there with `name_headings`.
+priv fn our_syntax(body: str, unsafe_html: bool, name_headings: bool = false) -> OurSyntax {
     let footnotes = footnotes_in(body, unsafe_html)
-    let out = if footnotes.is_empty() { other_syntax(body, unsafe_html) } else { other_syntax(footnotes.covered(body), unsafe_html) }
+    let out = if footnotes.is_empty() { other_syntax(body, unsafe_html, name_headings) } else { other_syntax(footnotes.covered(body), unsafe_html, name_headings) }
     out.footnotes = footnotes
     out
 }
 
-priv fn other_syntax(body: str, unsafe_html: bool) -> OurSyntax {
-    let out = OurSyntax { names: [], notes: [], captions: [], toggles: Toggles.new(), footnotes: Footnotes.new() }
+priv fn other_syntax(body: str, unsafe_html: bool, name_headings: bool) -> OurSyntax {
+    let out = OurSyntax { names: [], headings: [], notes: [], captions: [], toggles: Toggles.new(), footnotes: Footnotes.new() }
     let toggles = !unsafe_html && body.contains("details>")
-    if !toggles && !body.contains("{#") && !body.contains("[!") && !body.contains("![") { return out }
+    let others = name_headings && may_name_headings(body)
+    if !others && !toggles && !body.contains("{#") && !body.contains("[!") && !body.contains("![") { return out }
     let quoted = false
     md.parse_events(body, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             let at = batch.sources[i]
             if toggles { Toggles.pass(mut out.toggles, batch.events[i]) }
             match batch.events[i] {
-                .Heading { .. } => if name_in(body[at.start..at.end]) is .Some(n) { out.names.push(HeadingName { name: n.name.clone(), start: at.start + n.start, end: at.start + n.end }) }
+                .Heading { text, .. } => if name_in(body[at.start..at.end]) is .Some(n) { out.names.push(HeadingName { name: n.name.clone(), start: at.start + n.start, end: at.start + n.end }) }
+                    else if others && has_other_letter(body[at.start..at.end]) { out.headings.push(batch.source_span(text).start) }
                 .Para { text, .. } => {
                     let from = text.start
                     if quoted {

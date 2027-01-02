@@ -114,7 +114,7 @@ The headings of a page, as links.
 | `label` | `On this page`, for screen readers |
 | `from`, `to` | `2` and `3`: the levels of the headings to show |
 
-A heading without an address, such as `## 日本語` without a name of its own, is there as text. It is one flat list, and CSS can indent `[data-level="3"]`. Lists inside lists go wrong when a page skips a level.
+A heading without an address, such as `## 🎉` without a name of its own, is there as text. It is one flat list, and CSS can indent `[data-level="3"]`. Lists inside lists go wrong when a page skips a level.
 
 ## Notes in Markdown
 

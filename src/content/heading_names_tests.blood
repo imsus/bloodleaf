@@ -1,0 +1,151 @@
+namespace bloodleaf
+
+priv fn named_headings(body: str) -> str { render_markdown(body, false, note_words(), "/a/").text.trim_end().clone() }
+
+/// The names in some HTML, from top to bottom.
+priv fn ids_in(html: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for h in headings_in(html) { out.push((h.name ?? "none").clone()) }
+    out
+}
+
+priv fn ids_of(body: str) -> str { std.text.join(ids_in(named_headings(body)), " ") }
+
+priv fn old_html(body: str, unsafe_html: bool) -> str { md.to_html_with(body, md.Options { flavor: .Gfm, heading_ids: true, unsafe_html }) }
+
+test "a heading in any script gets the name that GitHub gives it" {
+    for c in [
+        ("戚风蛋糕", "戚风蛋糕"), ("Héllo Wörld", "héllo-wörld"), ("Привет non-latin 你好", "привет-non-latin-你好"), ("ΟΔΟΣ", "οδοσ"),
+        // Each space and each dash stays.
+        ("Day01 - 初识Python", "day01---初识python"), ("日本 – 東京", "日本--東京"), ("日本  two", "日本--two"), ("💡 系统设计", "-系统设计"), ("é ！ ", "é-"),
+        ("5 终极恩惠（1995—2010年）", "5-终极恩惠19952010年"), ("戚风，蛋糕：（一）「二」", "戚风蛋糕一二"), ("é_è x^2", "é_è-x2"),
+        ("Où dormir ?", "où-dormir-"), ("٣ ५ ７", "٣-५-７"), ("é² ½ ① Ⅷ", "é---ⅷ"), ("می‌خواهم", "میخواهم"), ("हिन्दी", "हिन्दी"), ("한국어", "한국어"), ("𝟗 𞥐", "𝟗-𞥐"),
+        ("é　è\u{A0}ê", "éèê"), ("é\tè", "é-è"),
+        // Not as on GitHub.
+        ("❤️ 赞助者", "-赞助者"), ("İstanbul", "istanbul"),
+    ] { std.test.assert_eq(c.0, ids_of("## ${c.0}\n"), c.1) }
+}
+
+test "a heading with only ASCII letters keeps its name" {
+    for c in [
+        ("## Fish — chips", "fish-chips"), ("## “Don’t” – 5½ €", "dont-5"), ("## ⚙️ Settings", "settings"), ("## x² ① …", "x"), ("## 🎉", "none"), ("## A &amp; B &copy;", "a-amp-b-copy"),
+        ("## [Fish](/戚风)", "fish"), ("## ![戚风](a.png)", "apng"),
+        // Also when others are there. These were always `hllo-1` and `5-1`.
+        ("## Héllo\n\n## Hllo\n\n## 5 é\n\n## 5\n\n## 日本 a\n\n## A", "héllo hllo-1 5-é 5-1 日本-a a-1"),
+    ] { std.test.assert_eq(c.0, ids_of("${c.0}\n"), c.1) }
+}
+
+test "every kind of heading gets its name, and its text stays" {
+    for c in [
+        ("É *a*\nb\n===", "<h1 id=\"é-a-b\">É <em>a</em>\nb</h1>"), ("## É ##", "<h2 id=\"é\">É</h2>"), ("## É#", "<h2 id=\"é\">É#</h2>"),
+        ("> ## É", "<blockquote>\n<h2 id=\"é\">É</h2>\n</blockquote>"), ("> É\n> ---", "<blockquote>\n<h2 id=\"é\">É</h2>\n</blockquote>"),
+        ("1. # É", "<ol>\n<li>\n<h1 id=\"é\">É</h1>\n</li>\n</ol>"), ("- a\n\n  É\n  ---", "<ul>\n<li>\n<p>a</p>\n<h2 id=\"é\">É</h2>\n</li>\n</ul>"),
+        ("## _É_ `c < É` **[l](/x)**", "<h2 id=\"é-c--é-l\"><em>É</em> <code>c &lt; É</code> <strong><a href=\"/x\">l</a></strong></h2>"),
+        ("## ![日本](a.png) é", "<h2 id=\"-é\"><img src=\"a.png\" alt=\"日本\" /> é</h2>"), ("## &eacute;t&eacute; &amp;", "<h2 id=\"été-\">été &amp;</h2>"),
+        ("## É\r\n\r\nx", "<h2 id=\"é\">É</h2>\n<p>x</p>"), ("É\r\n---\r\n", "<h2 id=\"é\">É</h2>"), ("a\r## É\rb", "<p>a</p>\n<h2 id=\"é\">É</h2>\n<p>b</p>"),
+        ("## É {#own}", "<h2 id=\"own\">É</h2>"), ("```\n# é\n```\n\né\n\n---", "<pre><code># é\n</code></pre>\n<p>é</p>\n<hr />"),
+    ] { std.test.assert_eq(c.0, named_headings("${c.0}\n"), c.1) }
+    std.test.assert_eq("footnote", ids_of("## [^1]日本[^1]\n\n## é[^x]\n\n[^1]: a\n"), "日本 éx")
+    std.test.assert_eq("toggle and note", ids_of("> [!NOTE]\n> ## É\n\n<details><summary>s</summary>\n\n## É\n\n</details>\n"), "é é-1")
+}
+
+test "a name is there once, whatever the page has" {
+    for c in [
+        ("## 日本\n\n## 日本\n\n## 日本", "日本 日本-1 日本-2"), ("## 日本\n\n## 日本-1\n\n## 日本", "日本 日本-1 日本-2"), ("## 日本\n\n## 日本\n\n## 日本-1", "日本 日本-1 日本-1-1"),
+        ("## 日本\n\n## b {#日本}\n\n## c {#日本-1}", "日本-2 日本 日本-1"), ("## İx\n\n## ix", "ix-1 ix"),
+    ] { std.test.assert_eq(c.0, ids_of("${c.0}\n"), c.1) }
+    let html = render_markdown("<h2>日本</h2>\n\n<p id=\"é\">x</p>\n\n<h2 id='x'>É</h2>\n\n## É\n\n## <b>日本</b> <!-- é --> <h2>\n", true, note_words()).text
+    std.test.assert_eq("html", html, "<h2>日本</h2>\n<p id=\"é\">x</p>\n<h2 id='x'>É</h2>\n<h2 id=\"é-1\">É</h2>\n<h2 id=\"日本--\"><b>日本</b> <!-- é --> <h2></h2>\n")
+}
+
+test "a letter with its accent is one character in a name" {
+    for c in [
+        ("Cafe\u{301}", "café"), ("a\u{323}\u{302}é", "ậé"), ("a\u{302}\u{323}é", "ậé"), ("\u{1112}\u{1161}\u{11AB}", "한"), ("\u{1100}\u{1161}", "가"),
+        ("\u{212B}", "å"), ("\u{1E69}", "ṩ"), ("s\u{307}\u{323}", "ṩ"), ("\u{F9D0}", "類"), ("\u{958}", "\u{915}\u{93C}"), ("é\u{304}\u{304}", "é\u{304}\u{304}"),
+    ] { std.test.assert_eq(c.0, ids_of("# ${c.0}\n"), c.1) }
+    // The letters themselves are ASCII.
+    std.test.assert_eq("bar", ids_of("# x\u{304}\n"), "x")
+}
+
+test "links, lists of headings and messages know the names" {
+    provide { std.sys.MemFs } {
+        let links = "[a](#戚风蛋糕) [b](#%E6%88%9A%E9%A3%8E%E8%9B%8B%E7%B3%95) [c](b.md#h%C3%A9llo) [d](b.md#héllo)"
+        example([
+            ("site.toml", "title = \"S\"\naddress = \"https://e.id\"\n[markdown]\ncopies = true\n"),
+            ("templates/page.html", "@foreach(page.headings as h)[{{ h.title }} {{ h.url ?? 'none' }}]@endforeach<x-contents :page=\"page\" />{{ page.content }}"),
+            ("content/blog/index.md", "+++\ntitle = \"Blog\"\nfeed = \"All\"\n+++\n"),
+            ("content/blog/a.md", "+++\ntitle = \"A\"\ndate = 2027-01-01\n+++\n## 戚风蛋糕[^1]\n\n$links\n\n## 🎉\n\n[^1]: x\n"), ("content/blog/b.md", "+++\ntitle = \"B\"\ndate = 2027-01-01\n+++\n## He\u{301}llo\n"),
+        ])?
+        std.test.assert_eq("build", built(false), "")
+        let page = page_of("/blog/a/")?
+        assert page.starts_with("[戚风蛋糕 #戚风蛋糕][🎉 none]") && page.contains("<a href=\"#戚风蛋糕\">戚风蛋糕</a>")
+        assert std.sys.Fs.read_text("site/public/blog/feed.xml")?.contains("&lt;h2 id=&quot;戚风蛋糕&quot;&gt;")
+        assert std.sys.Fs.read_text("site/public/blog/a/index.md")?.contains("## 戚风蛋糕[^1]\n")
+        let before = shown("site/public")?
+        assert built(false) == "" && shown("site/public")? == before
+        // The name until 1.1.0.
+        std.sys.write_text("site/content/blog/a.md", "+++\ntitle = \"A\"\n+++\n[a](b.md#hllo)\n")?
+        let problem = built(false)
+        assert problem.contains("[link-no-heading]") && problem.contains("#héllo")
+        // With the accent apart, a browser wouldn't find it.
+        std.sys.write_text("site/content/blog/a.md", "+++\ntitle = \"A\"\n+++\n[a](b.md#he\u{301}llo)\n")?
+        assert built(false).contains("fix: write `#héllo`. It looks the same, but")
+    }
+    provide { std.sys.MemFs } {
+        // Nobody gave these a name, so nothing is taken.
+        assert left_over("## 日本\n\n## 日本\n\n## É {#日本}\n", "")? == ""
+    }
+}
+
+test "the editor and trace know headings in every script" {
+    let file = "+++\ntitle = \"A\"\n+++\n\n## 日本\n\nWords\n\nÉ\n---\n\n## 日本\n"
+    std.test.assert_eq("first", changed_to(file, "0", "## 東京"), file.replace("## 日本\n\nWords", "## 東京\n\nWords"))
+    std.test.assert_eq("text", changed_to(file, "1", "Two"), file.replace("Words", "Two"))
+    let body = file.split_once("+++\n\n")?.after.clone()
+    let made = editable_html("a.md", body, false, note_words())
+    for i in 0..4 { made = made.replace(" data-bloodleaf=\"a.md $i\"", "") }
+    std.test.assert_eq("html", made, markdown_html(body, false, note_words()))
+    provide { std.sys.MemFs } {
+        traceable([("content/index.md", file)])?
+        std.test.assert_eq("trace", places_of("/", "Words"), "templates/page.html:8 content/index.md:7")
+        std.test.assert_eq("heading", places_of("/", "É"), "templates/page.html:8 content/index.md:9")
+    }
+}
+
+test "only a page with such a heading is read again" {
+    for body in ["# A — b\n\nDon’t “é” — é\n\n- é\n\n---\n", "é\n\n## Fish – chips…\n", "é # é\n\n| é |\n|---|\n", "x^2 &amp; é"] { std.test.assert_eq(body, may_name_headings(body), false) }
+}
+
+priv const HEADING_PIECES: [str; 40] = [
+    "## ", "# ", "\n\n## ", "\n", "\n", "\n\n", "\r\n", "\r", "---\n", "\n===\n", "- ", "1. ", "> ", "    ", "\t", " ", "é", "日本", "日本", "Hllo", "Héllo", "e\u{301}", "5", "-1", "—", "’", "½", "❤️", "`", "*", "_",
+    "[a](/é)", "![é](/b)", "[^1]", "\n\n[^1]: é", "&eacute;", "\\", "<b>", "<h2>é", " ##",
+]
+
+test "headings with names change nothing else, whatever is around them" {
+    verify.property(seed: 2043, trials: 6_000) { mut t =>
+        let body = ""
+        for _ in 0..t.pick(20) { body.push(HEADING_PIECES[t.pick(40)]) }
+        let open = t.pick(2) == 0
+        let html = render_markdown(body, open, note_words(), "/a/").text
+        if html.contains(HEADING_MARK) { return false }
+        // None is missed. In HTML that is allowed, a heading can be a raw one.
+        if !open { for h in headings_in(html) { if name_from(h.title) is .Some(_) && is_ascii(h.name ?? "none") { return false } } }
+        // Names that we made are there once.
+        let ids = ids_in(html)
+        for i in 0..ids.len() { for j in 0..i { if ids[i] == ids[j] && ids[i] != "none" { return false } } }
+        if body.contains("[^1]") { return true }
+        // Without our names, this is what `md` makes of it.
+        let old = old_html(body, open)
+        if without_ids(html).replace("<h1>", "").replace("<h2>", "") != without_ids(old).replace("<h1>", "").replace("<h2>", "") { return false }
+        let (new, was) = (headings_in(html), headings_in(old))
+        for i in 0..new.len() {
+            let name = new[i].name ?? "none"
+            if is_ascii(name) && name != (was[i].name ?? "none") { return false }
+            // A raw `<h2>` gets none.
+            if was[i].name is .None && name != "none" && name_from(new[i].title) is .None { return false }
+        }
+        true
+    }
+}
+
+priv fn is_ascii(text: str) -> bool { let b: [u8] = text; b.all({ c => c < 0x80 }) }

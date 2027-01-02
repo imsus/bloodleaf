@@ -36,11 +36,16 @@ priv fn lost_place(mut p: Places, dest: str, to: Option<str>, url: str, outputs:
     if names.contains(name) || names.contains(raw) { return .None }
     let options: Vec<str> = []
     for n in names { options.push("#$n") }
+    let message = "`$dest` leads to the top of the page, because nothing there has the name `$name`"
+    for n in names {
+        if composed(n) != composed(name) { continue }
+        return .Some(Astray { key: if own { "#$name" } else { key }, message, fix: "write `#$n`. It looks the same, but in only one of them an accent is a character of its own" })
+    }
     let give = if is_url_part(name) { "end a heading there with `{#$name}`" } else { "correct the name" }
     let near = template.did_you_mean("#$name", options, "")
     .Some(Astray {
         key: if own { "#$name" } else { key },
-        message: "`$dest` leads to the top of the page, because nothing there has the name `$name`",
+        message,
         fix: if near.is_empty() { if is_url_part(name) { "correct the name, or $give" } else { give } } else { "$near If not, $give" },
     })
 }

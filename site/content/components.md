@@ -119,7 +119,7 @@ give one. To move the smaller headings to the right, use the level in your CSS:
 </nav>
 ```
 
-A heading without any letter from `a` to `z` or digit, such as `## 日本語`, has no `url` until you
+A heading without any letter or digit, such as `## 🎉`, has no `url` until you
 [give it a name](markdown.md#naming-a-heading-yourself).
 
 ## Giving them a style

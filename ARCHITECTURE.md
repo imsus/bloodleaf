@@ -68,6 +68,7 @@ add paperwork: `template/` is one because it knows nothing about sites.
 | `settings.blood` | The settings at the top of a page: finds them, and reads tags, old addresses and evidence | none |
 | `markdown.blood` | The only file that calls `md` | none |
 | `headings.blood` | Gives a heading the name in `{#name}`. `markdown.blood` calls it before and after `md`. Lists them for `page.headings` | none |
+| `heading_names.blood` | Gives a heading with letters outside ASCII the name that GitHub makes. `markdown.blood` calls it before and after `md` | none |
 | `notes.blood` | Turns a quote that starts with `[!NOTE]` into a note. `markdown.blood` calls it before and after `md` | none |
 | `footnotes.blood` | Finds `[^1]` and `[^1]: the note`, and every mistake in them. Moves the notes to a list at the end. `markdown.blood` calls it before and after `md` | none |
 | `dark.blood` | Finds pictures for dark mode, and adds them to images in Markdown | none |
