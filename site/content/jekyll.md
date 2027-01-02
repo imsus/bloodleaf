@@ -73,6 +73,7 @@ You see each problem with its file and line. These are the most common ones afte
   [a setting and a template](markdown.md#embedding-a-video).
 - **`leftover-code`**: a post has Liquid that the script doesn't know, such as `{% include video.html %}`. Write what it stands for.
 - **`footnote-unsupported`**: a [footnote](markdown.md#footnotes) has more than one paragraph, or is in a list. Other footnotes work as they are.
+- **`link-missing` for `/about/`**: the menu of the new site still has its example pages. Change it under `[[extra.menu]]` in `site.toml`.
 - **`link-missing`**: a page or an image isn't there. It may have been missing on your old site too.
 
 ## Rewriting the templates

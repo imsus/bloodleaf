@@ -43,8 +43,13 @@ url = "/jekyll/"
 group = "Getting started"
 
 [[extra.menu]]
-name = "Bloodleaf and Hugo"
+name = "Moving from Hugo"
 url = "/hugo/"
+group = "Getting started"
+
+[[extra.menu]]
+name = "Bloodleaf and Hugo"
+url = "/bloodleaf-vs-hugo/"
 group = "Getting started"
 
 [[extra.menu]]

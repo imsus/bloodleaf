@@ -23,8 +23,8 @@ Not released yet
   [Leaving a page out of the sitemap](settings.md#leaving-a-page-out-of-the-sitemap).
 - **Describe the image in a link preview.** `<x-head>` now also writes the description and the size of the image, from `image_alt`,
   `image_width` and `image_height`. See [Describing the image](components.md#describing-the-image).
-- **A guide for moving from Jekyll**, with a script that copies your posts and keeps their addresses. See
-  [Moving from Jekyll](jekyll.md).
+- **Guides for moving from Jekyll and Hugo**, with scripts that copy your pages and keep their addresses. See
+  [Moving from Jekyll](jekyll.md) and [Moving from Hugo](hugo.md).
 
 > **When you update:** names of headings such as `hllo` become `héllo`. The build points at each link inside your site that needs a change.
 > For links from other sites, you can keep the old name with `## Héllo {#hllo}`. Headings with only the letters from `a` to `z` keep their name.

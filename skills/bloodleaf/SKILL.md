@@ -15,6 +15,7 @@ in the program and matches the installed version:
 | Change `site.toml` | `bloodleaf docs settings` |
 | Bring a site from another generator, or write settings in YAML | `bloodleaf docs migrate` |
 | Bring a site from Jekyll | `bloodleaf docs jekyll` |
+| Bring a site from Hugo | `bloodleaf docs hugo` |
 | Add, move or rename a page, or change its settings | `bloodleaf docs pages` |
 | Write links, headings, code or HTML in a page | `bloodleaf docs markdown` |
 | See everything Markdown can do, with the result | `bloodleaf docs examples` |

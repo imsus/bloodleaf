@@ -1,90 +1,123 @@
 +++
-title = "Bloodleaf and Hugo"
+title = "Moving from Hugo"
 
 [extra]
-description = "What Bloodleaf and Hugo do with the same mistakes, which one is faster, and when Hugo is the better choice."
-search_title = "Bloodleaf vs Hugo: which one fits your site"
+description = "Copy your pages from Hugo with a script, rewrite the templates, and keep every address."
+search_title = "Move a Hugo site to Bloodleaf"
 +++
 
 ## Introduction
 
-Bloodleaf and Hugo both turn Markdown into plain HTML, and both are one program without other things to install. Hugo does much more.
-Bloodleaf does less, and checks more of it: it stops at mistakes that Hugo publishes, and shows what an edit changes on your site.
+A Hugo site has three parts that move in different ways. A script copies your pages, with the images next to them. Files in `static/`
+move as they are. The templates are what you write again, because Bloodleaf can't use those of Hugo, and has no themes.
 
-We make Bloodleaf, so we tested both instead of asking you to believe us. The tests are from January 2, 2027, with Hugo 0.174.0 and its
-default settings.
+We tried the script on three real sites, and compared the addresses with those that Hugo makes. The largest has 2,010 pages, and all of
+them kept their address. If you are still choosing, read [Bloodleaf and Hugo](https://bloodleaf.imsus.dev/bloodleaf-vs-hugo/) first.
 
-## When Hugo is the better choice
+## Copying your pages
 
-Choose Hugo if you need one of these, because Bloodleaf doesn't have them:
+[Make a new site](start.md#make-a-site) next to the old one, and remove its example pages. The script needs Python 3, and the `hugo` that
+builds your old site, because it asks Hugo for the address of each page. Here the old site is in the folder `old-site`:
 
-- **A ready-made theme.** Hugo has hundreds. In Bloodleaf, you start from one plain site and write your own templates.
-- **Windows, or a Mac with an Intel processor.** Bloodleaf runs on Linux, and on a Mac with Apple silicon.
-- **Changing images, Sass, Tailwind or TypeScript** while your site is built. Bloodleaf copies files as they are.
-- **Math** in Markdown.
-- **Pages made from data**, such as one page for each line in a CSV file.
-- **A tool with a long history.** Hugo has over 90,000 stars on GitHub, and many people who can answer your question. Bloodleaf is
-  new, and few people use it.
-
-## When Bloodleaf is the better choice
-
-Bloodleaf fits a blog, documentation or a small website, when:
-
-- you edit it with [AI agents](agents.md), and want to see what they did before it is online
-- you want a broken link or a typo to stop the build, without setting that up
-- you like to write your own HTML, and want [templates](templates.md) that are close to it
-
-## The same mistakes in both
-
-We made ten mistakes, one at a time, in the same small site. This is what you find out when you build it:
-
-| Mistake | Hugo | Bloodleaf |
-| --- | --- | --- |
-| A link to a page that isn't there | Published | Stops |
-| A link to a heading that isn't there | Published | Stops |
-| An image that isn't there | Published | Stops |
-| A broken link in a template | Published | Stops |
-| A typo in a setting of a page, such as `drfat: true` | Published | Stops |
-| A typo in the name of your own setting, in a template | Published, with nothing in that place | Stops |
-| HTML in Markdown, when it isn't allowed | Published without the tags, with a warning | Stops |
-| `<script>` in Markdown, when it isn't allowed | Published without the script, with a warning | Stops |
-| A typo in a built-in name, such as `.Titel` | Stops | Stops |
-| A broken link with `relref`, which only Hugo has | Stops | - |
-
-For example, this is what Bloodleaf says about that typo in a template:
-
-```text
-templates/page.html:2:18: there is no `descripton` in this (on the page content/about.md and 1 more) [template-name]
-  fix: did you mean `description`?
+```sh
+bloodleaf new my-site
+rm -r my-site/content/*
+curl -fsSLO https://bloodleaf.imsus.dev/hugo.py
+python3 hugo.py old-site my-site
 ```
 
-Hugo can be stricter than this. If you write your links with `relref`, it stops when a page is missing. You can also write a
-[link render hook](https://gohugo.io/render-hooks/links/) that checks each link, or run a separate link checker on the finished site.
-In Bloodleaf, you don't have to set anything up.
+It only reads your old site. It never replaces a file, and tells you when it leaves one out. For each page, the script:
 
-## Seeing what an edit changes
+- puts the file where its address stays the same, also with `permalinks`, `slug` or `url`
+- turns settings in TOML, YAML or JSON into YAML, and puts your own under `extra`
+- makes a draft of a page that Hugo wouldn't publish today, because its date is in the future or it has expired
+- replaces `ref`, `relref`, `figure` and `highlight` with plain Markdown
+- copies the images of a page bundle to the same address in `static/`
 
-A change to one template can change every page. To see what your work does to the finished site, run `bloodleaf diff`. It compares
-the pages with those of your last commit, and names the file behind each change. [Reviewing changes](review.md) has examples.
+For example, with `permalinks` that have the year and the month, a page ends up in `content/2026/05/hello.md`. An address that ends in
+`.html` can't stay, so it becomes an [alias](pages.md#old-addresses), which sends visitors on.
 
-Hugo has no command for this. You can build the site twice and compare the two folders yourself.
+### Copying other files
 
-## Speed
+Everything in `static/` keeps its place:
 
-Both are fast. With 1,000 posts, we measured these times in seconds, with Hugo 0.173.2 on a Mac with an M2:
+```sh
+cp -R old-site/static/ my-site/static/
+```
 
-| | Bloodleaf | Hugo |
-| --- | --- | --- |
-| A new site | 0.18 | 0.20 |
-| After one edit | 0.11 | 0.17 |
+Files in `assets/` are different, because Hugo changes those while it builds. Put the finished files in `static/`. You find them in the
+`public/` of your old site.
 
-You won't notice this difference, so don't choose by speed. [The whole benchmark](https://github.com/imsus/bloodleaf/blob/main/docs/BENCHMARK.md)
-has the limits of this test, and a script to do it again.
+## Fixing what is left
 
-## Moving from Hugo
+Now let Bloodleaf look at everything:
 
-Most of your Markdown can stay as it is, with settings in TOML or YAML. The templates are what you write again, because Bloodleaf
-doesn't read those of Hugo. Shortcodes such as `{{< figure >}}` need another way too, and `bloodleaf check` shows where they are.
+```sh
+cd my-site
+bloodleaf check
+```
 
-Start with [Moving to Bloodleaf](migrate.md). If something on this page is wrong or out of date,
-[tell us](https://github.com/imsus/bloodleaf/issues), and we will correct it.
+You see each problem with its file and line. These are the most common ones after a move:
+
+- **`leftover-code`**: a page has a shortcode that the script doesn't know, such as `{{< youtube >}}`. Put a video in
+  [a setting and a template](markdown.md#embedding-a-video), and write the others in Markdown.
+- **`html-blocked`**: there is HTML in a page. If you trust everyone who writes for your site, [allow HTML](markdown.md#html). Tags such as
+  `<iframe>` and `<script>` never work in Markdown, so they belong in a template.
+- **`link-missing` for `/about/`**: the menu of the new site still has its example pages. Change it under `[[extra.menu]]` in `site.toml`.
+- **`link-missing`**: a page or an image isn't there. Hugo doesn't report this by itself, so the link may have been broken for years.
+- **`link-no-heading`**: the page is there, and the heading isn't. Hugo and Bloodleaf don't always give a heading the same name. You can
+  [name it yourself](markdown.md#naming-a-heading-yourself).
+
+## Rewriting the templates
+
+Your new site already has templates that work, so you can change those step by step. For example, this is a list of posts in Hugo:
+
+```go-html-template
+{{ range where .Site.RegularPages "Section" "blog" }}
+  <a href="{{ .RelPermalink }}">{{ .Title }}</a> {{ .Date.Format "2 January 2006" }}
+{{ end }}
+```
+
+And this is a list of every page with a date in Bloodleaf, in any folder:
+
+```html
+@foreach(site.pages.whereNotNull('date') as post)
+  <a href="{{ post.url }}">{{ post.title }}</a> {{ post.date.date('j F Y') }}
+@endforeach
+```
+
+| Hugo | Bloodleaf |
+| --- | --- |
+| `{{ block "main" . }}` | [`@yield('main')`](layouts.md) |
+| `{{ define "main" }}` | [`@section('main')`](layouts.md) |
+| `{{ partial "card.html" . }}` | [`<x-card />`](layouts.md#components) |
+| `{{ with .Params.image }}` | `@isset(page.extra.image)` |
+| `{{ .Content }}` | `{{ page.content }}` |
+| `{{ .Params.author }}` | `{{ page.extra.author }}` |
+| `{{ .Site.Params.description }}` | `{{ site.extra.description }}` |
+| `.TableOfContents` | [`<x-contents :page="page" />`](components.md#contents) |
+| `i18n "more"` | [Words in a template](languages.md) |
+
+The list of a folder is its `index.md`, and not `_index.md`. The script renames those.
+
+## Keeping your feed
+
+Hugo's feed for the whole site is at `/index.xml`, and a feed in Bloodleaf is at `/feed.xml`. So readers of your old feed need a redirect
+from one to the other, [at your host](deploy.md). To make the new feed, say what it is about in `content/index.md`:
+
+```yaml
+feed: What I see at the pond, about once a month.
+```
+
+## Checking your addresses
+
+Before you publish, compare the new site with the sitemap of the old one. This lists every address that would be lost:
+
+```sh
+bloodleaf build
+curl -fsS https://pond.example/sitemap.xml | grep -o '<loc>[^<]*' | sed 's|<loc>https*://[^/]*||' |
+  while read -r page; do [ -e "public$page" ] || echo "missing: $page"; done
+```
+
+Pages such as `/categories/` may be in this list, because Bloodleaf only makes pages for [tags](tags.md). Add another missing address to the
+`aliases` of the page that replaces it. Then [put your site online](deploy.md).

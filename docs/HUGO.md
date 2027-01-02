@@ -1,6 +1,6 @@
 # Bloodleaf and Hugo, the same mistakes
 
-The evidence for [the comparison page](../site/content/hugo.md). Tested on 2027-01-02 with Hugo 0.174.0, the newest release, and
+The evidence for [the comparison page](../site/content/bloodleaf-vs-hugo.md). Tested on 2027-01-02 with Hugo 0.174.0, the newest release, and
 Bloodleaf just after 1.0.1. Both had the default settings and the same site of two pages, with one template.
 
 Each mistake was made alone, in `content/x.md` or at the end of the page template. Then both built the site.
