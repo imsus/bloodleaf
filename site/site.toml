@@ -9,7 +9,7 @@ diagrams = true
 [extra]
 description = "A static site generator that shows what a change does to the finished site."
 # The picture in the preview of a link.
-image = "/film.jpg"
+image = "/preview.png"
 source = "https://github.com/imsus/bloodleaf"
 install = "curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh"
 

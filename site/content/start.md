@@ -32,7 +32,7 @@ Ubuntu 22.04 and Debian 12 have.
 
 ### Updating Bloodleaf
 
-To update them, run the same command again. It replaces the old program with the newest version.
+To update Bloodleaf, run the same command again. It replaces the old program with the newest version.
 
 ### Choosing a version or a folder
 

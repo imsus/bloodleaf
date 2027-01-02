@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- The picture in the preview of a link: site/static/preview.png. The output is from "Delete a page" on the homepage.
+     After a change, from the top of the repository:
+     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --hide-scrollbars --window-size=1200,630 \
+       --user-data-dir="$(mktemp -d)" --screenshot=site/static/preview.png "file://$PWD/docs/preview.html" -->
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; padding: 64px 72px; display: flex; flex-direction: column; background: #170f13; color: #ece2e6; font-family: "Iowan Old Style", Palatino, serif; }
+  .name { display: flex; align-items: center; gap: 16px; font-size: 40px; font-weight: 600; }
+  .name svg { width: 52px; height: 52px; }
+  .name span { margin-left: auto; color: #b09da6; font-size: 30px; font-weight: 400; }
+  h1 { margin-top: 40px; font-size: 76px; line-height: 1.08; font-weight: 600; letter-spacing: -0.01em; }
+  pre { margin-top: auto; padding: 30px 36px; border-radius: 14px; background: #2a1c23; color: #cbbac2; font: 25px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+  b { color: #ece2e6; font-weight: 500; }
+  i { color: #ff8fa6; font-style: normal; }
+</style>
+<div class="name"><svg viewBox="0 0 24 24"><path fill="#e0405a" d="M20 3C10 3 4 8 4 15c0 1.6.4 3 1 4l-2 2 1.4 1.4 2-2c1 .4 2.2.6 3.6.6 7 0 11-7 10-18zM8 17c2-4 5-7 9-9-3 3-6 6-8 9.5z"/></svg>Bloodleaf <span>static site generator</span></div>
+<h1>Catch mistakes before<br>your visitors do</h1>
+<pre><b>$ bloodleaf diff main</b>
+Look at these first
+  <i>/visit/ is gone, but 2 pages still link to it: /, /menu/</i></pre>
