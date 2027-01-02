@@ -1,15 +1,9 @@
 # Bloodleaf
 
-Bloodleaf turns Markdown files into a website of plain HTML files. It is one program, written in
-[Blood](https://blood-lang.org), and it is made for sites that people and AI agents edit together:
+Bloodleaf is a static site generator for sites that people and AI agents edit together. It turns Markdown into plain HTML, and
+shows what an edit does to the finished site before you publish it.
 
-- **`diff` shows what a change does to the finished site**, not to its source. Lost pages, titles and
-  headings come first, and an edit on 400 pages is one entry.
-- **Mistakes stop the build.** A misspelled name in a template is an error with a line number and a fix,
-  not an empty space on your site.
-- **A failed build changes nothing.** The new site is written beside the old one first, and only then takes its place.
-
-Here someone changed a price in the template, and also deleted a page that the template still links to:
+Here someone changed a price in a template, and also deleted a page that the template still links to:
 
 ```
 $ bloodleaf diff main
@@ -24,13 +18,9 @@ templates/page.html:3
     + Fresh coffee €4
 ```
 
-[![A café on New Year's Eve, with nobody at the tables](site/static/film.jpg)](https://bloodleaf.imsus.dev/#film)
+**[Break a small site yourself](https://bloodleaf.imsus.dev/)** on the homepage, or **[read the documentation](https://bloodleaf.imsus.dev/start/)**.
 
-**[Watch the film](https://bloodleaf.imsus.dev/#film)**: one small change on New Year's Eve, in 90 seconds with sound.
-
-Bloodleaf is young. When a new version needs something from you, [the changelog](CHANGELOG.md) says so under "When you update". Its tests pass on macOS with Apple silicon, and on Linux with Intel or ARM.
-
-## Start
+## Try it
 
 ```sh
 curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh
@@ -39,16 +29,71 @@ cd my-site
 bloodleaf dev
 ```
 
-**[Read the documentation](https://bloodleaf.imsus.dev/)**: how to write pages, templates, all commands
-and every error code. It is made with Bloodleaf, from [site/](site). [examples/blog](examples/blog) is a small
-blog to copy from, and [examples/languages](examples/languages) a site in two languages.
+It is one program for a Mac with Apple silicon, or Linux with an Intel, AMD or ARM processor. The script compares the download with
+its checksum and doesn't ask for a password. There is no version for Windows.
 
-The [roadmap](ROADMAP.md) says what comes when, and [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works.
+Do you have a site already? [Moving to Bloodleaf](https://bloodleaf.imsus.dev/migrate/) explains how to bring your Markdown from Jekyll, Hugo or
+another generator. You write the templates again.
 
-## Work on Bloodleaf
+## What it does for you
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to report a mistake, where to start reading the code, and how to change it.
-[AGENTS.md](AGENTS.md) has the rules, for people and AI agents, and [CHANGELOG.md](CHANGELOG.md) says what changed.
+- **`diff` compares finished pages.** Lost pages, titles and headings come first, and one edit that changes 400 pages is one
+  entry.
+- **Mistakes stop the build.** You get the file, the line and often the fix, for every problem at once:
+
+  ```
+  $ bloodleaf build
+  content/index.md:11:16: `/plan/` leads nowhere [link-missing]
+    fix: correct it, or write the full address, with https://, if something else serves it
+  ```
+
+- **A failed build changes nothing.** The new site is written beside the old one, and only then takes its place.
+- **You can edit on the page itself.** In `bloodleaf dev`, click on a text, change it, and
+  [publish it with Git](https://bloodleaf.imsus.dev/editor/).
+
+## With an AI agent
+
+A new site has a skill for Claude Code and other agents, and the program contains the whole manual for its own version. An agent
+can look something up and check its own work:
+
+```sh
+bloodleaf docs templates
+bloodleaf check --json
+bloodleaf diff main --json
+```
+
+You then read the same `diff` to see what the agent changed. [AI agents](https://bloodleaf.imsus.dev/agents/) tells you more.
+
+## How fast it is
+
+With 1,000 posts, after an edit to one of them:
+
+| | Seconds |
+| --- | --- |
+| **Bloodleaf** | **0.11** |
+| Hugo 0.173.2 | 0.17 |
+| Zola 0.23.6 | 0.23 |
+| Eleventy 3.2.0 | 0.58 |
+| Astro 7.5.3 | 1.23 |
+
+For the first build of a new site, Zola is faster. This was measured on one Mac with an M2, on 29 December 2026.
+[The benchmark](docs/BENCHMARK.md) has all results, and one command to measure it yourself.
+
+## The film
+
+[![A café on New Year's Eve, with nobody at the tables](site/static/film.jpg)](https://bloodleaf.imsus.dev/#film)
+
+**[Watch the film](https://bloodleaf.imsus.dev/#film)**: one small change on New Year's Eve, in 90 seconds with sound.
+
+## Find your way
+
+- [examples/blog](examples/blog) is a small blog to copy from, and [examples/languages](examples/languages) a site in two languages.
+- [site/](site) is the website of Bloodleaf, which is made with Bloodleaf.
+- [CHANGELOG.md](CHANGELOG.md) says what changed, and what to do when you update. [ROADMAP.md](ROADMAP.md) says what comes next.
+- [CONTRIBUTING.md](CONTRIBUTING.md) says how to report a mistake and how to change the code. [ARCHITECTURE.md](ARCHITECTURE.md)
+  explains how it works, and [AGENTS.md](AGENTS.md) has the rules, for people and AI agents.
+
+Bloodleaf is written in [Blood](https://blood-lang.org), by [Imam Susanto](https://imsus.dev).
 
 ## License
 
