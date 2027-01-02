@@ -10,6 +10,9 @@ diagrams = true
 description = "A static site generator that shows what a change does to the finished site."
 # The picture in the preview of a link.
 image = "/preview.png"
+image_alt = "Bloodleaf, a static site generator: catch mistakes before your visitors do. Its diff command warns that 2 pages still link to a deleted page."
+image_width = 1200
+image_height = 630
 source = "https://github.com/imsus/bloodleaf"
 install = "curl -fsSL https://bloodleaf.imsus.dev/install.sh | sh"
 

@@ -63,6 +63,18 @@ test "without an address or a description, the built-in head leaves them out" {
     }
 }
 
+test "the description and the size of an image belong to that image" {
+    provide { std.sys.MemFs } {
+        let settings = "address = \"https://e.id\"\n[extra]\nimage = \"/shop.jpg\"\nimage_alt = \"Bread & jam\"\nimage_width = 1200\nimage_height = 630\n"
+        let all = "og:image\" content=\"https://e.id/shop.jpg\">\n<meta property=\"og:image:alt\" content=\"Bread &amp; jam\">\n<meta property=\"og:image:width\" content=\"1200\">\n<meta property=\"og:image:height\" content=\"630\">\n"
+        // The homepage has an image of its own, and the other page has the one of the site.
+        let out = head_of(settings, "<x-head :page=\"page\" />", "+++\ntitle = \"Home\"\n[extra]\nimage = \"/a.jpg\"\nimage_alt = \"A\"\n+++\n", [])?
+        assert out.contains(all) && out.contains("/a.jpg\">\n<meta property=\"og:image:alt\" content=\"A\">\n<meta name=\"twitter")
+        let given = head_of(settings, "<x-head :page=\"page\" image=\"/b.jpg\" alt=\"B\" :width=\"600\" />", "+++\ntitle = \"Home\"\n+++\n", [])?
+        assert given.contains("/b.jpg\">\n<meta property=\"og:image:alt\" content=\"B\">\n<meta property=\"og:image:width\" content=\"600\">\n<meta name=\"twitter") && !given.contains("630")
+    }
+}
+
 test "the page and the tag win over the settings of the site" {
     provide { std.sys.MemFs } {
         let out = head_of("[extra]\ndescription = \"site\"\n", "<x-head :page=\"page\" title=\"Mine\" />", "+++\ntitle = \"Home\"\n[extra]\ndescription = \"page\"\n+++\n", [])?

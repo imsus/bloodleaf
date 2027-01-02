@@ -13,7 +13,7 @@ priv const COMPONENTS: [Component; 4] = [
 
 /// `og:` is for apps that show a preview of a link. An image there needs a full address.
 priv const HEAD_TAGS: str = """
-@props(['page', 'title' => '', 'description' => '', 'image' => ''])
+@props(['page', 'title' => '', 'description' => '', 'image' => '', 'alt' => '', 'width' => '', 'height' => ''])
 @set(home = page.url == site.url)
 @set(about = description ? description : (page.extra.description ?? site.extra.description ?? ''))
 @set(picture = image ? image : (page.extra.image ?? site.extra.image ?? ''))
@@ -30,6 +30,13 @@ priv const HEAD_TAGS: str = """
 @isset(page.address)<meta property="og:url" content="{{ page.address }}">@endisset
 @if(picture && (site.address || picture.contains('://')))
 <meta property="og:image" content="{{ picture.contains('://') ? picture : site.address + (picture.startsWith('/') ? '' : '/') + picture }}">
+@set(own = page.extra.image ?? '')
+@set(words = image ? alt : (own ? (page.extra.image_alt ?? '') : (site.extra.image_alt ?? '')))
+@set(wide = image ? width : (own ? (page.extra.image_width ?? '') : (site.extra.image_width ?? '')))
+@set(high = image ? height : (own ? (page.extra.image_height ?? '') : (site.extra.image_height ?? '')))
+@if(words)<meta property="og:image:alt" content="{{ words }}">@endif
+@if(wide)<meta property="og:image:width" content="{{ wide }}">@endif
+@if(high)<meta property="og:image:height" content="{{ high }}">@endif
 <meta name="twitter:card" content="summary_large_image">
 @endif
 """

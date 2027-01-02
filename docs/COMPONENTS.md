@@ -41,6 +41,9 @@ stylesheets stay in the layout.
 <meta property="og:description" content="Breakfast by the pond.">
 <meta property="og:url" content="https://heron.example/about/">
 <meta property="og:image" content="https://heron.example/pond.jpg">
+<meta property="og:image:alt" content="A heron in the pond">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 ```
 
@@ -49,6 +52,7 @@ stylesheets stay in the layout.
 | `title` | The title of the page and of the site. On the homepage only the site |
 | `description` | `description` under `[extra]` in the page, and then in `site.toml` |
 | `image` | `image` under `[extra]` in the page, and then in `site.toml` |
+| `alt`, `width`, `height` | `image_alt`, `image_width` and `image_height`, from the same place as the image |
 
 - Each line is only there when there is something to say. Without `address` in `site.toml` there is no canonical link, `og:url` or image,
   because those need a full address.

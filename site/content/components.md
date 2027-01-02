@@ -50,9 +50,24 @@ image = "/shop.jpg"
 The image is only for previews of a link. It needs the address of your site, because apps want to know the full address of an
 image.
 
+### Describing the image
+
+[Since v1.1.0] Some apps read a description of the image to people who can't see it. Apps can also show a preview sooner when they
+know the size of the image. To give them both, add these next to `image`, with the size in pixels:
+
+```toml
+[extra]
+image = "/shop.jpg"
+image_alt = "A shelf with fresh bread"
+image_width = 1200
+image_height = 630
+```
+
+They belong to the `image` in the same place. So a page with its own image also needs its own description and size.
+
 ### Changing what it writes
 
-To choose the title yourself, pass it. `description` and `image` work the same way:
+To choose the title yourself, pass it. `description` and `image` work the same way, and an image can have `alt`, `:width` and `:height`:
 
 ```html
 <x-head :page="page" title="Fresh bread in Bandung" />
@@ -135,3 +150,4 @@ Components only work in templates. For the text of a page, Markdown has parts of
 [Since v0.8.0]: changelog.md#v0.8.0
 [Since v0.12.0]: changelog.md#v0.12.0
 [Since v0.13.0]: changelog.md#v0.13.0
+[Since v1.1.0]: changelog.md#v1.1.0
