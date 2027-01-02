@@ -3,6 +3,7 @@ title = "Built-in components"
 
 [extra]
 description = "Components for the head of a page, page links and a table of contents, and the CSS that goes with them."
+search_title = "Built-in template components"
 +++
 
 ## Introduction

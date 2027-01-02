@@ -3,6 +3,7 @@ title = "Methods"
 
 [extra]
 description = "Every method for text, dates and lists in templates, each with an example."
+search_title = "Template methods for text, dates and lists"
 +++
 
 ## Introduction

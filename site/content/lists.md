@@ -3,6 +3,7 @@ title = "Lists of pages"
 
 [extra]
 description = "Show the posts of a blog or the pages of a folder, and split long lists."
+search_title = "Lists of posts and pagination"
 +++
 
 ## Introduction

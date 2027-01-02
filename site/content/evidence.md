@@ -8,6 +8,7 @@ has = "FEED_LENGTH: u64 = 20"
 
 [extra]
 description = "Say where a page has its facts from, and find out when they change."
+search_title = "Evidence: find facts that are out of date"
 +++
 
 ## Introduction

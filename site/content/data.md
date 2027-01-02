@@ -3,6 +3,7 @@ title = "Template data"
 
 [extra]
 description = "Everything a template can show about the page and the site."
+search_title = "Page and site data in templates"
 +++
 
 ## Introduction

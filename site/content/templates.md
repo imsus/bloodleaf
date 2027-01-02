@@ -3,6 +3,7 @@ title = "Templates"
 
 [extra]
 description = "The template language: showing values, conditions, loops and including other templates."
+search_title = "Templates for a static site"
 +++
 
 ## Introduction

@@ -3,6 +3,7 @@ title = "Installation"
 
 [extra]
 description = "Install Bloodleaf, make your first site and find your way around it."
+search_title = "Install it and make your first site"
 +++
 
 ## Introduction

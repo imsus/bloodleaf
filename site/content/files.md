@@ -3,6 +3,7 @@ title = "Images and files"
 
 [extra]
 description = "Add images, styles, fonts and downloads, and use them in pages and templates."
+search_title = "Images and static files"
 +++
 
 ## Introduction

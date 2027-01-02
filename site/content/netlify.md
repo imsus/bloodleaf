@@ -9,6 +9,7 @@ has = "BLOODLEAF_VERSION=1.0.0"
 
 [extra]
 description = "Publish your site with Netlify, on each push or by dropping a folder."
+search_title = "Publish a static site on Netlify"
 +++
 
 ## Introduction

@@ -9,6 +9,7 @@ has = "BLOODLEAF_VERSION=1.0.0"
 
 [extra]
 description = "Choose where to publish your site, and prepare it."
+search_title = "Deploy a static site"
 +++
 
 ## Introduction

@@ -9,6 +9,7 @@ has = "BLOODLEAF_VERSION=1.0.0"
 
 [extra]
 description = "Publish your site on the network of Cloudflare, again on each push."
+search_title = "Publish a static site on Cloudflare"
 +++
 
 ## Introduction

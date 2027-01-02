@@ -6,9 +6,17 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#170f13">
-  <x-head :page="page" :title="page.url == '/' ? 'Bloodleaf: catch mistakes before your visitors do' : ''" />
+  @set(found = page.extra.search_title ?? '')
+  {{-- `search_title` says more than the heading, for people who see the page between others in a search. --}}
+  <x-head :page="page" :title="page.url == '/' ? 'Bloodleaf: a static site generator that catches mistakes' : (found ? found + ' - ' + site.title : '')" />
   @isset(page.extra.unlisted)<meta name="robots" content="noindex">@endisset
+  {{-- Google doesn't show an SVG as the icon of a site. --}}
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96">
   <link rel="icon" href="/leaf.svg" type="image/svg+xml">
+  @if(page.url == '/')
+  {{-- The name that Google shows above a result. Without it, that is the name of the domain. --}}
+  <script type="application/ld+json">{ "@@context": "https://schema.org", "@@type": "WebSite", "name": "Bloodleaf", "alternateName": "bloodleaf.imsus.dev", "url": "https://bloodleaf.imsus.dev/" }</script>
+  @endif
   <x-styles />
   <x-icons />
   <script src="/page.js" defer></script>

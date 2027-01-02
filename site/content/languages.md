@@ -3,6 +3,7 @@ title = "Languages"
 
 [extra]
 description = "Publish your site in several languages, with one set of templates."
+search_title = "A static site in several languages"
 +++
 
 ## Introduction

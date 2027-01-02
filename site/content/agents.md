@@ -3,6 +3,7 @@ title = "AI agents"
 
 [extra]
 description = "Let an AI agent work on your site, and check what it did."
+search_title = "Using AI agents on a static site"
 +++
 
 ## Introduction

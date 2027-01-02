@@ -3,6 +3,7 @@ title = "Configuration"
 
 [extra]
 description = "The settings of your whole site, in site.toml."
+search_title = "Configuration in site.toml"
 +++
 
 ## Introduction

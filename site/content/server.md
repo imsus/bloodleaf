@@ -3,6 +3,7 @@ title = "Your own server"
 
 [extra]
 description = "Copy your site to a server, and serve it with Caddy or nginx."
+search_title = "Host a static site with Caddy or nginx"
 +++
 
 ## Introduction

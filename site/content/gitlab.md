@@ -9,6 +9,7 @@ has = "BLOODLEAF_VERSION=1.0.0"
 
 [extra]
 description = "Publish your site with GitLab Pages, again on each push."
+search_title = "Publish a static site on GitLab Pages"
 +++
 
 ## Introduction

@@ -8,6 +8,7 @@ has = "FEED_LENGTH: u64 = 20"
 
 [extra]
 description = "Let people follow your posts in a feed reader."
+search_title = "RSS feeds for a static site"
 +++
 
 ## Introduction

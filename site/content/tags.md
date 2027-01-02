@@ -3,6 +3,7 @@ title = "Tags"
 
 [extra]
 description = "Group pages by subject, and give each subject a page of its own."
+search_title = "Tags and tag pages"
 +++
 
 ## Introduction

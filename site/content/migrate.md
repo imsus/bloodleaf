@@ -3,6 +3,7 @@ title = "Moving to Bloodleaf"
 
 [extra]
 description = "Bring a site from Jekyll, Hugo or another generator, and keep its addresses."
+search_title = "Move a site from Jekyll or Hugo"
 +++
 
 ## Introduction

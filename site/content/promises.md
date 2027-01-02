@@ -3,6 +3,7 @@ title = "Promises"
 
 [extra]
 description = "Write rules about the finished site, and the build stops when one is broken."
+search_title = "Promises: rules for the finished site"
 +++
 
 ## Introduction

@@ -8,6 +8,7 @@ has = 'default: "4000"'
 
 [extra]
 description = "Every command with its options, and how to use them in scripts."
+search_title = "Commands and options"
 +++
 
 ## Introduction

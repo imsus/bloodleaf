@@ -3,6 +3,7 @@ title = "Authors"
 
 [extra]
 description = "Show who wrote a post, and give each author a page of their own."
+search_title = "Authors and author pages"
 +++
 
 ## Introduction

@@ -3,6 +3,7 @@ title = "Pages"
 
 [extra]
 description = "How Markdown files become pages, and the settings each page can have."
+search_title = "Markdown pages and their settings"
 +++
 
 ## Introduction

@@ -3,6 +3,7 @@ title = "Layouts and components"
 
 [extra]
 description = "Share a design between pages, and make your own HTML tags."
+search_title = "Layouts and components in templates"
 +++
 
 ## Introduction

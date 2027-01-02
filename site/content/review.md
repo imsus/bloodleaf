@@ -3,6 +3,7 @@ title = "Reviewing changes"
 
 [extra]
 description = "See what a change does to the finished site, and find where a text comes from."
+search_title = "See what a change does to your site"
 +++
 
 ## Introduction

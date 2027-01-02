@@ -3,6 +3,7 @@ title = "Editing in the browser"
 
 [extra]
 description = "Click on a text on your own site, change it there, and Bloodleaf saves it in its file."
+search_title = "Edit a static site in the browser"
 +++
 
 ## Introduction
