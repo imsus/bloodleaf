@@ -38,6 +38,11 @@ url = "/migrate/"
 group = "Getting started"
 
 [[extra.menu]]
+name = "Moving from Jekyll"
+url = "/jekyll/"
+group = "Getting started"
+
+[[extra.menu]]
 name = "Pages"
 url = "/pages/"
 group = "The basics"

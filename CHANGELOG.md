@@ -9,6 +9,8 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
   [Leaving a page out of the sitemap](https://bloodleaf.imsus.dev/settings/#leaving-a-page-out-of-the-sitemap).
 - **Describe the image in a link preview.** `<x-head>` now also writes the description and the size of the image, from `image_alt`,
   `image_width` and `image_height`. See [Describing the image](https://bloodleaf.imsus.dev/components/#describing-the-image).
+- **A guide for moving from Jekyll**, with a script that copies your posts and keeps their addresses. See
+  [Moving from Jekyll](https://bloodleaf.imsus.dev/jekyll/).
 
 ## 1.0.1 (2027-01-02)
 

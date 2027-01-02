@@ -17,6 +17,8 @@ Not released yet
   [Leaving a page out of the sitemap](settings.md#leaving-a-page-out-of-the-sitemap).
 - **Describe the image in a link preview.** `<x-head>` now also writes the description and the size of the image, from `image_alt`,
   `image_width` and `image_height`. See [Describing the image](components.md#describing-the-image).
+- **A guide for moving from Jekyll**, with a script that copies your posts and keeps their addresses. See
+  [Moving from Jekyll](jekyll.md).
 
 ## 1.0.1 {#v1.0.1}
 

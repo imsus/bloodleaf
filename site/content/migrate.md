@@ -11,6 +11,8 @@ search_title = "Move a site from Jekyll or Hugo"
 If your site already has its pages in Markdown, you can keep most of them as they are. You copy them, and Bloodleaf tells you
 file by file what it doesn't understand. The templates are what you write again.
 
+For a Jekyll site, there is a script that does most of the work. See [Moving from Jekyll](jekyll.md).
+
 ## Copying your pages
 
 [Make a new site](start.md#make-a-site), and copy your Markdown files into `content/`. Images and other files go in `static/`.
