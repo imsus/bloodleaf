@@ -83,7 +83,7 @@ This part is for collaborators, and for everyone who wants to try something in a
 
 ### Set up
 
-You need a Mac with Apple silicon or a computer with Linux, and [Blood](https://blood-lang.org) **0.0.27**. Blood changes with
+You need a Mac with Apple silicon or a computer with Linux, and [Blood](https://blood-lang.org) **0.0.30**. Blood changes with
 every release, so another version won't do. Then run:
 
 ```sh

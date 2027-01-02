@@ -53,7 +53,7 @@ that, because a file that you download with a browser is blocked at first.
 ### Building it yourself
 
 You can also build Bloodleaf from [its source](https://github.com/imsus/bloodleaf). With
-[Blood 0.0.27](https://blood-lang.org) installed, run this in a copy of the repository:
+[Blood 0.0.30](https://blood-lang.org) installed, run this in a copy of the repository:
 
 ```sh
 blood build --release bloodleaf.main -o bloodleaf

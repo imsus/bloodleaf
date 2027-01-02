@@ -68,7 +68,8 @@ priv fn coloured(language: str, code: str) -> Option<str> {
     for line in code.split("\n") {
         spans.clear()
         syntax.lex_line(mut lexer, line, mut spans)
-        for s in spans {
+        for i in 0..spans.len() {
+            let s = spans[i]
             let colour: Colour = match s.tone {
                 .Comment | .Info => .Comment
                 .Keyword => .Keyword
@@ -79,15 +80,28 @@ priv fn coloured(language: str, code: str) -> Option<str> {
                 .Deletion => .Removed
                 _ => continue
             }
-            if known == syntax.Lang.Shell && (colour == .Keyword || colour == .Name || colour == .Constant) && !stands_alone(line, s.start, s.end, colour == .Constant) { continue }
-            if (name == "yaml" || name == "yml") && colour == .Constant && in_a_name(line, s.start, s.end) { continue }
+            let end = if s.tone is .Number { version_end(line, spans, i) } else { s.end }
+            if known == syntax.Lang.Shell && (colour == .Keyword || colour == .Name || colour == .Constant) && !stands_alone(line, s.start, end, colour == .Constant) { continue }
+            if (name == "yaml" || name == "yml") && colour == .Constant && in_a_name(line, s.start, end) { continue }
             p.paint(at + s.start, .None)
-            p.paint(at + s.end, colour)
+            p.paint(at + end, colour)
         }
         at += line.len + 1
     }
     p.paint(code.len, .None)
     .Some(p.out.clone())
+}
+
+/// `syntax` reads a version such as `1.0.0` as the numbers `1.0` and `0`. This is where all of it ends.
+priv fn version_end(line: str, spans: Vec<syntax.Span>, number: u64) -> u64 {
+    let b: [u8] = line
+    let end = spans[number].end
+    for i in number + 1..spans.len() {
+        let s = spans[i]
+        if s.start > end + 1 { break }
+        if s.tone is .Number && s.start == end + 1 && b[end] == '.' && std.text.is_ascii_digit(b[s.start]) { end = s.end }
+    }
+    end
 }
 
 /// In a shell, `local` in `/usr/local/bin` and `main` in `site.main` are only parts of a word, and `syntax`

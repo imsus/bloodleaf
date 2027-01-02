@@ -154,7 +154,7 @@ priv fn rebuild(dir: str, drafts: bool, mut memory: Memory) needs { std.sys.Fs, 
 }
 
 /// Sees only what a site is made of, and not the files that editors make while saving.
-priv fn watch_site(dir: str) -> watch.Watch needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn watch_site(dir: str) -> watch.Watch needs { std.os.Libc, std.sys.Fs } fails { std.sys.IoError } {
     let config = watch.Config.new()
     config.gitignore = false
     config.ignore = ["/*", "!/content", "!/templates", "!/static", "!/site.toml", "!/promises.toml", ".*", "!.well-known", "*~"]

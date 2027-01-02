@@ -42,6 +42,7 @@ test "colours for other languages" {
         ("sh", "mv a.main /usr/local/bin/if", "mv a.main /usr/local/bin/if"),
         ("sh", "npm run test:if --for=done", "npm run test:if --for=done"),
         ("sh", "if true;then echo 1|time; fi # do", "keyword(if) constant(true);keyword(then) keyword(echo) constant(1)|keyword(time); keyword(fi) comment(# do)"),
+        ("sh", "V=1.0.0 sh a-1.0.0", "V=constant(1.0.0) sh a-1.0.0"),
         ("bash", "export A=1 && f() { local b=x; }", "keyword(export) A=constant(1) && name(f)() { keyword(local) b=x; }"),
         ("text", "a", "unknown"), ("go", "func", "unknown"), ("", "a", "unknown"),
     ]

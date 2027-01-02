@@ -5,13 +5,13 @@ namespace bloodleaf
 /// Reads `text[start..end]`, which must start and end between lines.
 pub fn Fields.parse_yaml(file: str, text: str, start: u64, end: u64, mut problems: Vec<Problem>) -> Option<Fields> {
     let part = text[start..end].clone()
-    let options = yaml.Options.default()
+    let options = yaml.Options {}
     options.allow_duplicate_keys = false
     options.validate_aliases = true
     let above = position(text, start).line - 1
     let empty = toml.Value.Table { entries: [] }
     try {
-        let doc = yaml.parse_with(part, options)?
+        let doc = yaml.Doc.parse(part, options)?
         let r = Reader { file: file.clone(), text: text.clone(), end, places: [], problems: [] }
         let root = empty
         if doc.root_id() is .Some(id) && !doc.is_null(id) {

@@ -1,6 +1,6 @@
 /// Markdown to HTML. Nothing else in Bloodleaf calls `md`.
 ///
-/// GFM, with an ID on each heading. Limits of `md` 0.0.27: no footnotes, and heading IDs keep only
+/// GFM, with an ID on each heading. Limits of `md` 0.0.30: no footnotes, and heading IDs keep only
 /// ASCII letters and digits, so a heading in another script only gets the ID that the page gives it.
 namespace bloodleaf
 

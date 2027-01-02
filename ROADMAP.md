@@ -113,7 +113,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 - **Depends on:** M4.
 - **Accept when:** `new` then `build` succeeds, and an existing non-empty folder is refused.
 - **Tests:** scaffold and build in one test.
-- **Blood risk:** none left. Blood 0.0.27 has no way to embed files, so they are string constants.
+- **Blood risk:** none left. Blood 0.0.30 has no way to embed files, so they are string constants.
 
 ## M6: Dev server
 
