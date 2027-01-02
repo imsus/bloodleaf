@@ -101,8 +101,7 @@ priv struct Job {
     /// The files in `content/` that it is made from.
     files: Vec<str>,
     part: Option<Part>,
-    /// The page for addresses that lead nowhere.
-    not_found: bool,
+    in_sitemap: bool,
 }
 
 /// One page, or one for each part of its list.
@@ -125,7 +124,7 @@ priv fn jobs(site: Site, shared: Shared) -> Vec<Job> {
         files.push(file.clone())
         add_jobs(mut out, Job {
             template: (page.template ?? "page").clone(), url: page.url.clone(), values: shared.refs[i], language: page.language, source: file.clone(), files: [file],
-            part: .None, not_found: is_not_found(page.path),
+            part: .None, in_sitemap: page.sitemap && !is_not_found(page.path),
         }, shared.parts[i])
     }
     let tags = tag_pages(site)
@@ -133,7 +132,7 @@ priv fn jobs(site: Site, shared: Shared) -> Vec<Job> {
         let used: Vec<str> = []
         for n in tags[i].pages { used.push(files[n].clone()) }
         add_jobs(mut out, Job {
-            template: TAG_TEMPLATE, url: tags[i].url.clone(), values: shared.tags[i], language: tags[i].language, source: tags[i].url.clone(), files: used, part: .None, not_found: false,
+            template: TAG_TEMPLATE, url: tags[i].url.clone(), values: shared.tags[i], language: tags[i].language, source: tags[i].url.clone(), files: used, part: .None, in_sitemap: true,
         }, shared.tag_parts[i])
     }
     out
@@ -146,7 +145,7 @@ priv const SITEMAP: str = "sitemap.xml"
 priv fn sitemap(address: str, pages: Vec<Job>) -> str {
     let out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
     for p in pages {
-        if p.not_found { continue }
+        if !p.in_sitemap { continue }
         // Addresses hold nothing that XML gives a meaning to, but they can hold `é`.
         out.push("<url><loc>")
         std.enc.push_percent(mut out, "$address${p.url}", .Path)

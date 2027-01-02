@@ -172,6 +172,18 @@ Sitemap: https://pond.example/sitemap.xml
 This file only works at the top of a host. If your site is in a folder, it belongs to the site at the top. To write the
 sitemap yourself, put your own `sitemap.xml` in `static/`, and Bloodleaf uses that one.
 
+### Leaving a page out of the sitemap
+
+Some pages aren't useful in search results, such as a page with all your texts on it or a page that only says
+"Thank you". To leave one out of the sitemap, set this at the top of the page:
+
+```toml
+sitemap = false
+```
+
+The page is still on your site, and a search engine can still find it through a link. To keep it out of the results too, add
+`<meta name="robots" content="noindex">` to its `<head>`.
+
 ## Your own settings
 
 Anything that is only for your templates goes under `[extra]`. You can choose the names, and use texts, numbers, lists and
@@ -604,6 +616,7 @@ Lists and the sitemap leave this page out.
 | `aliases` | Old addresses that lead to this page. See [Moving pages](#old-addresses) |
 | `per_page` | On an `index.md`: how many pages to list at a time. See [Splitting a long list](lists.md#long-lists) |
 | `feed` | On an `index.md`: what its feed is about. See [Feeds](feeds.md) |
+| `sitemap` | `false` [leaves the page out of the sitemap](settings.md#leaving-a-page-out-of-the-sitemap) |
 | `[[evidence]]` | Where the page has its facts from. See [Evidence](evidence.md) |
 | `[extra]` | Your own settings |
 

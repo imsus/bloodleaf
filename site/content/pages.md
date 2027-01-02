@@ -184,6 +184,7 @@ Lists and the sitemap leave this page out.
 | `aliases` | [Since v0.5.0] Old addresses that lead to this page. See [Moving pages](#old-addresses) |
 | `per_page` | [Since v0.3.0] On an `index.md`: how many pages to list at a time. See [Splitting a long list](lists.md#long-lists) |
 | `feed` | [Since v0.3.0] On an `index.md`: what its feed is about. See [Feeds](feeds.md) |
+| `sitemap` | [Since v1.1.0] `false` [leaves the page out of the sitemap](settings.md#leaving-a-page-out-of-the-sitemap) |
 | `[[evidence]]` | [Since v0.4.0] Where the page has its facts from. See [Evidence](evidence.md) |
 | `[extra]` | Your own settings |
 
@@ -191,3 +192,4 @@ Lists and the sitemap leave this page out.
 [Since v0.3.0]: changelog.md#v0.3.0
 [Since v0.4.0]: changelog.md#v0.4.0
 [Since v0.5.0]: changelog.md#v0.5.0
+[Since v1.1.0]: changelog.md#v1.1.0

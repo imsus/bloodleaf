@@ -3,6 +3,11 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://bloodleaf.imsus.dev/changelog/) from this file.
 
+## Unreleased
+
+- **Leave a page out of the sitemap.** Set `sitemap = false` at the top of a page that isn't useful in search results. See
+  [Leaving a page out of the sitemap](https://bloodleaf.imsus.dev/settings/#leaving-a-page-out-of-the-sitemap).
+
 ## 1.0.1 (2027-01-02)
 
 - **A smaller program.** Bloodleaf is now built with Blood 0.0.30. On a Mac, that makes the program about 9% smaller. You don't have to

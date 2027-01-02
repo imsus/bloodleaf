@@ -9,6 +9,13 @@ description = "What is new in each version of Bloodleaf."
 To get the newest version, [run the install command again](start.md#updating-bloodleaf). Where a version needs something from
 you, it says **When you update**. For news in a feed reader, follow [the releases on GitHub](https://github.com/imsus/bloodleaf/releases.atom).
 
+## 1.1.0 {#v1.1.0}
+
+Not released yet
+
+- **Leave a page out of the sitemap.** Set `sitemap = false` at the top of a page that isn't useful in search results. See
+  [Leaving a page out of the sitemap](settings.md#leaving-a-page-out-of-the-sitemap).
+
 ## 1.0.1 {#v1.0.1}
 
 2 January 2027 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v1.0.1)

@@ -74,6 +74,16 @@ test "the sitemap lists every published page, by its full address" {
     }
 }
 
+test "a page can stay out of the sitemap, with the other parts of its list" {
+    provide { std.sys.MemFs } {
+        example([("site.toml", SITE_AT_X), ("content/blog/index.md", "+++\ntitle = \"Blog\"\nper_page = 1\nsitemap = false\n+++\n"), ("content/c.md", "+++\ntitle = \"C\"\nsitemap = true\n+++\n")])?
+        assert built(false) == ""
+        let map = std.sys.Fs.read_text("site/public/sitemap.xml")?
+        assert !map.contains("x/blog/<") && !map.contains("x/blog/2/") && map.contains("x/blog/a/<") && map.contains("x/c/<")
+        assert std.sys.Fs.exists("site/public/blog/index.html")?
+    }
+}
+
 test "there is no sitemap without an address, and your own one stays" {
     provide { std.sys.MemFs } {
         example([])?

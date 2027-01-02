@@ -13,6 +13,8 @@ pub struct Page {
     /// When the date has a time. Only for the order and the feed.
     pub moment: Option<std.time.Timestamp>,
     pub draft: bool,
+    /// Whether search engines hear about it through `sitemap.xml`.
+    pub sitemap: bool,
     pub tags: Vec<str>,
     /// Where they are written.
     pub tags_at: Option<Position>,
@@ -49,7 +51,7 @@ pub struct Page {
 pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -> Option<Page> {
     let split = split_frontmatter(file, text, mut problems)?
     let f = page_fields(file, text, split, mut problems)?
-    f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "aliases", "per_page", "feed", "evidence", "extra"], mut problems)
+    f.reject_unknown(["title", "date", "draft", "template", "slug", "tags", "aliases", "per_page", "feed", "sitemap", "evidence", "extra"], mut problems)
     let slug = f.text(["slug"], mut problems)
     let url = page_url(file, path, slug, f.value_at(["slug"]), mut problems)
     let per_page = f.count(["per_page"], mut problems)
@@ -75,6 +77,7 @@ pub fn Page.parse(file: str, path: str, text: str, mut problems: Vec<Problem>) -
         date: if written is .Some(w) { .Some(w.day.clone()) } else { .None },
         moment: if written is .Some(w) { w.moment } else { .None },
         draft: f.flag(["draft"], mut problems),
+        sitemap: f.value_at(["sitemap"]) is .None || f.flag(["sitemap"], mut problems),
         tags: page_tags(f, mut problems),
         tags_at: f.value_at(["tags"]),
         aliases: page_aliases(f, mut problems),
