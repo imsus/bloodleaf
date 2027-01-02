@@ -4,7 +4,7 @@
 namespace bloodleaf
 
 /// Keep in step with `version` in `package.blood`. CI compares them.
-pub const VERSION: str = "1.0.1"
+pub const VERSION: str = "1.1.0"
 
 /// A static site generator.
 @derive(cli.Command)

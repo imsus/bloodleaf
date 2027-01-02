@@ -11,7 +11,7 @@ you, it says **When you update**. For news in a feed reader, follow [the release
 
 ## 1.1.0 {#v1.1.0}
 
-Not released yet
+2 January 2027 · [Download](https://github.com/imsus/bloodleaf/releases/tag/v1.1.0)
 
 - **Footnotes in Markdown:** write `[^1]` in the text, and `[^1]: the note` on a line of its own, as on GitHub. Bloodleaf numbers them, puts
   them at the end of the page, and links both ways. The build stops when a note is missing, or when nothing uses it. See

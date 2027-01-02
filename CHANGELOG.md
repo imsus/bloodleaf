@@ -3,7 +3,7 @@
 What changed for people who use Bloodleaf. The part about a version becomes its release notes. `changelog.sh` makes
 [the page on the website](https://bloodleaf.imsus.dev/changelog/) from this file.
 
-## Unreleased
+## 1.1.0 (2027-01-02)
 
 - **Footnotes in Markdown:** write `[^1]` in the text, and `[^1]: the note` on a line of its own, as on GitHub. Bloodleaf numbers them, puts
   them at the end of the page, and links both ways. The build stops when a note is missing, or when nothing uses it. See
