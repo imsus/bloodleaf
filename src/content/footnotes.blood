@@ -1,0 +1,498 @@
+/// Footnotes, written as on GitHub: `text[^1]`, and `[^1]: the note` on a line of its own.
+/// `md` doesn't know them, so both get a mark before `md` sees them. Each note stays in its place as a paragraph, where
+/// links and everything else in it work, and moves to a list at the end after.
+namespace bloodleaf
+
+/// `start` to `text` is `[^1]:` in the page, and `end` is where its paragraph ends.
+priv struct Footnote {
+    /// In small letters, because capitals make no difference. Empty when an earlier note has it.
+    name: str,
+    start: u64,
+    text: u64,
+    end: u64,
+    /// What readers see, or 0 when nothing uses it.
+    number: u64,
+    uses: u64,
+}
+
+/// `[^1]` in the text. `note` is a place in `Footnotes.notes`, and `nth` counts the uses of one note, from 1.
+@derive(Copy)
+priv struct FootnoteUse { start: u64, end: u64, note: u64, nth: u64 }
+
+priv struct FootnoteMistake { code: str, at: u64, message: str, fix: str }
+
+/// The footnotes of a page.
+priv struct Footnotes {
+    /// From top to bottom, like `uses`.
+    notes: Vec<Footnote>,
+    uses: Vec<FootnoteUse>,
+    /// Places in `notes`, as readers see them.
+    order: Vec<u64>,
+    /// Where there is a `[^1]:` that can't be a note. Alone, `md` would take it for the address of a link.
+    others: Vec<md.Span>,
+    mistakes: Vec<FootnoteMistake>,
+}
+
+pub fn Footnotes.new() -> Footnotes { Footnotes { notes: [], uses: [], order: [], others: [], mistakes: [] } }
+
+pub fn Footnotes.is_empty(f: Footnotes) -> bool { f.notes.is_empty() && f.others.is_empty() }
+
+pub fn Footnotes.report(mut f: Footnotes, code: str, at: u64, message: str, fix: str) {
+    f.mistakes.push(FootnoteMistake { code: code.clone(), at, message: message.clone(), fix: fix.clone() })
+}
+
+/// The page with other letters for each `[^1]:`, so that `md` sees a paragraph of its own there. It is exactly as
+/// long, so every place in it stays the same. Lines don't.
+pub fn Footnotes.covered(f: Footnotes, body: str) -> str {
+    let swaps: Vec<Swap> = []
+    for n in f.notes { swaps.push(Swap { start: n.start, end: n.text, text: "\n${"x".repeat(n.text - n.start - 2)} " }) }
+    f.add_others(mut swaps, "(", ")")
+    swapped(body, mut swaps)
+}
+
+/// Other characters for the brackets of what can't be a note.
+pub fn Footnotes.add_others(f: Footnotes, mut swaps: Vec<Swap>, open: str, close: str) {
+    for o in f.others {
+        swaps.push(Swap { start: o.start, end: o.start + 1, text: open.clone() })
+        swaps.push(Swap { start: o.end - 1, end: o.end, text: close.clone() })
+    }
+}
+
+/// The note whose paragraph starts at `at` of the covered page.
+pub fn Footnotes.at(f: Footnotes, at: u64) -> Option<u64> {
+    for i in 0..f.notes.len() { if f.notes[i].start + 1 == at { return .Some(i) } }
+    .None
+}
+
+priv fn footnotes_in(body: str, unsafe_html: bool) -> Footnotes {
+    let out = Footnotes.new()
+    if !body.contains("[^") { return out }
+    // Names with another mistake, so that it isn't reported twice.
+    let known: Vec<str> = []
+    out.find_notes(body, mut known)
+    // A line that turns out to be no note changes what is around it, so then this looks again.
+    while out.drop_strange(body, mut known) {}
+    out.find_uses(out.covered(body), unsafe_html, mut known)
+    for i in 0..out.notes.len() {
+        let n = out.notes[i].clone()
+        if n.number > 0 || n.name.is_empty() || known.contains(n.name) { continue }
+        out.report("hidden-text", n.start, "nothing on the page uses this footnote, so readers don't see it", "write `${body[n.start..n.text - 1]}` in the text where it belongs, or delete it")
+    }
+    out.mistakes.sort_by({ (a: FootnoteMistake, b: FootnoteMistake) -> Ordering => a.at.cmp(b.at) })
+    out
+}
+
+/// Code and HTML in a page, where a footnote is only text.
+priv struct Literal { code: Vec<md.Span>, html: Vec<md.Span> }
+
+priv fn literal_in(body: str) -> Literal {
+    let out = Literal { code: [], html: [] }
+    md.parse_events(body, .Gfm, { batch, mut _ =>
+        for i in 0..batch.events.len {
+            match batch.events[i] {
+                .Code { .. } => out.code.push(batch.sources[i])
+                .Raw { .. } => out.html.push(batch.sources[i])
+                _ => {}
+            }
+        }
+    })
+    out
+}
+
+priv fn is_in(all: Vec<md.Span>, from: u64, to: u64) -> bool { all.any({ s => s.start < to && s.end > from }) }
+
+/// Every line that starts with `[^name]:`.
+pub fn Footnotes.find_notes(mut f: Footnotes, body: str, mut known: Vec<str>) {
+    let literal = literal_in(body)
+    let next = 0u64
+    while next < body.len {
+        let start = next
+        let (end, after) = line_end(body, start)
+        next = after
+        let line = body[start..end]
+        if !line.contains("[^") { continue }
+        let at = after_markers(line)
+        let rest = line[at..line.len]
+        if !rest.starts_with("[^") { continue }
+        let close = place_of(rest, "]:") ?? continue
+        let name = rest[2..close].lower()
+        if name.is_empty() || name.contains("]") || is_in(literal.code, start, end) || is_in(literal.html, start, end) { continue }
+        let written = md.Span { start: start + at, end: start + at + close + 1 }
+        if !is_footnote_name(name) {
+            f.others.push(written)
+            f.report("footnote-unsupported", start + at, "the name of a footnote has to be one word, so readers would see this line", "write a name such as `[^pond]`, here and in the text")
+            continue
+        }
+        if at > 0 {
+            f.others.push(written)
+            known.push(name)
+            f.report("footnote-unsupported", start + at, "a footnote only works at the start of a line", "move it out of the list or the quote, and remove the spaces before it")
+            continue
+        }
+        if f.notes.any({ n => n.name == name }) {
+            f.report("footnote-name-taken", start, "there is another footnote `${rest[0..close + 1]}` on this page, so readers don't see this one", "give it another name, here and in the text")
+            name = ""
+        }
+        f.notes.push(Footnote { name, start, text: start + close + 2, end, number: 0, uses: 0 })
+    }
+}
+
+/// How much of a line is spaces, and the `>`, `-` or `1.` of the quotes and lists around it.
+priv fn after_markers(line: str) -> u64 {
+    let b: [u8] = line
+    let at = 0u64
+    while at < b.len {
+        let from = at
+        if is_space(b[at]) || b[at] == '>' { at += 1; continue }
+        if b[at] is '-' | '*' | '+' { at += 1 } else {
+            while at < b.len && std.text.is_ascii_digit(b[at]) { at += 1 }
+            if at == from || at >= b.len || !(b[at] is '.' | ')') { return from }
+            at += 1
+        }
+        if at >= b.len || !is_space(b[at]) { return from }
+    }
+    at
+}
+
+/// The characters that aren't allowed mean something else in Markdown.
+priv fn is_footnote_name(name: str) -> bool {
+    let b: [u8] = name
+    for c in b { if is_space(c) || c is '[' | ']' | '`' | '<' | '>' | '|' | '\\' { return false } }
+    b.len > 0
+}
+
+/// Finds where each note ends, and takes out those that aren't one paragraph. Answers whether there were any.
+pub fn Footnotes.drop_strange(mut f: Footnotes, body: str, mut known: Vec<str>) -> bool {
+    if f.notes.is_empty() { return false }
+    let ends: Vec<u64> = []
+    for _ in f.notes { ends.push(0) }
+    md.parse_events(f.covered(body), .Gfm, { batch, mut _ =>
+        for i in 0..batch.events.len {
+            if batch.events[i] is .Para { .. } && f.at(batch.sources[i].start) is .Some(n) { ends[n] = batch.sources[i].end }
+        }
+    })
+    let kept: Vec<Footnote> = []
+    let gone: Vec<FootnoteMistake> = []
+    for i in 0..f.notes.len() {
+        let n = f.notes[i].clone()
+        let (first, after) = line_end(body, n.text)
+        let empty = body[n.text..first].trim().is_empty() && !is_deep(body, after)
+        n.end = ends[i]
+        let wrong = n.start
+        if !empty && n.end > n.text && is_one_paragraph(body[n.text..n.end]) {
+            // On GitHub, what comes after it with so many spaces belongs to it too.
+            let next = line_end(body, n.end).1
+            while next < body.len && body[next..line_end(body, next).0].trim().is_empty() { next = line_end(body, next).1 }
+            if !is_deep(body, next) { kept.push(n); continue }
+            wrong = next
+        }
+        known.push(n.name.clone())
+        f.others.push(md.Span { start: n.start, end: n.text - 1 })
+        gone.push(if empty { FootnoteMistake { code: "footnote-unsupported", at: n.start, message: "this footnote has no text", fix: "write it after the `:`" } } else { not_one_paragraph(wrong) })
+    }
+    f.notes = kept
+    for g in gone { f.mistakes.push(g.clone()) }
+    !gone.is_empty()
+}
+
+priv fn not_one_paragraph(at: u64) -> FootnoteMistake {
+    FootnoteMistake { code: "footnote-unsupported", at, message: "a footnote can only be one paragraph", fix: "put the rest in the text of the page. Lists, headings, tables and blocks of code don't work in a footnote" }
+}
+
+/// A line that starts with a tab or four spaces, and has something after them.
+priv fn is_deep(body: str, at: u64) -> bool {
+    let line = body[at..line_end(body, at).0]
+    !line.trim().is_empty() && (line.starts_with("    ") || line.starts_with("\t"))
+}
+
+/// Whether the text of a note is one on GitHub too, where a tab or four spaces before each line don't count.
+priv fn is_one_paragraph(text: str) -> bool {
+    let plain = ""
+    for line in std.text.lines(text) {
+        let b: [u8] = line
+        let at = 0u64
+        if b.len > 0 && b[0] == '\t' { at = 1 } else { while at < 4 && at < b.len && b[at] == ' ' { at += 1 } }
+        plain.push(line[at..b.len])
+        plain.push("\n")
+    }
+    let count = 0u64
+    let others = 0u64
+    md.parse_events(plain, .Gfm, { batch, mut _ =>
+        for i in 0..batch.events.len { if batch.events[i] is .Para { .. } { count += 1 } else { others += 1 } }
+    })
+    count == 1 && others == 0
+}
+
+/// Something that looks like `[^1]`, and where `md` finds it.
+priv struct MaybeUse { name: str, start: u64, end: u64, place: UsePlace }
+
+@derive(Copy, std.Eq)
+priv enum UsePlace {
+    /// In code, or in an address.
+    Nowhere
+    Text
+    /// In the text of a link or an image.
+    Link
+    /// In a title, or in an address that became a link by itself.
+    Address
+    Html
+}
+
+/// Finds the uses, and numbers the notes in their order.
+pub fn Footnotes.find_uses(mut f: Footnotes, covered: str, unsafe_html: bool, mut known: Vec<str>) {
+    for u in maybe_uses(covered, unsafe_html) {
+        if u.place == .Nowhere { continue }
+        let found = for i in 0..f.notes.len() { if f.notes[i].name == u.name { break Option<u64>.Some(i) } } else { Option<u64>.None }
+        let .Some(i) = found else {
+            if !(u.place is .Text | .Link) || known.contains(u.name) { continue }
+            known.push(u.name.clone())
+            let written = covered[u.start..u.end]
+            f.report("footnote-missing", u.start, "there is no footnote `$written`, so readers would see that", "write `$written: the note` on a line of its own. If readers should see it, write `\\$written`")
+            continue
+        }
+        let inside = f.notes.any({ n => u.start > n.start && u.start < n.end })
+        if !inside && u.place == .Text {
+            if f.notes[i].number == 0 { f.order.push(i); f.notes[i].number = f.order.len() }
+            f.notes[i].uses += 1
+            f.uses.push(FootnoteUse { start: u.start, end: u.end, note: i, nth: f.notes[i].uses })
+            continue
+        }
+        known.push(u.name.clone())
+        if inside { f.report("footnote-unsupported", u.start, "a footnote can't be in another footnote", "put it in the text of the page") }
+        else if u.place == .Html { f.report("footnote-unsupported", u.start, "a footnote doesn't work in HTML", "put it in the text around it") }
+        else { f.report("footnote-unsupported", u.start, "a footnote can't be in a link or an image", "put it right after the link or the image. Write an address that has no brackets between `<` and `>`") }
+    }
+}
+
+/// Each `[^name]` outside code. What can't be told from the letters is found by giving each a mark, and looking
+/// where `md` has them.
+priv fn maybe_uses(covered: str, unsafe_html: bool) -> Vec<MaybeUse> {
+    let out: Vec<MaybeUse> = []
+    let literal = literal_in(covered)
+    let b: [u8] = covered
+    let at = 0u64
+    while find_bytes(covered, "[^", at) is .Some(start) {
+        at = start + 2
+        let close = place_of(covered[at..line_end(covered, at).0], "]") ?? continue
+        let name = covered[at..at + close].lower()
+        let end = at + close + 1
+        let slashes = start
+        while slashes > 0 && b[slashes - 1] == '\\' { slashes -= 1 }
+        if !is_footnote_name(name) || (start - slashes) % 2 == 1 || is_in(literal.code, start, end) { continue }
+        let html = is_in(literal.html, start, end)
+        // With `unsafe_html`, it can be in a script.
+        if html && unsafe_html { continue }
+        out.push(MaybeUse { name, start, end, place: if html { .Html } else { .Nowhere } })
+        at = end
+    }
+    if out.is_empty() { return out }
+    let swaps: Vec<Swap> = []
+    for i in 0..out.len() { swaps.push(Swap { start: out[i].start, end: out[i].end, text: use_mark(i) }) }
+    md.parse_events(swapped(covered, mut swaps), .Gfm, { batch, mut inlines =>
+        for i in 0..batch.events.len {
+            let inside = 0u64
+            match batch.events[i] {
+                .Para { text, .. } | .Heading { text, .. } => inlines.parse(text.slice(batch.text), { ev => place_uses(ev, mut inside, mut out) })
+                .Table { text, layout } => {
+                    let table = text.slice(batch.text)
+                    for n in layout.start..layout.end { inlines.parse_cell(batch.columns[n].cell.slice(table), { ev => place_uses(ev, mut inside, mut out) }) }
+                    let cells: Vec<md.Span> = []
+                    for row in std.text.lines(std.text.from_utf8_slice(table[layout.body..table.len]) ?? "") {
+                        md.split_table_row(row, mut cells)
+                        for n in 0..std.num.min(cells.len(), layout.end - layout.start) { inlines.parse_cell(cells[n].slice(row), { ev => place_uses(ev, mut inside, mut out) }) }
+                    }
+                }
+                _ => {}
+            }
+        }
+    })
+    out
+}
+
+/// `inside` is how many links and images are around `ev`.
+priv fn place_uses(ev: md.Inline, mut inside: u64, mut all: Vec<MaybeUse>) {
+    match ev {
+        .Link { title, .. } | .Image { title, .. } => { if title is .Some(t) { set_place(t, .Address, mut all) }; inside += 1 }
+        .EndLink | .EndImage => inside -= 1
+        .Autolink { text, .. } => set_place(text, .Address, mut all)
+        .Text { text } => set_place(text, if inside > 0 { .Link } else { .Text }, mut all)
+        _ => {}
+    }
+}
+
+priv fn set_place(text: [u8], place: UsePlace, mut all: Vec<MaybeUse>) {
+    let at = 0u64
+    while find_bytes(text, USE_MARK, at) is .Some(i) {
+        at = i + USE_MARK.len
+        if number_at(text, at) is .Some(n) && n < all.len() { all[n].place = place }
+    }
+}
+
+/// These characters stand for nothing, like `MARK`. None is a letter, so that a heading keeps its name.
+priv const USE_MARK: str = "\u{FDEE}"
+priv const START_MARK: str = "\u{FDED}"
+priv const END_MARK: str = "\u{FDEC}"
+/// After a `(` that was a `[`.
+priv const OTHER_MARK: str = "\u{FDEB}"
+
+/// The `%` means nothing in Markdown, and isn't a letter, so a `*` or `_` next to it means what it did.
+priv fn use_mark(i: u64) -> str { "%$USE_MARK${marked_number(i)}$USE_MARK%" }
+
+priv fn start_mark(i: u64) -> str { "$START_MARK${marked_number(i)}$START_MARK" }
+
+priv fn end_mark(i: u64) -> str { "$END_MARK${marked_number(i)}$END_MARK" }
+
+/// Has such a character for each digit too.
+priv fn marked_number(n: u64) -> str {
+    let out = ""
+    for c in "$n".chars() { std.text.push_char(mut out, std.text.Char(0xFDD0 + c - '0')) }
+    out
+}
+
+/// Reads what `marked_number` wrote at `from`.
+priv fn number_at(text: [u8], from: u64) -> Option<u64> {
+    let n = 0u64
+    let at = from
+    while at + 2 < text.len && at < from + 27 && text[at] == 0xEF && text[at + 1] == 0xB7 && text[at + 2] >= 0x90 && text[at + 2] <= 0x99 {
+        n = n * 10 + (text[at + 2] - 0x90).to_u64()
+        at += 3
+    }
+    if at == from { .None } else { .Some(n) }
+}
+
+/// Adds the marks for `md`.
+pub fn Footnotes.add_marks(f: Footnotes, body: str, mut swaps: Vec<Swap>) {
+    for i in 0..f.notes.len() {
+        swaps.push(Swap { start: f.notes[i].start, end: f.notes[i].text, text: "\n${start_mark(i)} " })
+        swaps.push(Swap { start: f.notes[i].end, end: f.notes[i].end, text: "${gap_after(body, f.notes[i])}${end_mark(i)}" })
+    }
+    f.add_others(mut swaps, "($OTHER_MARK", ")$OTHER_MARK")
+    for i in 0..f.uses.len() { swaps.push(Swap { start: f.uses[i].start, end: f.uses[i].end, text: use_mark(i) }) }
+}
+
+/// For `as_read`: as many letters as readers see, and a mark where each note starts. The
+/// empty line below a note is for what comes after it, which can be a toggle and would be plain text here.
+pub fn Footnotes.add_read(f: Footnotes, body: str, mut swaps: Vec<Swap>) {
+    for i in 0..f.notes.len() {
+        let links = back_links(f.notes[i], "")
+        swaps.push(Swap { start: f.notes[i].start, end: f.notes[i].text, text: "\n${start_mark(i)} " })
+        swaps.push(Swap { start: f.notes[i].end, end: f.notes[i].end, text: "${gap_after(body, f.notes[i])}${"%".repeat(solid_before(links, links.len))}\n" })
+    }
+    f.add_others(mut swaps, "(", ")")
+    for u in f.uses { swaps.push(Swap { start: u.start, end: u.end, text: "%".repeat("${f.notes[u.note].number}".len) }) }
+}
+
+/// What keeps the end of a note apart from an address or a `_` before it. After a last line such as `*`, a space would
+/// start a list.
+priv fn gap_after(body: str, n: Footnote) -> str {
+    let b: [u8] = body
+    let at = n.end
+    while at > n.text && b[at - 1] != '\n' { at -= 1 }
+    for c in b[at..n.end] { if !is_space(c) && !std.text.is_ascii_digit(c) && !(c is '*' | '-' | '+' | '#' | '.' | ')') { return " " } }
+    ""
+}
+
+/// The note that starts here in the text of `as_read`, and how long its mark is.
+priv fn note_started(text: [u8]) -> Option<(u64, u64)> {
+    if text.len < START_MARK.len || find_bytes(text[0..START_MARK.len], START_MARK, 0) is .None { return .None }
+    let n = number_at(text, START_MARK.len)?
+    .Some((n, start_mark(n).len))
+}
+
+/// A line of the text of `as_read`, as a line of the page. Each note there has an extra line above it, and one below.
+priv fn without_note_lines(text: str, line: u64) -> u64 {
+    let extra = 0u64
+    let inside = false
+    let at = 0u64
+    for _ in 0..=line {
+        let (end, next) = line_end(text, at)
+        if text[at..end].starts_with(START_MARK) { extra += 1; inside = true }
+        else if inside && text[at..end].trim().is_empty() { extra += 1; inside = false }
+        at = next
+    }
+    line - extra
+}
+
+/// Turns the marks into links, and moves the notes to the end. `page` keeps their names apart from those on other
+/// pages, because a list can show several. No heading has a `:` in its name.
+priv fn with_footnotes(made: str, f: Footnotes, page: str) -> str {
+    let html = if f.others.is_empty() { made.clone() } else { made.replace("($OTHER_MARK", "[").replace(")$OTHER_MARK", "]") }
+    if f.notes.is_empty() { return html }
+    let out = ""
+    let texts: Vec<str> = []
+    let at = 0u64
+    for i in 0..f.notes.len() {
+        let open = "<p>${start_mark(i)}"
+        let close = "${end_mark(i)}</p>\n"
+        texts.push("")
+        let from = find_bytes(html, open, at) ?? continue
+        let to = find_bytes(html, close, from) ?? continue
+        out.push(html[at..from])
+        texts[i] = html[from + open.len..to].trim().clone()
+        at = to + close.len
+    }
+    out.push(html[at..html.len])
+    out = with_use_links(out, f, page)
+    if f.order.is_empty() { return out }
+    // In a feed there is no style, so a line keeps the notes apart from the text.
+    out.push("<section role=\"doc-endnotes\">\n<hr />\n<ol>\n")
+    for i in f.order { out.push("<li id=\"fn:${named(page, f.notes[i].number)}\">\n<p>${texts[i]} ${back_links(f.notes[i], page)}</p>\n</li>\n") }
+    out.push("</ol>\n</section>\n")
+    out
+}
+
+priv fn with_use_links(html: str, f: Footnotes, page: str) -> str {
+    let out = ""
+    let at = 0u64
+    for i in 0..f.uses.len() {
+        let mark = use_mark(i)
+        let from = find_bytes(html, mark, at) ?? continue
+        let u = f.uses[i]
+        let number = f.notes[u.note].number
+        out.push(html[at..from])
+        out.push("<sup><a href=\"#fn:${named(page, number)}\" id=\"fnref:${use_name(page, number, u.nth)}\" role=\"doc-noteref\">$number</a></sup>")
+        at = from + mark.len
+    }
+    out.push(html[at..html.len])
+    out
+}
+
+priv fn named(page: str, number: u64) -> str { if page.is_empty() { "$number" } else { "$page:$number" } }
+
+priv fn use_name(page: str, number: u64, nth: u64) -> str { if nth == 1 { named(page, number) } else { "${named(page, number)}:$nth" } }
+
+/// One for each place that uses the note. Screen readers say what `doc-backlink` is in the language of the reader, so
+/// the label is only a number, and needs no translation.
+priv fn back_links(n: Footnote, page: str) -> str {
+    let out: Vec<str> = []
+    for nth in 1..=n.uses {
+        let more = nth > 1
+        // The second character keeps phones from showing an emoji.
+        out.push("<a href=\"#fnref:${use_name(page, n.number, nth)}\" role=\"doc-backlink\" aria-label=\"${n.number}${if more { "-$nth" } else { "" }}\">↩\u{FE0E}${if more { "<sup>$nth</sup>" } else { "" }}</a>")
+    }
+    std.text.join(out, " ")
+}
+
+/// Stands for the page in a text that has none, such as a setting.
+priv fn footnote_page(text: str) -> str { if text.contains("[^") { std.text.fmt_hex_u64(std.hash.xxh64(text, 0), 16) } else { "" } }
+
+/// A finished page without the numbers of footnotes, which aren't a part of the sentence they are in.
+priv fn without_note_numbers(html: str) -> str {
+    if !html.contains("doc-noteref") { return html.clone() }
+    let out = ""
+    let b: [u8] = html
+    let at = 0u64
+    let done = 0u64
+    while at < b.len {
+        at = next_tag(b, at)
+        if at >= b.len { break }
+        let start = at
+        at = tag_end(html, start)
+        if tag_name(html[start..at]) != "a" || attribute(html[start..at], "role") != .Some("doc-noteref") { continue }
+        out.push(html[done..at])
+        at = code_end(html, at, "a")
+        done = at
+    }
+    out.push(html[done..b.len])
+    out
+}

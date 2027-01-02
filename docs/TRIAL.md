@@ -36,7 +36,7 @@ so it isn't kept.
 | A feed for one tag, such as only releases | 1 feed |
 | No colours for Ruby and Liquid, the template language of Jekyll | 144 code blocks |
 
-Smaller things: footnotes are refused with a clear message, but emoji such as `:tada:`, names such as `@someone`, and
+Smaller things: footnotes are refused with a clear message (they work since 1.1.0), but emoji such as `:tada:`, names such as `@someone`, and
 Markdown inside an HTML block stay as they were written. In a template, `and` instead of `&&` only gives "expected
 `)`".
 

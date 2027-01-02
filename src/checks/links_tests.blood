@@ -52,8 +52,8 @@ test "links that are fine or lead elsewhere are left alone" {
 
 test "a link never hides a footnote" {
     let problems: Vec<Problem> = []
-    let _ = check_markdown("a.md", "[a][r] and [^1] see /x\n\n[r]: /x", 1, false, mut problems)
-    assert problems.len() == 1 && problems[0].code == "footnote-unsupported"
+    let found = check_markdown("a.md", "[a][r] and [^1] see /x\n\n[r]: /x", 1, false, mut problems)
+    assert problems.is_empty() && found.footnotes.len() == 1 && found.footnotes[0].code == "footnote-missing"
 }
 
 priv const LINK_PIECES: [str; 20] = [

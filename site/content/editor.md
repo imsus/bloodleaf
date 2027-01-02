@@ -96,11 +96,12 @@ git push -u origin main
 ## What you can't change here
 
 Text without a dashed line comes from somewhere else, such as a template, `site.toml` or another setting of the page. To find out
-where, use [`trace`](review.md#finding-where-a-text-comes-from).
+where, use [`trace`](review.md#finding-where-a-text-comes-from). [Footnotes](markdown.md#footnotes) have no dashed line either, so change those in the file.
 
 Bloodleaf saves nothing when it isn't sure of the result:
 
 - **"This would also change the text around it"**: a mark such as the end of a code block may be missing.
+- **"This would also change the footnotes below the text"**: you added or removed a footnote. Do that in the file itself.
 - **"The file has changed since you opened this"**: another program saved the file while you were typing. Copy your text, load the page
   again, and put it in.
 - **"This can only be changed in the file itself"**: a title in the settings that has more than one line, for example.

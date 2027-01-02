@@ -1,15 +1,15 @@
 /// Markdown to HTML. Nothing else in Bloodleaf calls `md`.
 ///
-/// GFM, with an ID on each heading. Limits of `md` 0.0.30: no footnotes, and heading IDs keep only
-/// ASCII letters and digits, so a heading in another script only gets the ID that the page gives it.
+/// GFM, with an ID on each heading. Limit of `md` 0.0.30: heading IDs keep only ASCII letters and digits, so a heading in another script only gets the ID that the page gives it.
 namespace bloodleaf
 
 /// Text that is ready to go into a page without escaping.
 pub struct Html { pub text: str }
 
 /// Unless `unsafe_html` is set, tags in `body` show up as text, and only relative, `http`, `https`
-/// and `mailto` links work. `words` are those of `note_words`, or what the site says instead.
-priv fn render_markdown(body: str, unsafe_html: bool, words: Vec<str>) -> Html {
+/// and `mailto` links work. `words` are those of `note_words`, or what the site says instead. `page` is the address of
+/// the page, for the names of its footnotes.
+priv fn render_markdown(body: str, unsafe_html: bool, words: Vec<str>, page: str = "") -> Html {
     let options = md.Options.gfm()
     options.heading_ids = true
     options.unsafe_html = unsafe_html
@@ -17,17 +17,24 @@ priv fn render_markdown(body: str, unsafe_html: bool, words: Vec<str>) -> Html {
     if own.is_empty() { return Html { text: md.to_html_with(body, options) } }
     let html = md.to_html_with(with_marks(body, own), options)
     let html = with_toggles(with_notes(with_ids(html, own.names), own.notes, words), own.toggles)
-    Html { text: with_captions(html, own.captions) }
+    Html { text: with_footnotes(with_captions(html, own.captions), own.footnotes, page) }
 }
 
 /// What Bloodleaf reads itself, because `md` doesn't know it. From top to bottom.
-priv struct OurSyntax { names: Vec<HeadingName>, notes: Vec<NoteMark>, captions: Vec<Caption>, toggles: Toggles }
+priv struct OurSyntax { names: Vec<HeadingName>, notes: Vec<NoteMark>, captions: Vec<Caption>, toggles: Toggles, footnotes: Footnotes }
 
-pub fn OurSyntax.is_empty(o: OurSyntax) -> bool { o.names.is_empty() && o.notes.is_empty() && o.captions.is_empty() && o.toggles.blocks.is_empty() }
+pub fn OurSyntax.is_empty(o: OurSyntax) -> bool { o.names.is_empty() && o.notes.is_empty() && o.captions.is_empty() && o.toggles.blocks.is_empty() && o.footnotes.is_empty() }
 
 /// With `unsafe_html`, toggles are HTML like any other.
 priv fn our_syntax(body: str, unsafe_html: bool) -> OurSyntax {
-    let out = OurSyntax { names: [], notes: [], captions: [], toggles: Toggles.new() }
+    let footnotes = footnotes_in(body, unsafe_html)
+    let out = if footnotes.is_empty() { other_syntax(body, unsafe_html) } else { other_syntax(footnotes.covered(body), unsafe_html) }
+    out.footnotes = footnotes
+    out
+}
+
+priv fn other_syntax(body: str, unsafe_html: bool) -> OurSyntax {
+    let out = OurSyntax { names: [], notes: [], captions: [], toggles: Toggles.new(), footnotes: Footnotes.new() }
     let toggles = !unsafe_html && body.contains("details>")
     if !toggles && !body.contains("{#") && !body.contains("[!") && !body.contains("![") { return out }
     let quoted = false
@@ -64,17 +71,16 @@ priv fn our_syntax(body: str, unsafe_html: bool) -> OurSyntax {
 
 priv struct Checker {
     file: str,
+    /// As in the file. What is checked has other letters for the names of footnotes.
+    source: str,
     /// Lines of the file above the body.
     above: u64,
     unsafe_html: bool,
-    footnote_seen: bool,
-    /// The last inline event opened a bracket or a link.
-    bracket: bool,
     problems: Vec<Problem>,
     links: Vec<PageLink>,
     /// The addresses of the links and images that haven't ended yet. An image can be inside a link.
     open: Vec<str>,
-    /// Where to look for the next link. Apart from `from`, so a link never hides a footnote.
+    /// Where to look for the next link.
     link_from: u64,
     /// Address and title of every link and image.
     uses: Vec<(str, str)>,
@@ -95,26 +101,30 @@ priv struct Found {
     /// Problems with table cells that HTML leaves out, and with `[name]: address` lines that nothing uses.
     cells: Vec<Problem>,
     notes: Vec<Problem>,
+    footnotes: Vec<Problem>,
     /// Problems with template code and HTML that readers would see.
     leftovers: Vec<Problem>,
 }
 
 /// Reports what `render_markdown` would drop or show wrongly without saying so.
 /// `body_line` is the line of the file where `body` starts. Answers with the links inside the site.
-pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, mut problems: Vec<Problem>) -> Found {
+pub fn check_markdown(file: str, source: str, body_line: u64, unsafe_html: bool, mut problems: Vec<Problem>) -> Found {
     let code: Vec<md.Span> = []
     // What ends up on the page.
     let shown: Vec<md.Span> = []
     let comments: Vec<(u64, u64)> = []
     let cells_lost: Vec<Problem> = []
-    let c = Checker { file: file.clone(), above: body_line - 1, unsafe_html, footnote_seen: false, bracket: false, problems: [], links: [], open: [], link_from: 0, uses: [], comments: [], comment_from: 0, leftovers: [], tag_from: 0, in_code: false }
-    let own = our_syntax(body, unsafe_html)
+    let c = Checker { file: file.clone(), source: source.clone(), above: body_line - 1, unsafe_html, problems: [], links: [], open: [], link_from: 0, uses: [], comments: [], comment_from: 0, leftovers: [], tag_from: 0, in_code: false }
+    let own = our_syntax(source, unsafe_html)
+    let body = own.footnotes.covered(source)
     let names = own.names.clone()
     let unnamed = without_names(body, names)
     let quoted = false
     md.parse_events(body, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             let at = batch.sources[i]
+            // In the file, a footnote starts at its name.
+            if own.footnotes.at(at.start) is .Some(_) { at.start -= 1 }
             let from = at.start
             if batch.events[i] is .Para { .. } | .Heading { .. } | .Raw { .. } | .Code { .. } | .Table { .. } | .Rule { shown.push(at) }
             if batch.events[i] is .Para { .. } | .Heading { .. } | .Raw { .. } | .Table { .. } {
@@ -144,15 +154,17 @@ pub fn check_markdown(file: str, body: str, body_line: u64, unsafe_html: bool, m
     for p in own.toggles.parts { if !p.whole { add_leftover(mut c.leftovers, if p.summary is .Some(_) { "<details>" } else { "</details>" }, p.at, "") } }
     for p in c.problems { problems.push(p.clone()) }
     if !names.is_empty() {
-        for n in check_names(names, render_markdown(body, unsafe_html, note_words()).text) {
-            problems.push(c.problem("heading-name-taken", body, n.end - n.name.len - 3, "something else on this page has the name `${n.name}` too", "choose another name"))
+        for n in check_names(names, render_markdown(source, unsafe_html, note_words()).text) {
+            problems.push(c.problem("heading-name-taken", n.end - n.name.len - 3, "something else on this page has the name `${n.name}` too", "choose another name"))
         }
     }
     for s in c.comments { comments.push(s) }
     // Copies of the page leave these out as well.
     for n in names { comments.push((n.start, n.end)) }
     comments.sort_by({ (a: (u64, u64), b: (u64, u64)) -> Ordering => a.0.cmp(b.0) })
-    Found { leftovers: c.leftover_problems(body), links: c.links.clone(), definitions: find_definitions(body, code), comments, cells: cells_lost, notes: c.unused_lines(body, shown) }
+    let footnotes: Vec<Problem> = []
+    for m in own.footnotes.mistakes { footnotes.push(c.problem(m.code, m.at, m.message, m.fix)) }
+    Found { footnotes, leftovers: c.leftover_problems(), links: c.links.clone(), definitions: find_definitions(body, code), comments, cells: cells_lost, notes: c.unused_lines(body, shown) }
 }
 
 /// A quote that was meant to be a note, and isn't one.
@@ -179,7 +191,7 @@ priv fn Checker.table(mut c: Checker, batch: md.Batch, mut inlines: md.Inlines, 
             let outside = std.text.from_utf8_slice(cells[n].slice(row)) ?? ""
             if outside.trim().is_empty() { continue }
             let place = batch.source_span(md.Span { start: row_at + cells[n].start, end: row_at + cells[n].end })
-            lost.push(c.hidden(body, place.start, "this cell is outside the table, so readers don't see it", "give the table one more column, or write \\| for a | that is text"))
+            lost.push(c.hidden(place.start, "this cell is outside the table, so readers don't see it", "give the table one more column, or write \\| for a | that is text"))
             break
         }
         row_at += row.len + 1
@@ -191,16 +203,16 @@ priv fn Checker.table(mut c: Checker, batch: md.Batch, mut inlines: md.Inlines, 
 priv fn Checker.unused_lines(c: Checker, body: str, shown: Vec<md.Span>) -> Vec<Problem> {
     let out: Vec<Problem> = []
     for at in unused_definitions(body, shown, c.uses) {
-        out.push(c.hidden(body, at, "nothing on the page uses this line, so only programs that read the Markdown copy see it", "delete it"))
+        out.push(c.hidden(at, "nothing on the page uses this line, so only programs that read the Markdown copy see it", "delete it"))
     }
     out
 }
 
-priv fn Checker.leftover_problems(c: Checker, body: str) -> Vec<Problem> {
+priv fn Checker.leftover_problems(c: Checker) -> Vec<Problem> {
     let out: Vec<Problem> = []
     for l in c.leftovers {
         let (code, message, fix) = leftover_words(l, c.unsafe_html)
-        out.push(c.problem(code, body, l.at, message, fix))
+        out.push(c.problem(code, l.at, message, fix))
     }
     out
 }
@@ -229,26 +241,16 @@ priv fn find_definitions(body: str, code: Vec<md.Span>) -> Vec<PageLink> {
 }
 
 priv fn Checker.inline(mut c: Checker, ev: md.Inline, body: str, at: md.Span, mut from: u64) {
-    // `md` splits "[^1]" over events, or takes it for a link named "^1". A lone "^" is just text.
-    let opened = c.bracket
-    c.bracket = false
     match ev {
-        .Link { dest, title, safe } => { c.bracket = true; c.use_of(dest, title); c.opens(dest, safe, body, at, mut from) }
+        .Link { dest, title, safe } => { c.use_of(dest, title); c.opens(dest, safe, body, at, mut from) }
         .Image { dest, title, safe } => { c.use_of(dest, title); c.opens(dest, safe, body, at, mut from) }
         .EndLink | .EndImage => { let url = c.open.pop() ?? ""; c.ended(url, body, at) }
         .Html { text } => if text.starts_with("<!--") { c.comment(body, at, mut from); c.inner_comment(text, body, at) } else { c.tag(std.text.from_utf8_slice(text) ?? "", body, at) }
-        .Text { text } => {
-            let s = std.text.from_utf8_slice(text) ?? ""
-            let split = opened && s.starts_with("^")
-            for _ in 0..std.text.count(s, "[^") + (if split { 1 } else { 0 }) { c.footnote(body, at, mut from) }
-            c.bracket = s.ends_with("[")
-        }
-        // Step over these, so the next "[^" in the text is matched to its own place.
+        // Step over these, so that the same characters in the text are matched to their own place.
         .Code { text } => {
             let s = std.text.from_utf8_slice(text) ?? ""
             c.link_from = std.num.max(c.link_from, at.start)
             if s.contains("](") { let _ = find_in(body, s, at, mut c.link_from) }
-            for _ in 0..std.text.count(s, "[^") { let _ = find_in(body, "[^", at, mut from) }
             c.comment_from = std.num.max(c.comment_from, at.start)
             if s.contains("<!--") { let _ = find_in(body, s, at, mut c.comment_from) }
             c.tag_from = std.num.max(c.tag_from, at.start)
@@ -281,7 +283,7 @@ priv fn Checker.ended(mut c: Checker, url: str, body: str, at: md.Span) {
 priv fn Checker.refuse(mut c: Checker, url: str, safe: bool, body: str, at: md.Span, mut from: u64) {
     if safe || c.unsafe_html { return }
     c.report(
-        "link-refused", body, find_in(body, url, at, mut from) ?? at.start, "`$url` would lose its link",
+        "link-refused", find_in(body, url, at, mut from) ?? at.start, "`$url` would lose its link",
         "use a relative, http, https or mailto link, or set unsafe_html = true under [markdown] in site.toml",
     )
 }
@@ -289,7 +291,7 @@ priv fn Checker.refuse(mut c: Checker, url: str, safe: bool, body: str, at: md.S
 priv fn Checker.comment(mut c: Checker, body: str, at: md.Span, mut from: u64) {
     if c.unsafe_html { return }
     c.report(
-        "comment-visible", body, find_in(body, "<!--", at, mut from) ?? at.start, "readers would see this comment",
+        "comment-visible", find_in(body, "<!--", at, mut from) ?? at.start, "readers would see this comment",
         "delete it, or set unsafe_html = true under [markdown] in site.toml",
     )
 }
@@ -302,15 +304,6 @@ priv fn Checker.tag(mut c: Checker, text: str, body: str, at: md.Span) {
     if !c.in_code && is_blocked(text, c.unsafe_html) { add_blocked(mut c.leftovers, place, name) }
     if name == "code" { c.in_code = true }
     if name == "/code" { c.in_code = false }
-}
-
-/// Once per page is enough. `\[^` is how to write the characters themselves.
-priv fn Checker.footnote(mut c: Checker, body: str, at: md.Span, mut from: u64) {
-    let i = find_in(body, "[^", at, mut from) ?? return
-    let bytes: [u8] = body
-    if c.footnote_seen || (i > 0 && bytes[i - 1] == '\\') { return }
-    c.footnote_seen = true
-    c.report("footnote-unsupported", body, i, "footnotes aren't supported yet", "write the note in the text, or `\\[^` for the characters themselves")
 }
 
 /// Remembers where a comment in a paragraph is.
@@ -329,10 +322,10 @@ priv fn Checker.use_of(mut c: Checker, dest: [u8], title: Option<[u8]>) {
     c.uses.push(((std.text.from_utf8_slice(dest) ?? "").clone(), name.clone()))
 }
 
-priv fn Checker.hidden(c: Checker, body: str, offset: u64, message: str, fix: str) -> Problem { c.problem("hidden-text", body, offset, message, fix) }
+priv fn Checker.hidden(c: Checker, offset: u64, message: str, fix: str) -> Problem { c.problem("hidden-text", offset, message, fix) }
 
-priv fn Checker.problem(c: Checker, code: str, body: str, offset: u64, message: str, fix: str) -> Problem {
-    let at = position(body, offset)
+priv fn Checker.problem(c: Checker, code: str, offset: u64, message: str, fix: str) -> Problem {
+    let at = position(c.source, offset)
     Problem { code: code.clone(), file: c.file.clone(), message: message.clone(), fix: .Some(fix.clone()), at: .Some(Position { line: c.above + at.line, column: at.column }) }
 }
 
@@ -388,7 +381,7 @@ priv fn without_markers(line: str) -> view str from { line } {
     line[i..line.len]
 }
 
-priv fn Checker.report(mut c: Checker, code: str, body: str, offset: u64, message: str, fix: str) { c.problems.push(c.problem(code, body, offset, message, fix)) }
+priv fn Checker.report(mut c: Checker, code: str, offset: u64, message: str, fix: str) { c.problems.push(c.problem(code, offset, message, fix)) }
 
 /// Finds `needle` in one block's source and moves `from` past it, so a repeat is found next time.
 priv fn find_in(body: str, needle: str, at: md.Span, mut from: u64) -> Option<u64> {
@@ -411,20 +404,36 @@ priv fn solid(text: str) -> u64 {
 /// events of `md` have the same text in the same order as its HTML, which has no places.
 priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool, words: Vec<str>, diagrams: bool) -> u64 {
     let w = Walk { wanted, tags: unsafe_html, seen: 0, line: 0, raw_at: 0, raw_line: 0, found: .None }
+    let own = our_syntax(body, unsafe_html)
     // Readers don't see the own names of headings, and see other words for notes, captions and toggles.
-    let unnamed = as_read(body, our_syntax(body, unsafe_html), words)
+    let unnamed = as_read(body, own, words)
+    w.blocks(unnamed, .None, diagrams)
+    // Footnotes come after everything else, in their own order.
+    for n in own.footnotes.order { if w.found is .None { w.blocks(unnamed, .Some(n), diagrams) } }
+    let line = w.found ?? 0
+    if own.footnotes.notes.is_empty() { line } else { without_note_lines(unnamed, line) }
+}
+
+/// Goes through the text of the page without its footnotes, or through one of those.
+pub fn Walk.blocks(mut w: Walk, unnamed: str, footnote: Option<u64>, diagrams: bool) {
     md.parse_events(unnamed, .Gfm, { batch, mut inlines =>
         for i in 0..batch.events.len {
             if w.found is .Some(_) { break }
+            if footnote is .Some(_) && !(batch.events[i] is .Para { .. }) { continue }
             match batch.events[i] {
                 .Para { text, .. } | .Heading { text, .. } => {
+                    let block = text
+                    let started = note_started(text.slice(batch.text))
+                    if started is .Some(s) { block.start += s.1 }
+                    let note: Option<u64> = if started is .Some(s) { .Some(s.0) } else { .None }
+                    if note != footnote { continue }
                     w.line = 0
                     w.raw_at = 0
                     w.raw_line = 0
-                    inlines.parse(text.slice(batch.text), { ev => w.inline(ev, text.slice(batch.text)) })
-                    w.settle(batch, unnamed, text, 0)
+                    inlines.parse(block.slice(batch.text), { ev => w.inline(ev, block.slice(batch.text)) })
+                    w.settle(batch, unnamed, block, 0)
                 }
-                .Raw { text } if unsafe_html => {
+                .Raw { text } if w.tags => {
                     w.line = 0
                     w.html_words(std.text.from_utf8_slice(text.slice(batch.text)) ?? "")
                     w.settle(batch, unnamed, text, 0)
@@ -464,7 +473,6 @@ priv fn markdown_line(body: str, wanted: u64, unsafe_html: bool, words: Vec<str>
             }
         }
     })
-    w.found ?? 0
 }
 
 @derive(Copy)
@@ -593,7 +601,7 @@ priv fn code_at(block: [u8], text: [u8], from: u64) -> Option<u64> {
 }
 
 /// Comments don't go along: readers can't see them, and agents can.
-priv fn markdown_html(text: str, unsafe_html: bool, words: Vec<str>) -> str {
-    let html = render_markdown(text, unsafe_html, words).text
+priv fn markdown_html(text: str, unsafe_html: bool, words: Vec<str>, page: str = "") -> str {
+    let html = render_markdown(text, unsafe_html, words, page).text
     if unsafe_html { without(html, comment_spans(html)) } else { html }
 }

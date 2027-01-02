@@ -85,6 +85,7 @@ priv fn change_page(req: http.Request) -> http.Response needs { std.sys.Fs, Edit
         if asked.was != .Some(e.text.clone()) { return not_changed(409, CHANGED) }
         let .Some(new) = with_change(words.before, old, words.after, e, text, config.unsafe_html, config.notes_of(language)) else {
             return not_changed(422, if words.after == "title" || words.after == "date" { "Not saved: this can't be a ${words.after}." }
+                else if text.contains("[^") || e.text.contains("[^") { "Not saved: this would also change the footnotes below the text, so do it in the file itself." }
                 else { "Not saved: this would also change the text around it. Is a mark such as ``` missing?" })
         }
         if new != old {

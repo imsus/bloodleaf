@@ -270,6 +270,24 @@ This becomes:
 > [!CAUTION]
 > Don't walk on the ice.
 
+## Footnotes
+
+A [footnote](markdown.md#footnotes) gives a source or a detail, without interrupting the text:
+
+```markdown
+The heron came back in March.[^first] It nests in the old oak.[^oak]
+
+[^first]: Ann saw it first, on the **third**.
+[^oak]: The tree next to [the gate](#links).
+```
+
+This becomes the text below. The notes are at the end of this page:
+
+The heron came back in March.[^first] It nests in the old oak.[^oak]
+
+[^first]: Ann saw it first, on the **third**.
+[^oak]: The tree next to [the gate](#links).
+
 ## Toggles
 
 A [toggle](markdown.md#toggles) hides a text until someone asks for it:
@@ -391,6 +409,5 @@ The start of the spring.
 
 ## What doesn't work
 
-- **Footnotes** such as `[^1]` stop the build.
-- **HTML** stops the build too, until you [allow it](markdown.md#html).
+- **HTML** stops the build, until you [allow it](markdown.md#html).
 - **Components** such as `<x-card>` only work [in templates](layouts.md#components).

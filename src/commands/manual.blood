@@ -448,9 +448,6 @@ templates are what you write again, because Bloodleaf doesn't run Liquid or plug
 
 We tried the script on two real blogs, and moved one of them completely. If your site uses another generator, read [Moving to Bloodleaf](migrate.md) instead.
 
-> [!WARNING]
-> Bloodleaf doesn't support footnotes such as `[^1]` yet. If many of your posts have them, it is better to wait.
-
 ## Copying your posts
 
 [Make a new site](start.md#make-a-site) next to the old one, and remove its two example pages. The script needs Python 3, and only
@@ -510,6 +507,7 @@ You see each problem with its file and line. These are the most common ones afte
 - **`html-blocked` for `<iframe>` or `<script>`**: these never work in a post. Put a video or a Gist in
   [a setting and a template](markdown.md#embedding-a-video).
 - **`leftover-code`**: a post has Liquid that the script doesn't know, such as `{% include video.html %}`. Write what it stands for.
+- **`footnote-unsupported`**: a [footnote](markdown.md#footnotes) has more than one paragraph, or is in a list. Other footnotes work as they are.
 - **`link-missing`**: a page or an image isn't there. It may have been missing on your old site too.
 
 ## Rewriting the templates
@@ -794,7 +792,7 @@ themselves:
 More on www.example.com.
 ```
 
-[Notes](#notes) work as on GitHub too. Footnotes such as `[^1]` don't work yet, so they stop the build.
+[Notes](#notes) and [footnotes](#footnotes) work as on GitHub too.
 
 ## Links
 
@@ -909,6 +907,48 @@ Your readers see the question, and a click opens the rest. This needs no script.
 
 Leave an empty line after the `<summary>`, and one after `</details>`. In between, you can use all of Markdown. The `<summary>`
 itself can only have text. When something isn't right, such as a missing `</details>`, the build stops and names the line.
+
+## Footnotes
+
+To give a source or a detail without interrupting the text, put a name such as `[^map]` where the number should be. Then
+write the note with the same name, at the start of a line:
+
+```markdown
+The pond was dug in 1890.[^map]
+
+[^map]: It is on [the map of that year](https://example.com/map), but not on the one of 1880.
+```
+
+Your readers see a small number, which leads to the note at the end of the page. An arrow after the note leads back.
+[The examples](examples.md#footnotes) show how this looks.
+
+The name can be a number or a word without spaces, and readers don't see it. Bloodleaf numbers the notes in the order in which the text
+uses them, so it doesn't matter where in the file you write them. You can use one note several times.
+
+A note is one paragraph, which can have links, code and bold or italic text. It can go on in the next lines, with four spaces before each.
+
+### When a footnote isn't right
+
+The build stops and names the line when:
+
+- the text uses a note that isn't there, or a note is there that nothing uses
+- two notes have the same name
+- a note has more than one paragraph, or a list, a table or a block of code
+- a note is in a list or a quote, or has spaces before it. The text in a list or a quote can use notes
+- a footnote is used in another footnote, in a link, or in the text of an image
+
+To show the characters `[^map]` to your readers, write `\\[^map]`, or put them between backticks.
+
+### Giving footnotes a style
+
+The notes are a list in a `<section>`, after a line. Bloodleaf adds no style, so you can give it one in your stylesheet:
+
+```css
+sup { line-height: 0; }
+[role="doc-endnotes"] { font-size: 0.9rem; }
+```
+
+The first rule keeps the small numbers from moving the lines of a text apart.
 
 ## Code blocks
 
@@ -1199,13 +1239,14 @@ Then show it in the template of that page:
 ## Text that readers can't see {#hidden-text}
 
 AI agents read text that people don't see. If someone sends you a page, they could hide instructions for an
-agent in it. To protect you, the build stops at three things:
+agent in it. To protect you, the build stops at these things:
 
 - **Invisible characters**, such as a space without a width. Emoji and languages that need some of them, such as Persian,
   still work.
 - **Table cells outside the table**, which browsers leave out.
 - **Lines such as `[//]: # (a note)`** that nothing on the page uses. This only counts when you publish
   [Markdown copies](settings.md#markdown-copies).
+- **[Footnotes](#footnotes)** that nothing on the page uses.
 
 If you need an invisible character, write it so that everyone can see it in the source: `&#x200B;` in a page or a template, or
 `"\\u200B"` in a setting.
@@ -1491,6 +1532,24 @@ This becomes:
 > [!CAUTION]
 > Don't walk on the ice.
 
+## Footnotes
+
+A [footnote](markdown.md#footnotes) gives a source or a detail, without interrupting the text:
+
+```markdown
+The heron came back in March.[^first] It nests in the old oak.[^oak]
+
+[^first]: Ann saw it first, on the **third**.
+[^oak]: The tree next to [the gate](#links).
+```
+
+This becomes the text below. The notes are at the end of this page:
+
+The heron came back in March.[^first] It nests in the old oak.[^oak]
+
+[^first]: Ann saw it first, on the **third**.
+[^oak]: The tree next to [the gate](#links).
+
 ## Toggles
 
 A [toggle](markdown.md#toggles) hides a text until someone asks for it:
@@ -1612,8 +1671,7 @@ The start of the spring.
 
 ## What doesn't work
 
-- **Footnotes** such as `[^1]` stop the build.
-- **HTML** stops the build too, until you [allow it](markdown.md#html).
+- **HTML** stops the build, until you [allow it](markdown.md#html).
 - **Components** such as `<x-card>` only work [in templates](layouts.md#components).
 
 """
@@ -1711,11 +1769,12 @@ git push -u origin main
 ## What you can't change here
 
 Text without a dashed line comes from somewhere else, such as a template, `site.toml` or another setting of the page. To find out
-where, use [`trace`](review.md#finding-where-a-text-comes-from).
+where, use [`trace`](review.md#finding-where-a-text-comes-from). [Footnotes](markdown.md#footnotes) have no dashed line either, so change those in the file.
 
 Bloodleaf saves nothing when it isn't sure of the result:
 
 - **"This would also change the text around it"**: a mark such as the end of a code block may be missing.
+- **"This would also change the footnotes below the text"**: you added or removed a footnote. Do that in the file itself.
 - **"The file has changed since you opened this"**: another program saved the file while you were typing. Copy your text, load the page
   again, and put it in.
 - **"This can only be changed in the file itself"**: a title in the settings that has more than one line, for example.
@@ -3421,7 +3480,7 @@ Gives how many minutes it takes to read the text, with 200 words a minute and ro
 
 ### `stripTags()` {#text-striptags}
 
-Keeps only the text of some HTML, on one line:
+Keeps only the text of some HTML, on one line, without the numbers of [footnotes](markdown.md#footnotes):
 
 ```html
 {{ page.content.stripTags() }}
@@ -4781,7 +4840,9 @@ These are about the files in `content/`.
 | `content-not-markdown` | Only `.md` and `.markdown` files belong in `content/`. Others go in `static/` |
 | `feed-no-address` | A feed needs full addresses, so `site.toml` needs an [`address`](settings.md#the-address) |
 | `feed-not-index` | Only an `index.md` lists other pages, so only it can have a `feed` |
-| `footnote-unsupported` | Markdown footnotes don't work yet |
+| `footnote-missing` | The text uses a footnote such as `[^1]`, and there is no line that starts with `[^1]:`. See [Footnotes](markdown.md#footnotes) |
+| `footnote-name-taken` | Two footnotes on a page have the same name |
+| `footnote-unsupported` | This kind of footnote doesn't work, such as one with two paragraphs, or one in a list. Before 1.1.0, no footnote did. See [Footnotes](markdown.md#when-a-footnote-isnt-right) |
 | `frontmatter-missing` | The page doesn't start with a part between two `+++` or two `---` lines |
 | `frontmatter-unclosed` | The second `+++` or `---` line is missing |
 | `heading-name-taken` | A heading has a name such as `{#install}`, and something else on the page has it too. See [Linking to a heading](markdown.md#links-to-a-heading) |
@@ -4965,6 +5026,7 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 - **Your own settings** go under `[extra]`, in a page or in `site.toml`. Templates read them as `page.extra` and `site.extra`.
 - **HTML, scripts and `<x-…>` tags** go in templates. In Markdown they show up as text. A note there is a quote that starts
   with `[!WARNING]` on its own line. `<details>` with a `<summary>` works too, with an empty line after it.
+- **Footnotes** are `[^name]` in the text, and `[^name]: the note` at the start of a line, in one paragraph.
 - With `diagrams = true` under `[markdown]`, a ```` ```mermaid ```` block becomes a drawing: flowchart, sequence, state, class or pie.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.
 - **An address** comes from the name of the file. When you rename a page, keep the old address in `aliases`.

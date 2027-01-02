@@ -220,10 +220,10 @@ priv fn globals_for(config: Config) -> template.Globals {
     let languages: Vec<template.Language> = []
     for n in 0..=config.languages.len() { languages.push(prints_in(config, n)) }
     match (config.unsafe_html, config.highlight) {
-        (false, false) => template.Globals.new({ text, words => markdown_html(text, false, words) }, languages)
-        (true, false) => template.Globals.new({ text, words => markdown_html(text, true, words) }, languages)
-        (false, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, false, words)) }, languages)
-        (true, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, true, words)) }, languages)
+        (false, false) => template.Globals.new({ text, words => markdown_html(text, false, words, footnote_page(text)) }, languages)
+        (true, false) => template.Globals.new({ text, words => markdown_html(text, true, words, footnote_page(text)) }, languages)
+        (false, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, false, words, footnote_page(text))) }, languages)
+        (true, true) => template.Globals.new({ text, words => with_colours(markdown_html(text, true, words, footnote_page(text))) }, languages)
     }
 }
 

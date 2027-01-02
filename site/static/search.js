@@ -8,8 +8,8 @@ const plain = (el) => el.textContent.replace(/\s+/g, ' ').trim()
 function read(html) {
   const found = []
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  for (const badge of doc.querySelectorAll('a[href*="/changelog/#v"]')) badge.remove()
-  for (const part of doc.querySelectorAll('section')) {
+  for (const extra of doc.querySelectorAll('a[href*="/changelog/#v"], [role=doc-noteref], [role=doc-backlink]')) extra.remove()
+  for (const part of doc.querySelectorAll('main > section')) {
     const [title, about, ...rest] = part.children
     const page = plain(title)
     const address = title.querySelector('a').getAttribute('href')

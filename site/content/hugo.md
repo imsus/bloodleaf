@@ -21,7 +21,7 @@ Choose Hugo if you need one of these, because Bloodleaf doesn't have them:
 - **A ready-made theme.** Hugo has hundreds. In Bloodleaf, you start from one plain site and write your own templates.
 - **Windows, or a Mac with an Intel processor.** Bloodleaf runs on Linux, and on a Mac with Apple silicon.
 - **Changing images, Sass, Tailwind or TypeScript** while your site is built. Bloodleaf copies files as they are.
-- **Footnotes or math** in Markdown.
+- **Math** in Markdown.
 - **Pages made from data**, such as one page for each line in a CSV file.
 - **A tool with a long history.** Hugo has over 90,000 stars on GitHub, and many people who can answer your question. Bloodleaf is
   new, and few people use it.

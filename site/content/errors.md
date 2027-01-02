@@ -37,7 +37,9 @@ These are about the files in `content/`.
 | `content-not-markdown` | Only `.md` and `.markdown` files belong in `content/`. Others go in `static/` |
 | `feed-no-address` | [Since v0.3.0] A feed needs full addresses, so `site.toml` needs an [`address`](settings.md#the-address) |
 | `feed-not-index` | [Since v0.3.0] Only an `index.md` lists other pages, so only it can have a `feed` |
-| `footnote-unsupported` | Markdown footnotes don't work yet |
+| `footnote-missing` | [Since v1.1.0] The text uses a footnote such as `[^1]`, and there is no line that starts with `[^1]:`. See [Footnotes](markdown.md#footnotes) |
+| `footnote-name-taken` | [Since v1.1.0] Two footnotes on a page have the same name |
+| `footnote-unsupported` | This kind of footnote doesn't work, such as one with two paragraphs, or one in a list. Before 1.1.0, no footnote did. See [Footnotes](markdown.md#when-a-footnote-isnt-right) |
 | `frontmatter-missing` | The page doesn't start with a part between two `+++` or two `---` lines |
 | `frontmatter-unclosed` | The second `+++` or `---` line is missing |
 | `heading-name-taken` | [Since v0.5.0] A heading has a name such as `{#install}`, and something else on the page has it too. See [Linking to a heading](markdown.md#links-to-a-heading) |
@@ -154,3 +156,4 @@ These are about [the commands](commands.md) `new`, `diff` and `trace`.
 [Since v0.6.0]: changelog.md#v0.6.0
 [Since v0.12.0]: changelog.md#v0.12.0
 [Since v0.13.0]: changelog.md#v0.13.0
+[Since v1.1.0]: changelog.md#v1.1.0

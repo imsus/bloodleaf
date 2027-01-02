@@ -50,7 +50,8 @@ priv fn wanted_text(g: Globals, s: State, r: Ref, name: str, at: u64) -> str fai
 /// What people read in `source`, on one line.
 pub fn plain_text(source: str) -> str { squish(html.decode_entities(without_tags(source))) }
 
-/// Without tags, comments, scripts and styles. A tag that starts a new line leaves a space.
+/// Without tags, comments, scripts and styles, and without the links to and from footnotes. A tag that starts a new line
+/// leaves a space.
 priv fn without_tags(text: str) -> str {
     let out = ""
     let b: [u8] = text
@@ -70,11 +71,15 @@ priv fn without_tags(text: str) -> str {
         if !is_in_line(name) { out.push(" ") }
         i = end
         if next != '/' && (name == "script" || name == "style") { while i < b.len && !closes(text, i, name) { i += 1 } }
+        if next != '/' && name == "a" && is_note_link(text[start..end]) { while i < b.len && !closes(text, i, name) { i += 1 } }
         from = i
     }
     out.push(text[from..b.len])
     out
 }
+
+/// The number of a footnote, or the arrow back. In plain text it would stick to the word before it.
+priv fn is_note_link(tag: str) -> bool { tag.contains("role=\"doc-noteref\"") || tag.contains("role=\"doc-backlink\"") }
 
 /// Just after the tag or comment that starts at `at`, or 0 when it never ends.
 priv fn tag_stop(text: str, at: u64) -> u64 {

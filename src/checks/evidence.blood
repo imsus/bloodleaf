@@ -14,7 +14,7 @@ priv fn check_evidence(site: Site, outputs: Vec<Output>) -> Vec<Problem> needs {
         if p.evidence.is_empty() { continue }
         let page = std.path.join(under(site.dir, "content"), p.path)
         let shown = ""
-        if files.get_view(page_file(p.url)) is .Some(i) && outputs[i].content is .Text { text } { shown = shown_text(text, .Shown).text.clone() }
+        if files.get_view(page_file(p.url)) is .Some(i) && outputs[i].content is .Text { text } { shown = shown_text(without_note_numbers(text), .Shown).text.clone() }
         for e in p.evidence {
             let claim = one_line(e.claim)
             if !says(shown, claim) {

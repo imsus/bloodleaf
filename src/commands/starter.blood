@@ -241,7 +241,10 @@ footer { margin-top: 4rem; border-top: 1px solid var(--line); }
 .contents { margin: 1.5rem 0; }
 .contents [data-level="3"] { margin-left: 1rem; }
 
-/* What Markdown can make: notes, toggles, captions and diagrams. */
+/* What Markdown can make: footnotes, notes, toggles, captions and diagrams. */
+sup { line-height: 0; }
+[role="doc-endnotes"] { margin-top: 3rem; color: var(--quiet); font-size: 0.9rem; }
+[role="doc-endnotes"] hr { border: 0; border-top: 1px solid var(--line); }
 [data-note] { margin: 1.5rem 0; padding: 0.75rem 1rem; border-radius: 6px; background: color-mix(in srgb, var(--kind) 9%, transparent); }
 [data-note] > * { margin: 0.4rem 0 0; }
 [data-note] > :first-child { margin: 0; color: var(--kind); }

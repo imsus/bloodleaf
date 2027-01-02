@@ -44,7 +44,8 @@ flowchart LR
 ## M2: Markdown
 
 **Built.** All criteria pass on macOS. `check` also reports three things `md` gets wrong without
-saying so: links it would drop (such as `tel:`), comments readers would see, and footnotes.
+saying so: links it would drop (such as `tel:`), comments readers would see, and footnotes. Footnotes work
+since 1.1.
 
 Known limit: heading IDs keep only ASCII letters and digits. `## Héllo` gets `hllo`, and `## 世界`
 gets no ID. Our own renderer in 0.2 fixes this.
@@ -55,7 +56,8 @@ gets no ID. Our own renderer in 0.2 fixes this.
 - **Accept when:** GFM works, headings have IDs, and raw HTML is escaped unless enabled.
 - **Tests:** golden files in `src/content/golden/` for tables, code, links and escaping. A property test that page
   text never becomes a tag or attribute of its own.
-- **Blood risk:** `md` has no footnotes or render hooks. Document it; don't work around it yet.
+- **Blood risk:** `md` has no footnotes or render hooks. Document it; don't work around it yet. In 1.1, footnotes came as
+  marks around `md`, like notes and toggles.
 
 ## M3: Templates
 
@@ -188,6 +190,7 @@ gets no ID. Our own renderer in 0.2 fixes this.
 | 0.15 | [Versions in the links to CSS and pictures](#changed-css-and-pictures-015), so that nobody sees an old file. Released |
 | 0.16 | Another image in dark mode, by the name of the file. Released |
 | 1.0 | "What changed" and ["Publish"](#publishing-from-the-editor-10) in [the editor](#an-editor-on-the-page-itself-10), with Git. Released |
+| 1.1 | [Footnotes](site/content/markdown.md#footnotes) in Markdown, as on GitHub. Not released yet |
 | Later | More to change in the editor: a new post, the author, settings of your own and `site.toml`. Breadcrumbs, collection schemas, MCP server |
 | Only if needed | Remembering pages between runs of `build`, extensions |
 

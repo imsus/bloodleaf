@@ -52,6 +52,7 @@ priv fn with_marks(body: str, own: OurSyntax) -> str {
     for i in 0..own.notes.len() { swaps.push(Swap { start: own.notes[i].start, end: own.notes[i].end, text: note_mark(i) }) }
     for i in 0..own.captions.len() { swaps.push(Swap { start: own.captions[i].start, end: own.captions[i].start, text: caption_mark(i) }) }
     for i in 0..own.toggles.blocks.len() { swaps.push(Swap { start: own.toggles.blocks[i].start, end: own.toggles.blocks[i].end, text: toggle_mark(i) }) }
+    own.footnotes.add_marks(body, mut swaps)
     swapped(body, mut swaps)
 }
 
@@ -62,6 +63,7 @@ priv fn as_read(body: str, own: OurSyntax, words: Vec<str>) -> str {
     for n in own.notes { swaps.push(Swap { start: n.start, end: n.end, text: "x".repeat(solid(words[n.kind])) }) }
     for c in own.captions { swaps.push(Swap { start: c.end, end: c.end, text: " ${"x".repeat(solid(c.text))}" }) }
     for t in own.toggles.blocks { swaps.push(Swap { start: t.start, end: t.end, text: toggle_as_read(own.toggles, t) }) }
+    own.footnotes.add_read(body, mut swaps)
     swapped(body, mut swaps)
 }
 

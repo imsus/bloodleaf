@@ -27,9 +27,12 @@ pub enum EditKind {
 
 pub const EDIT_NAME: str = "data-bloodleaf"
 
-/// The blocks of a page. What is in a list, a quote or a note belongs to that block.
-pub fn editable(body: str) -> Vec<Editable> {
+/// The blocks of a page. What is in a list, a quote or a note belongs to that block. Footnotes aren't in it: on the page
+/// they are in another place and another order.
+pub fn editable(source: str) -> Vec<Editable> {
     let out: Vec<Editable> = []
+    let footnotes = footnotes_in(source, false)
+    let body = footnotes.covered(source)
     // How many lists and quotes we are in, and where the first of them starts.
     let (depth, first) = (0u64, 0u64)
     md.parse_events(body, .Gfm, { batch, mut inlines =>
@@ -57,7 +60,7 @@ pub fn editable(body: str) -> Vec<Editable> {
                     continue
                 }
                 .Para { text, .. } => {
-                    if depth > 0 { continue }
+                    if depth > 0 || footnotes.at(at.start) is .Some(_) { continue }
                     let words = text.slice(batch.text)
                     let place = batch.source_span(text)
                     let image = words.len > 1 && words[0] == '!' && words[1] == '[' && only_image(words, mut inlines) is .Some(_)
@@ -73,6 +76,8 @@ pub fn editable(body: str) -> Vec<Editable> {
             if depth == 0 { out.push(block_of(body, at.start, at.end, kind)) }
         }
     })
+    // The letters of the file itself.
+    if !footnotes.is_empty() { for i in 0..out.len() { out[i].text = source[out[i].start..out[i].end].clone().replace("\r\n", "\n") } }
     out
 }
 
@@ -92,12 +97,12 @@ priv const CODE_MARK: str = "\u{FDEF}zc"
 priv struct BlockPlace { open: u64, name_end: u64, end: u64 }
 
 /// The same HTML as in the finished site, and where each block is in it. `.None` for one that can't be found.
-priv fn shown_blocks(body: str, all: Vec<Editable>, unsafe_html: bool, words: Vec<str>) -> (str, Vec<Option<BlockPlace>>) {
+priv fn shown_blocks(body: str, all: Vec<Editable>, unsafe_html: bool, words: Vec<str>, page: str) -> (str, Vec<Option<BlockPlace>>) {
     let swaps: Vec<Swap> = []
     for i in 0..all.len() {
         if all[i].kind == .Text { swaps.push(Swap { start: all[i].end, end: all[i].end, text: " $EDIT_MARK$i\u{FDEF}" }) }
     }
-    let marked = render_markdown(swapped(body, mut swaps), unsafe_html, words).text
+    let marked = render_markdown(swapped(body, mut swaps), unsafe_html, words, page).text
     // What has been looked at, without marks. `at` is where the rest starts.
     let html = ""
     let at = 0u64
@@ -164,9 +169,9 @@ priv fn block_in(html: str, from: u64, e: Editable) -> Option<BlockPlace> {
 }
 
 /// The same HTML as in the finished site, but blocks have their number. `with_code_names` does the code.
-pub fn editable_html(path: str, body: str, unsafe_html: bool, words: Vec<str>) -> str {
+pub fn editable_html(path: str, body: str, unsafe_html: bool, words: Vec<str>, page: str = "") -> str {
     let all = editable(body)
-    let (html, shown) = shown_blocks(body, all, unsafe_html, words)
+    let (html, shown) = shown_blocks(body, all, unsafe_html, words, page)
     let swaps: Vec<Swap> = []
     for i in 0..all.len() {
         let s = shown[i] ?? continue
@@ -276,6 +281,8 @@ pub fn with_change(path: str, file: str, part: str, e: Editable, text: str, unsa
     let body = replaced(before.body, place, text)
     let old = editable(before.body)
     let new = editable(body)
+    // Nobody can click on a footnote, so it can't come or go here.
+    if footnotes_in(body, false).notes.len() != footnotes_in(before.body, false).notes.len() { return .None }
     if new.len() < old.len() { return .None }
     // The blocks before it are the same, and those after it only moved.
     let more = new.len() - old.len()
@@ -283,7 +290,7 @@ pub fn with_change(path: str, file: str, part: str, e: Editable, text: str, unsa
         if j < i && new[j] != old[j] { return .None }
         if j > i && (new[j + more].text != old[j].text || new[j + more].kind != old[j].kind || body.len - new[j + more].start != before.body.len - old[j].start) { return .None }
     }
-    let (html, shown) = shown_blocks(before.body, old, unsafe_html, words)
+    let (html, shown) = shown_blocks(before.body, old, unsafe_html, words, "")
     let s = shown[i]?
     let now = without_ids(render_markdown(body, unsafe_html, words).text)
     let (above, below) = (without_ids(html[0..s.open]), without_ids(html[s.end..html.len]))

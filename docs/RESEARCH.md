@@ -78,7 +78,7 @@ Limits that shape the design:
 | Files, paths, hashing | In `std` | `xxh64` [ran], BLAKE3 [read] |
 | CLI parsing and help | In `std` | `@derive(cli.Command)` [read] |
 | Parallel rendering | In `std` | [ran] |
-| Markdown and GFM | `pkg/md` | Tables, optional heading IDs, `language-*` classes [ran]. Raw HTML escaped by default [ran]. **No footnotes**: `[^1]: note` turns into a link [ran]. IDs drop non-ASCII letters [ran]. Links other than relative, `http`, `https` and `mailto` lose their target [ran] |
+| Markdown and GFM | `pkg/md` | Tables, optional heading IDs, `language-*` classes [ran]. Raw HTML escaped by default [ran]. **No footnotes**: `[^1]: note` turns into a link [ran], so since 1.1.0 we [read them ourselves](../src/content/footnotes.blood). IDs drop non-ASCII letters [ran]. Links other than relative, `http`, `https` and `mailto` lose their target [ran] |
 | TOML config and frontmatter | `pkg/toml` | Errors carry line and column [ran] |
 | YAML frontmatter | `pkg/yaml` | Marked early; no published conformance count [read] |
 | HTML escaping | `pkg/html` | [ran]. Its `html"..."` templates are compile-time only [read] |

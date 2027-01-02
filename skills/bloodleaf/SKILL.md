@@ -68,6 +68,7 @@ A link in it such as `pages.md#drafts` means the part "Drafts" of `bloodleaf doc
 - **Your own settings** go under `[extra]`, in a page or in `site.toml`. Templates read them as `page.extra` and `site.extra`.
 - **HTML, scripts and `<x-…>` tags** go in templates. In Markdown they show up as text. A note there is a quote that starts
   with `[!WARNING]` on its own line. `<details>` with a `<summary>` works too, with an empty line after it.
+- **Footnotes** are `[^name]` in the text, and `[^name]: the note` at the start of a line, in one paragraph.
 - With `diagrams = true` under `[markdown]`, a ```` ```mermaid ```` block becomes a drawing: flowchart, sequence, state, class or pie.
 - **Links** go to a page by its file, `../about.md`, and to a file in `static/` from the top, `/photo.jpg`.
 - **An address** comes from the name of the file. When you rename a page, keep the old address in `aliases`.

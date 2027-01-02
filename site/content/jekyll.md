@@ -13,9 +13,6 @@ templates are what you write again, because Bloodleaf doesn't run Liquid or plug
 
 We tried the script on two real blogs, and moved one of them completely. If your site uses another generator, read [Moving to Bloodleaf](migrate.md) instead.
 
-> [!WARNING]
-> Bloodleaf doesn't support footnotes such as `[^1]` yet. If many of your posts have them, it is better to wait.
-
 ## Copying your posts
 
 [Make a new site](start.md#make-a-site) next to the old one, and remove its two example pages. The script needs Python 3, and only
@@ -75,6 +72,7 @@ You see each problem with its file and line. These are the most common ones afte
 - **`html-blocked` for `<iframe>` or `<script>`**: these never work in a post. Put a video or a Gist in
   [a setting and a template](markdown.md#embedding-a-video).
 - **`leftover-code`**: a post has Liquid that the script doesn't know, such as `{% include video.html %}`. Write what it stands for.
+- **`footnote-unsupported`**: a [footnote](markdown.md#footnotes) has more than one paragraph, or is in a list. Other footnotes work as they are.
 - **`link-missing`**: a page or an image isn't there. It may have been missing on your old site too.
 
 ## Rewriting the templates

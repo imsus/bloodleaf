@@ -95,6 +95,7 @@ priv fn load_pages(root: str, mut site: Site, mut memory: Memory) needs { std.sy
                     page.comments = found.comments.clone()
                     for p in found.leftovers { site.hidden.push(p.clone()) }
                     for p in found.cells { site.hidden.push(p.clone()) }
+                    for p in found.footnotes { site.hidden.push(p.clone()) }
                     // Without copies, nobody gets these.
                     if c.copies { for p in found.notes { site.hidden.push(p.clone()) } }
                     if c.diagrams { for p in check_diagrams(file, page.body, page.body_line) { site.hidden.push(p.clone()) } }

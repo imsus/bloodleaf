@@ -274,7 +274,7 @@ Counts the characters:
 
 ### `stripTags()` {#text-striptags}
 
-[Since v0.8.0] Keeps only the text of some HTML, on one line:
+[Since v0.8.0] Keeps only the text of some HTML, on one line, without the numbers of [footnotes](markdown.md#footnotes):
 
 ```html
 {{ page.content.stripTags() }}

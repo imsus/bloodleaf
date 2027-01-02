@@ -22,7 +22,8 @@ test "headings in other scripts get no ID" {
 
 priv fn found(body: str, unsafe_html: bool) -> str {
     let problems: Vec<Problem> = []
-    check_markdown("a.md", body, 4, unsafe_html, mut problems)
+    let found = check_markdown("a.md", body, 4, unsafe_html, mut problems)
+    for p in found.footnotes { problems.push(p.clone()) }
     let out: Vec<str> = []
     for p in problems { if p.at is .Some(at) { out.push("${p.code}@${at.line}:${at.column}") } }
     std.text.join(out, " ")
@@ -42,19 +43,19 @@ test "comments readers would see are reported" {
     assert found("a <!-- b -->", true) == ""
 }
 
-test "footnotes are reported once, in every form" {
-    assert found("x[^1] y[^2]\n\n[^1]: note", false) == "footnote-unsupported@4:2"
-    assert found("x[^1]\n\n[^1]: a longer note", true) == "footnote-unsupported@4:2"
+test "a footnote that is missing is reported, and other uses of its characters aren't" {
+    assert found("x[^1] y[^2] z[^2]\n\n[^1]: note", false) == "footnote-missing@4:8"
+    assert found("x[^1]\n\n[^1]: a longer note", true) == ""
     assert found("2^3 and `[^a-z]` and \\[^x] and a ^ b", false) == ""
-    assert found("`[^a]` and \\[^b] and c[^1]", false) == "footnote-unsupported@4:23"
+    assert found("`[^a]` and \\[^b] and c[^1]", false) == "footnote-missing@4:23"
 }
 
 /// Answers the first thing in `html` that Markdown on its own should never produce.
 priv fn foreign(html: str) -> Option<str> {
     let tags: Vec<str> = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "a", "img", "em", "strong", "del", "code", "pre", "br", "hr",
         "ul", "ol", "li", "blockquote", "input", "table", "thead", "tbody", "tr", "th", "td", "div",
-        "figure", "figcaption", "details", "summary"]
-    let attrs: Vec<str> = ["id", "href", "src", "alt", "title", "class", "align", "start", "type", "checked", "disabled", "role", "data-note"]
+        "figure", "figcaption", "details", "summary", "section", "sup"]
+    let attrs: Vec<str> = ["id", "href", "src", "alt", "title", "class", "align", "start", "type", "checked", "disabled", "role", "data-note", "aria-label"]
     let pieces: Vec<str> = []
     for piece in html.split("<") { pieces.push(piece.clone()) }
     for n in 1..pieces.len() {

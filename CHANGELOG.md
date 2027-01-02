@@ -5,6 +5,9 @@ What changed for people who use Bloodleaf. The part about a version becomes its 
 
 ## Unreleased
 
+- **Footnotes in Markdown:** write `[^1]` in the text, and `[^1]: the note` on a line of its own, as on GitHub. Bloodleaf numbers them, puts
+  them at the end of the page, and links both ways. The build stops when a note is missing, or when nothing uses it. See
+  [Footnotes](https://bloodleaf.imsus.dev/markdown/#footnotes).
 - **Leave a page out of the sitemap.** Set `sitemap = false` at the top of a page that isn't useful in search results. See
   [Leaving a page out of the sitemap](https://bloodleaf.imsus.dev/settings/#leaving-a-page-out-of-the-sitemap).
 - **Describe the image in a link preview.** `<x-head>` now also writes the description and the size of the image, from `image_alt`,

@@ -17,7 +17,7 @@ Each mistake was made alone, in `content/x.md` or at the end of the page templat
 | Script | `<script>alert(1)</script>` | Exit 0, a warning, `<!-- raw HTML omitted -->` | `html-blocked` |
 | Built-in name | `.Titel`, `page.titel` | Exit 1 | `template-name` |
 | `relref` | `{{< relref "menu.md" >}}` | Exit 1, `REF_NOT_FOUND` | Doesn't have it |
-| Footnote, which is no mistake | `a[^1]` | Works | `footnote-unsupported` |
+| Footnote, which is no mistake | `a[^1]` | Works | `footnote-unsupported`. Works since 1.1.0 |
 
 Hugo's documentation says of its [own link hook](https://gohugo.io/render-hooks/links/): "It does not log an error or warning if it
 cannot resolve a destination." What Hugo has that Bloodleaf doesn't is from [its list of features](https://gohugo.io/about/features/).

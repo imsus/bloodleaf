@@ -28,7 +28,7 @@ themselves:
 More on www.example.com.
 ```
 
-[Notes](#notes) work as on GitHub too. Footnotes such as `[^1]` don't work yet, so they stop the build.
+[Notes](#notes) and [footnotes](#footnotes) work as on GitHub too.
 
 ## Links
 
@@ -143,6 +143,48 @@ Your readers see the question, and a click opens the rest. This needs no script.
 
 Leave an empty line after the `<summary>`, and one after `</details>`. In between, you can use all of Markdown. The `<summary>`
 itself can only have text. When something isn't right, such as a missing `</details>`, the build stops and names the line.
+
+## Footnotes
+
+[Since v1.1.0] To give a source or a detail without interrupting the text, put a name such as `[^map]` where the number should be. Then
+write the note with the same name, at the start of a line:
+
+```markdown
+The pond was dug in 1890.[^map]
+
+[^map]: It is on [the map of that year](https://example.com/map), but not on the one of 1880.
+```
+
+Your readers see a small number, which leads to the note at the end of the page. An arrow after the note leads back.
+[The examples](examples.md#footnotes) show how this looks.
+
+The name can be a number or a word without spaces, and readers don't see it. Bloodleaf numbers the notes in the order in which the text
+uses them, so it doesn't matter where in the file you write them. You can use one note several times.
+
+A note is one paragraph, which can have links, code and bold or italic text. It can go on in the next lines, with four spaces before each.
+
+### When a footnote isn't right
+
+The build stops and names the line when:
+
+- the text uses a note that isn't there, or a note is there that nothing uses
+- two notes have the same name
+- a note has more than one paragraph, or a list, a table or a block of code
+- a note is in a list or a quote, or has spaces before it. The text in a list or a quote can use notes
+- a footnote is used in another footnote, in a link, or in the text of an image
+
+To show the characters `[^map]` to your readers, write `\[^map]`, or put them between backticks.
+
+### Giving footnotes a style
+
+The notes are a list in a `<section>`, after a line. Bloodleaf adds no style, so you can give it one in your stylesheet:
+
+```css
+sup { line-height: 0; }
+[role="doc-endnotes"] { font-size: 0.9rem; }
+```
+
+The first rule keeps the small numbers from moving the lines of a text apart.
 
 ## Code blocks
 
@@ -433,13 +475,14 @@ Then show it in the template of that page:
 ## Text that readers can't see {#hidden-text}
 
 [Since v0.2.0] AI agents read text that people don't see. If someone sends you a page, they could hide instructions for an
-agent in it. To protect you, the build stops at three things:
+agent in it. To protect you, the build stops at these things:
 
 - **Invisible characters**, such as a space without a width. Emoji and languages that need some of them, such as Persian,
   still work.
 - **Table cells outside the table**, which browsers leave out.
 - **Lines such as `[//]: # (a note)`** that nothing on the page uses. This only counts when you publish
   [Markdown copies](settings.md#markdown-copies).
+- **[Footnotes](#footnotes)** that nothing on the page uses.
 
 If you need an invisible character, write it so that everyone can see it in the source: `&#x200B;` in a page or a template, or
 `"\u200B"` in a setting.
@@ -460,3 +503,4 @@ code on purpose, put it between backticks or in a code block. In normal text, wr
 [Since v0.5.0]: changelog.md#v0.5.0
 [Since v0.6.0]: changelog.md#v0.6.0
 [Since v0.12.0]: changelog.md#v0.12.0
+[Since v1.1.0]: changelog.md#v1.1.0

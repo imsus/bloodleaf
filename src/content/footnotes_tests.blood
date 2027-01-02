@@ -1,0 +1,213 @@
+namespace bloodleaf
+
+priv const POND: str = "The pond[^deep] is old[^1].\n\n[^1]: Dug in *1890*, see [the map](/map/).\n[^deep]: Two metres,\n    says Ann.\n\nBye\n"
+
+test "a footnote becomes a number, and its text goes to the end" {
+    std.test.assert_eq("all", noted(POND), """
+<p>The pond<sup><a href="#fn:1" id="fnref:1" role="doc-noteref">1</a></sup> is old<sup><a href="#fn:2" id="fnref:2" role="doc-noteref">2</a></sup>.</p>
+<p>Bye</p>
+<section role="doc-endnotes">
+<hr />
+<ol>
+<li id="fn:1">
+<p>Two metres,
+says Ann. <a href="#fnref:1" role="doc-backlink" aria-label="1">↩\u{FE0E}</a></p>
+</li>
+<li id="fn:2">
+<p>Dug in <em>1890</em>, see <a href="/map/">the map</a>. <a href="#fnref:2" role="doc-backlink" aria-label="2">↩\u{FE0E}</a></p>
+</li>
+</ol>
+</section>
+
+""")
+    // With Windows line endings, and on a page with an address.
+    std.test.assert_eq("windows", noted(POND.replace("\n", "\r\n")), noted(POND))
+    let html = render_markdown("a[^é] b[^É]\n\n[^é]: c", false, note_words(), "/blog/hi/").text
+    std.test.assert_eq("twice", html, """
+<p>a<sup><a href="#fn:/blog/hi/:1" id="fnref:/blog/hi/:1" role="doc-noteref">1</a></sup> b<sup><a href="#fn:/blog/hi/:1" id="fnref:/blog/hi/:1:2" role="doc-noteref">1</a></sup></p>
+<section role="doc-endnotes">
+<hr />
+<ol>
+<li id="fn:/blog/hi/:1">
+<p>c <a href="#fnref:/blog/hi/:1" role="doc-backlink" aria-label="1">↩\u{FE0E}</a> <a href="#fnref:/blog/hi/:1:2" role="doc-backlink" aria-label="1-2">↩\u{FE0E}<sup>2</sup></a></p>
+</li>
+</ol>
+</section>
+
+""")
+}
+
+/// What is left when each number is `<n>`, without the notes.
+priv fn numbered(body: str) -> str {
+    let html = noted(body)
+    for n in 1..5 { for end in ["", ":2"] { html = html.replace("<sup><a href=\"#fn:$n\" id=\"fnref:$n$end\" role=\"doc-noteref\">$n</a></sup>", "<$n>") } }
+    html.split("<section role")[0].trim().clone()
+}
+
+priv const NOTES: str = "\n\n[^a]: A\n[^b]: B\n[^c_d*]: https://e.id\n"
+
+test "a footnote works in every kind of text" {
+    for c in [
+        ("_x_[^a] **b**[^b]", "<p><em>x</em><1> <strong>b</strong><2></p>"),
+        ("x[^b][^a], wow![^b]", "<p>x<1><2>, wow!<1></p>"),
+        ("x[^c_d*] *y*", "<p>x<1> <em>y</em></p>"),
+        ("- x[^a]\n- y\n\n  z[^b]", "<ul>\n<li>\n<p>x<1></p>\n</li>\n<li>\n<p>y</p>\n<p>z<2></p>\n</li>\n</ul>"),
+        ("> x[^a]\n> y", "<blockquote>\n<p>x<1>\ny</p>\n</blockquote>"),
+        ("> [!TIP]\n> x[^a]", "<div role=\"note\" data-note=\"tip\">\n<p><strong>Tip</strong></p>\n<p>x<1></p>\n</div>"),
+        ("| x[^a] | y |\n| --- | --- |\n| `[^b]` | 日[^b] |", "<table>\n<thead>\n<tr>\n<th>x<1></th>\n<th>y</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><code>[^b]</code></td>\n<td>日<2></td>\n</tr>\n</tbody>\n</table>"),
+        // The name of a heading doesn't change.
+        ("## Old pond[^a]", "<h2 id=\"old-pond\">Old pond<1></h2>"),
+        ("## Old pond[^a] {#pond}", "<h2 id=\"pond\">Old pond<1></h2>"),
+        ("<details><summary>S</summary>\n\nx[^a]\n\n</details>", "<details>\n<summary>S</summary>\n<p>x<1></p>\n</details>"),
+        ("[l](/a)[^a] <https://a.id>[^a]", "<p><a href=\"/a\">l</a><1> <a href=\"https://a.id\">https://a.id</a><1></p>"),
+        ("1[^a]: b", "<p>1<1>: b</p>"), ("[r][^a] x[^b](y)\n\n[r]: /r", "<p><a href=\"/r\">r</a><1> x<2>(y)</p>"),
+    ] { std.test.assert_eq(c.0, numbered("${c.0}$NOTES"), c.1) }
+    // Right below a text, a list, a quote and a table, and above them.
+    for above in ["x[^a]", "- x[^a]", "> x[^a]", "| x[^a] |\n| - |\n| y |"] {
+        std.test.assert_eq(above, numbered("$above\n[^a]: A\n- z"), numbered("$above\n\n[^a]: A\n\n- z"))
+        assert !numbered("$above\n[^a]: A\n- z").contains("A") && noted("$above\n[^a]: A\n").contains("<p>A <a")
+    }
+}
+
+test "what isn't a footnote stays as it is" {
+    for body in ["\\[^a]", "`[^a]`", "```\n[^a]\n[^a]: b\n```", "    [^a]: b", "[^a b]", "[^]", "2^3", "[l](/u[^a])", "<!-- [^a]: b -->", "[^a][r]\n\n[r]: /u"] {
+        assert !noted(body).contains("doc-")
+    }
+    std.test.assert_eq("code", numbered("x[^a] `[^a]` \\[^a] \\\\[^a]$NOTES"), "<p>x<1> <code>[^a]</code> [^a] \\<1></p>")
+    // A page without notes doesn't change.
+    for body in ["a [b][c]\n\n[c]: /d\n", "# x^2 [^", POND.replace("[^", "[")] { std.test.assert_eq(body, noted(body), md.to_html_with(body, md.Options { flavor: .Gfm, heading_ids: true })) }
+}
+
+/// Problems with their place, code and message, without fixes.
+priv fn note_mistakes(body: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } { left_over("$body\n", "")? }
+
+test "a mistake in a footnote is reported where it is" {
+    provide { std.sys.MemFs } {
+        std.test.assert_eq("missing", page_problems("Hé [^one] `[^two]` \\[^x] [^one]\n\n[^two]: x\n", "")?, "4:4: there is no footnote `[^one]`, so readers would see that [footnote-missing]\n  fix: write `[^one]: the note` on a line of its own. If readers should see it, write `\\[^one]`\n6:1: nothing on the page uses this footnote, so readers don't see it [hidden-text]\n  fix: write `[^two]` in the text where it belongs, or delete it")
+        std.test.assert_eq("twice", note_mistakes("a[^b]\n\n[^b]: c\n[^B]: d")?, "7:1: there is another footnote `[^B]` on this page, so readers don't see this one [footnote-name-taken]")
+        let one = "a footnote can only be one paragraph [footnote-unsupported]"
+        for c in [
+            ("a[^b]\n\n[^b]: c\n\n    d", "8:1: $one"), ("a[^b]\n\n[^b]: c\n\td\n\n\te", "9:1: $one"), ("a[^b]\n\n[^b]: - c", "6:1: $one"), ("a[^b]\n\n[^b]: c\n    - d", "6:1: $one"),
+            ("a[^b]\n\n[^b]: # c", "6:1: $one"), ("a[^b]\n\n[^b]: c\n===", "6:1: $one"), ("a[^b]\n\n[^b]: c | d\n- | -", "6:1: $one"), ("a[^b]\n\n[^b]:\n    ```\n    c\n    ```", "6:1: $one"),
+            ("a[^b]\n\n[^b]:", "6:1: this footnote has no text [footnote-unsupported]"), ("a[^b]\n\n[^b]:\nc", "6:1: this footnote has no text [footnote-unsupported]"),
+            ("a[^b] [^c]\n\n[^b]: d[^c]\n[^c]: e", "6:8: a footnote can't be in another footnote [footnote-unsupported]"),
+            ("[a[^b]](/blog/a/)\n\n[^b]: c", "4:3: a footnote can't be in a link or an image [footnote-unsupported]"), ("![a[^b]](/css/a.css)\n\n[^b]: c", "4:4: a footnote can't be in a link or an image [footnote-unsupported]"),
+            ("![a](/css/a.css \"d[^b]\")\n\n[^b]: c", "4:19: a footnote can't be in a link or an image [footnote-unsupported]"), ("https://e.id[^b]\n\n[^b]: c", "4:13: a footnote can't be in a link or an image [footnote-unsupported]"),
+            ("<details><summary>a[^b]</summary>\n\nx\n\n</details>\n\n[^b]: c", "4:20: a footnote doesn't work in HTML [footnote-unsupported]"),
+            ("a[^b]\n\n> [^b]: c", "6:3: a footnote only works at the start of a line [footnote-unsupported]"), ("a[^b]\n\n- [^b]: c d", "6:3: a footnote only works at the start of a line [footnote-unsupported]"), ("a[^b]\n\n  [^b]: c", "6:3: a footnote only works at the start of a line [footnote-unsupported]"),
+            ("a\n\n[^b c]: d", "6:1: the name of a footnote has to be one word, so readers would see this line [footnote-unsupported]"),
+            ("a\n\n    [^b]: c", ""), ("a[^b]\n\n[^b]: c\n\nd", ""), ("a[^b]\n\n[^b]:\n    c\n  d", ""),
+        ] { std.test.assert_eq(c.0, note_mistakes(c.0)?, c.1) }
+        // In HTML that is allowed, such as a script, it is text.
+        assert page_problems("<p>[^a]</p>\n", HTML_ON)? == ""
+    }
+}
+
+test "everything that is checked in a text is checked in a footnote" {
+    provide { std.sys.MemFs } {
+        let body = "Long name[^a-long-name], é[^é]\n\n[^é]: é [b](blog/b.md) [x](nope.md) [y][r]\n    and <b>c</b> [t](tel:1)\n[^a-long-name]: {{ page.title }} [z](#nope)\n\n[r]: gone.md\n"
+        assert page_problems(body, "")? == "7:22: `tel:1` would lose its link [link-refused]\n  fix: use a relative, http, https or mailto link, or set unsafe_html = true under [markdown] in site.toml"
+        let out = page_problems(body.replace("tel:1", "/"), "[markdown]\ncopies = true\n")?
+        for wanted in ["6:28: `nope.md` leads nowhere", "6:1: `gone.md` leads nowhere", "7:9: readers would see `<b>`", "8:17: nothing runs `{{ page.title }}`", "8:38: `#nope` leads to the top"] { std.test.assert_eq("$wanted\n$out", out.contains(wanted), true) }
+        assert out.split("[").len() > 6 && !out.contains("hidden-text") && !out.contains("footnote")
+        // A word alone could be the address for `[^a]:`.
+        std.test.assert_eq("word", page_problems("a[^a] b[^b]\n\n[^a]: word\n[^b]: </nope/>\n", "[markdown]\ncopies = true\n")?.contains("hidden-text"), false)
+    }
+}
+
+priv fn noted_post(title: str, date: str) -> str { "+++\ntitle = \"$title\"\ndate = $date\n+++\n## Why[^w]\n\nSee $title[^a].\n\n[^a]: From [b](b.md).\n[^w]: Because\n" }
+
+test "pages, lists, feeds and copies have footnotes too" {
+    provide { std.sys.MemFs } {
+        example([
+            ("site.toml", "title = \"S\"\naddress = \"https://e.id/x\"\n[markdown]\ncopies = true\n[extra]\nbio = \"Ann[^1]\\n\\n[^1]: Me\"\n"),
+            ("templates/page.html", "@foreach(page.headings as h)({{ h.title }} {{ h.url }})@endforeach{{ page.content }}@foreach(page.pages as p){{ p.content }}@endforeach|{{ page.content.stripTags() }}|{{ page.content.wordCount() }}|{{ site.extra.bio.markdown() }}"),
+            ("content/blog/index.md", "+++\ntitle = \"Blog\"\nfeed = \"All\"\n+++\n"), ("content/blog/a.md", noted_post("A", "2027-01-01")), ("content/blog/b.md", noted_post("B", "2027-01-02")),
+        ])?
+        std.test.assert_eq("problems", built(false), "")
+        let page = page_of("/blog/a/")?
+        assert page.starts_with("(Why #why)<h2 id=\"why\">Why<sup><a href=\"#fn:/blog/a/:1\"") && page.contains("<p>From <a href=\"/x/blog/b/\">b</a>. <a href=\"#fnref:/blog/a/:2\"")
+        assert page.contains("|Why See A. Because From b.|6|<p>Ann<sup>")
+        // No two places on one page have the same name.
+        let names = names_on(page_of("/blog/")?)
+        for i in 0..names.len() { for j in 0..i { std.test.assert_eq(names[i], names[i] == names[j] && names[i] != "why", false) } }
+        assert names.contains("fn:/blog/a/:1") && names.contains("fn:/blog/b/:1")
+        let feed = std.sys.Fs.read_text("site/public/blog/feed.xml")?
+        assert feed.contains("href=&quot;https://e.id/x/blog/a/#fn:/blog/a/:1&quot;") && feed.contains("role=&quot;doc-endnotes&quot;")
+        assert std.sys.Fs.read_text("site/public/blog/a/index.md")?.ends_with("## Why[^w]\n\nSee A[^a].\n\n[^a]: From [b](https://e.id/x/blog/b/).\n[^w]: Because\n")
+        // The same again.
+        let before = shown("site/public")?
+        assert built(false) == "" && shown("site/public")? == before
+    }
+}
+
+test "trace finds the line of a footnote, and of what is around it" {
+    provide { std.sys.MemFs } {
+        traceable([("content/index.md", "+++\ntitle = \"Home\"\n+++\nPond[^deep] and _tree_[^old]\n[^old]: Since 1890\n[^deep]: Two metres\n    says [Ann][a]\n\n> Later[^deep]\n\n[a]: /\n\nEnd\n")])?
+        let cases: Vec<(str, u64)> = [("Pond", 4), ("tree", 4), ("Since 1890", 5), ("Two metres", 6), ("says Ann", 7), ("Later", 9), ("End", 13)]
+        for c in cases { std.test.assert_eq(c.0, places_of("/", c.0), "templates/page.html:8 content/index.md:${c.1}") }
+    }
+}
+
+test "evidence and promises don't trip over the number of a footnote" {
+    provide { std.sys.MemFs } {
+        example([
+            ("facts.txt", "3 metres"), ("promises.toml", "[[promise]]\nname = \"Deep\"\npages = [\"/\"]\nmust_say = [\"3 m deep and cold\"]\n"),
+            ("content/index.md", "+++\ntitle = \"T\"\n[[evidence]]\nclaim = \"is 3 m deep\"\nfile = \"facts.txt\"\nhas = \"3 metres\"\n+++\nIt is 3 m deep[^1] and cold\n\n[^1]: Ann\n"),
+        ])?
+        std.test.assert_eq("problems", built(false), "")
+    }
+}
+
+priv const EDITED: str = "+++\ntitle = \"A\"\n+++\n\nOne[^é]\n[^é]: Note *one*\n[^b]: Two\n\n- x[^b]\n[^c]: Three\n- y[^c]\n\nLast\n"
+
+test "the editor changes the text around footnotes, and never a footnote" {
+    let all: Vec<str> = []
+    let body = EDITED.split_once("+++\n\n")?.after.clone()
+    for e in editable(body) { all.push(e.text.clone()) }
+    std.test.assert_eq("texts", std.text.join(all, "|"), "One[^é]|- x[^b]|- y[^c]|Last")
+    for change in [("0", "One more[^é]", "One[^é]\n", "One more[^é]\n"), ("1", "- z\n- x[^b]", "- x[^b]", "- z\n- x[^b]"), ("2", "- z[^c]", "- y[^c]", "- z[^c]"), ("3", "End", "Last", "End")] {
+        std.test.assert_eq("block ${change.0}", changed_to(EDITED, change.0, change.1), EDITED.replace(change.2, change.3))
+    }
+    // The list of footnotes would change too.
+    for bad in ["One", "One[^é] again[^é]", "One[^é]\n[^z]: q", "One[^z]"] { assert changed_to(EDITED, "0", bad) == "refused" }
+    for add in ["Last\n[^z]: q", "Last\n\n[^z]: q\n\nx"] { assert changed_to(EDITED, "3", add) == "refused" }
+    let made = editable_html("a.md", body, false, note_words())
+    for i in 0..all.len() { made = made.replace(" data-bloodleaf=\"a.md $i\"", "") }
+    std.test.assert_eq("html", made, markdown_html(body, false, note_words()))
+}
+
+priv const NOTE_PIECES: [str; 30] = [
+    "[^1]", "[^1]", "[^é]", "\n\n[^1]: ", "\n[^é]: ", "\n[^a b]: ", "\n> [^1]: ", "    ", "\t", "\n", "\n\n", "- ", "> ", "# ", "===\n", "| a |\n|---|\n", "|", "`", "```\n", "*", "_", "[", "](/a)", "[r]: /u", "\\", "<b>", "<details><summary>", "</summary>\n\n", "é", "https://a.id",
+]
+
+test "whatever is around footnotes, nothing traps, no mark is left, and every word leads to its line" {
+    verify.property(seed: 2041, trials: 6_000) { mut t =>
+        let body = ""
+        let words = 0u64
+        for _ in 0..t.pick(18) {
+            body.push(NOTE_PIECES[t.pick(30)])
+            if t.pick(2) == 0 { body.push("w${words}x "); words += 1 }
+        }
+        let open = t.pick(2) == 0
+        let html = render_markdown(body, open, note_words(), "/a/").text
+        let problems: Vec<Problem> = []
+        let found = check_markdown("a.md", body, 1, open, mut problems)
+        for p in found.footnotes { problems.push(p.clone()) }
+        let last = position(body, body.len).line
+        if html.contains(USE_MARK) || html.contains(START_MARK) || html.contains(END_MARK) || html.contains(OTHER_MARK) { return false }
+        if !open && foreign(html) is .Some(_) { return false }
+        if !problems.all({ p => p.at is .Some(at) && at.line <= last }) { return false }
+        // Saving without a change gives the same file.
+        for e in editable(body) { if replaced(body, e, e.text) != body { return false } }
+        let shown = shown_text(html, .Shown)
+        for n in 0..words {
+            let word = "w${n}x"
+            let all = spots(shown, word)
+            if all.len() != 1 { continue }
+            let line = markdown_line(body, solid_before(html, shown.places[all[0]]), open, note_words(), false)
+            if !line_of(body, line + 1).contains(word) { return false }
+        }
+        true
+    }
+}

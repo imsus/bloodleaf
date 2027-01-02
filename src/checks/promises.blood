@@ -42,7 +42,7 @@ priv fn read_pages(site: Site, shared: Shared, outputs: Vec<Output>, files: Map<
     for job in jobs(site, shared) {
         let page = ReadPage { job: job.clone(), shown: "", said: "" }
         if texts && files.get_view(page_file(job.url)) is .Some(i) && outputs[i].content is .Text { text } {
-            page.shown = shown_text(text, .Shown).text.clone()
+            page.shown = shown_text(without_note_numbers(text), .Shown).text.clone()
             page.said = shown_text(text, .Said).text.clone()
         }
         pages.push(page)

@@ -75,7 +75,7 @@ pub fn Memory.fill(mut m: Memory, mut pages: Vec<Page>, config: Config, files: V
     for i in 0..pages.len() {
         if same && pages[i].content is .Some(_) { continue }
         let words = config.notes_of(pages[i].language)
-        let made = if m.edits { editable_html(pages[i].path, pages[i].body, config.unsafe_html, words) } else { markdown_html(pages[i].body, config.unsafe_html, words) }
+        let made = if m.edits { editable_html(pages[i].path, pages[i].body, config.unsafe_html, words, pages[i].url) } else { markdown_html(pages[i].body, config.unsafe_html, words, pages[i].url) }
         let html = resolve_links(made, pages[i].path, urls)
         html = with_dark_pictures(html, pages[i].url, dark)
         let headings = headings_in(html)
